@@ -18,7 +18,27 @@ No code changes land without AX-0 passing.
 
 ---
 
-## Upcoming (not started)
+## Architectural Awareness: bitshares-js serializer is auto-generated
+
+`bitshares-js/lib/serializer/src/operations.js` is GENERATED from
+`bitshares-core/programs/js_operation_serializer` (C++ reflector reading
+`graphene::protocol::operation` via fc reflection, decaffeinated to JS).
+
+Source of truth for serializer types: core `libraries/protocol/`.
+Generation pipeline:
+  1. Core C++ operation types (libraries/protocol/)
+  2. js_operation_serializer binary (programs/js_operation_serializer/main.cpp)
+  3. Emit JS serializer code → decaffeinate → bitshares-js/lib/serializer/src/operations.js
+
+Implication: Any change to core operation types (WP-C2 variant key/signature
+types, account_migrate_pq; WP-C3 PQ memo variant) MUST be regenerated through
+this pipeline before the JS serializer matches. Hand-editing operations.js is
+a violation. types.js public_key (33-byte) / signature (65-byte) must match
+core's fc::ecc::public_key_data / compact_signature.
+
+WP-X3 interop matrix must verify byte-identical serialization between
+core-generated fixtures and JS serializer output (AX-J1: 100% of cases).
+
 
 - WP-X1 CBOM inventory committed to each repo (pre-code gate — generator ready at tooling/generate_cbom.py)
 - WP-C1 fc PQ crypto module (ML-DSA-87, ML-KEM-1024, SLH-DSA, SP 800-56C combiner, AES-256-GCM, Argon2id)

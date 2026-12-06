@@ -12,8 +12,26 @@
 
 ## Session Tracking
 
-Current session: `build-session-$(date +%Y%m%d-%H%M%S)`
-Workspace HEAD: `$(git -C /workspace rev-parse --short HEAD)`
+Current session: `build-session-20261206-221000`
+Workspace HEAD: `184679d`
+Background build: PID 17862 (witness_node link — waiting for completion)
+Subagents dispatched: 5 total
+
+---
+
+## Subagent Results (completed)
+
+### ses_db2933a9cffeJKXVohrGUY5mv0 — fc/crypto structure (COMPLETE)
+Crypto source: libraries/fc/src/crypto/, headers: libraries/fc/include/fc/crypto/. No existing PQC code — greenfield. Build: CMake C++14, explicit fc_sources list, headers globbed. Tests: Boost.Test in tests/crypto/, registered in tests/CMakeLists.txt. Pattern: sha256.hpp/sha256.cpp (Pimpl + encoder + FC_REFLECT_TYPENAME).
+
+### ses_db2933a9affeFNyw9kn4SL4rGO — WP-C1 spec details (COMPLETE)
+Confirmed: ML-DSA-87 pk 2592 B/sig 4627 B, ML-KEM-1024 ek/ct 1568 B/dk 3168 B, SLH-DSA-256s pk 64 B/sig 29,792 B, SP 800-56C HKDF-SHA-384 combiner, hedged signing required, 10 WP-C1 commit items, AX-1 = ACVP KATs on 3 backends + dudect + fixtures.
+
+### ses_db2933a91ffeee1hmVGRJH1dF3 — fc test structure (COMPLETE)
+Tests use Boost.Test, live in libraries/fc/tests/crypto/, registered via add_executable + target_link_libraries(fc) in tests/CMakeLists.txt. sha_tests.cpp pattern is the model. run-parallel-tests.sh supports -t <case> for individual cases.
+
+### ses_db292779dffeGaonuNMZprFcTY — WP-C1 implementation plan (COMPLETE)
+Plan at docs/wp-c1-implementation-plan.md (363 lines). Covers: 7 header/source file pairs, FC_PQ_IMPL backend abstraction, ACVP KAT/dudect test plan, 10 conventional commits mapping to spec, frontier warnings for ML-DSA signing / ML-KEM / SLH-DSA.
 
 ---
 
@@ -27,7 +45,7 @@ Workspace HEAD: `$(git -C /workspace rev-parse --short HEAD)`
 - [x] 6. Link OpenSSL 3.5 and AWS-LC in CI matrix builds, liboqs behind the flag — committed 5adf04d
 - [x] 7. Update build docs (REQUIREMENTS.md) — Gitian descriptors deferred to WP-C7 — committed 5adf04d
 
-**WP-C0 complete (steps 1-7 committed). AX-0 gate pending full build verification (build in background).**
+**WP-C0 complete (steps 1-7 committed). AX-0 gate: build in background (PID 17862), waiting for completion.**
 
 ---
 

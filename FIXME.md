@@ -97,6 +97,22 @@ time. Items are checked off when resolved.
     - Tags: p0-parallel|governance|needs-human
 
 [ ] FIXME-ses-20261206-221007 Gate G1 readiness criteria (Section 10.2)
+
+[ ] FIXME-ses-20261206-221008 Build environment: linker cannot resolve zstd symbols
+    - Context: Building witness_node fails with undefined references to
+      ZSTD_initCStream, ZSTD_compressStream2, etc. from libcrypto.a. The
+      local libzstd.a exists at /home/oracle/local/usr/lib/x86_64-linux-gnu/
+      but the linker cannot resolve it due to --sysroot path remapping and
+      link order issues. --sysroot is required for compilation (finds
+      bits/wordsize.h, libc_nonshared.a) but breaks linker search paths.
+    - Impact: AX-0 (witness_node build) cannot complete. Cannot verify
+      WP-C0 toolchain or proceed to WP-C1 until build environment works.
+    - Next step: Either (a) install build-essential via root/sudo, (b)
+      fix linker path resolution so libzstd.a is found after libcrypto,
+      or (c) build with shared libcrypto instead of static.
+    - Tags: deferred|build-blocker|environment
+
+[ ] FIXME-ses-20261206-221009 Gate G1 readiness criteria (Section 10.2)
     - Context: Fork activates on gates, not dates. Need 80% witness
       commitment, 2 explorers, exchange conformance, rollback rehearsal.
     - Impact: Mainnet activation cannot proceed without G1.

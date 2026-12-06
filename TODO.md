@@ -13,8 +13,8 @@
 ## Session Tracking
 
 Current session: `build-session-20261206-221000`
-Workspace HEAD: `3499e85`
-Background build: PID 20081 (witness_node link — waiting for completion)
+Workspace HEAD: `1a186e9`
+Background build: BLOCKED (PID 28911, failed 8+ times — linker cannot resolve libzstd.a due to --sysroot path remapping; see FIXME-ses-20261206-221008)
 Subagents dispatched: 5 total (all completed)
 
 ---

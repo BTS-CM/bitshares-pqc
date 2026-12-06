@@ -83,12 +83,19 @@ fork activates without Gate G1.
   writing rules when producing documentation.
 - **Standard wins on conflict.** When this spec and an external standard
   conflict, the standard wins; file a deviation note in the branch README.
+- **FIXME.md for deferred items.** When you notice an issue, missing dependency,
+  or task you cannot resolve now, add it to `FIXME.md` with a sessionID +
+  timestamp. If a task involves cryptographic primitives, formal verification,
+  or side-channel analysis you cannot verify, tag it `frontier` and bow out —
+  do not guess or implement crypto you cannot verify. Check items off when
+  resolved; never delete unresolved items.
 
 ## Folder Structure
 
 ```
 workspace/
 ├── AGENTS.md                                  # this file: culture, vision, mission, objectives
+├── FIXME.md                                   # deferred / out-of-scope / frontier tasks
 ├── TODO.md                                    # running todo list (commit after every item)
 ├── REQUIREMENTS.md                            # build environment requirements (apt packages, local toolchain)
 ├── BitShares_PQC_Build_Specification.md       # converted spec (normative plan BTS-PQ-1)

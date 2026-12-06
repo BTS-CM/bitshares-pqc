@@ -13,8 +13,8 @@
 ## Session Tracking
 
 Current session: `build-session-20261206-221000`
-Workspace HEAD: `1a186e9`
-Background build: BLOCKED (PID 28911, failed 8+ times — linker cannot resolve libzstd.a due to --sysroot path remapping; see FIXME-ses-20261206-221008)
+Workspace HEAD: `56c873f`
+Background build: BLOCKED — linker cannot resolve libzstd.a due to --sysroot path remapping (FIXME-ses-20261206-221008). 8+ build attempts failed. No root/sudo access to install build-essential system-wide.
 Subagents dispatched: 5 total (all completed)
 
 ---
@@ -45,7 +45,7 @@ Plan at docs/wp-c1-implementation-plan.md (363 lines). Covers: 7 header/source f
 - [x] 6. Link OpenSSL 3.5 and AWS-LC in CI matrix builds, liboqs behind the flag — committed 5adf04d
 - [x] 7. Update build docs (REQUIREMENTS.md) — Gitian descriptors deferred to WP-C7 — committed 5adf04d
 
-**WP-C0 complete (steps 1-7 committed). AX-0 gate: build in background (PID 17862), waiting for completion.**
+**WP-C0 complete (steps 1-7 committed). AX-0 gate: BLOCKED — linker cannot resolve libzstd.a (see FIXME-ses-20261206-221008). Cannot proceed to WP-C1 until build environment is fixed.**
 
 ---
 

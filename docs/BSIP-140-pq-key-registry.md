@@ -1,0 +1,51 @@
+# BSIP-140: No-Fork PQ Key Registry
+
+**Author:** BTS-PQ-1 Build Agent  
+**Status:** Draft  
+**Type:** Informational  
+**Created:** 2026-12-06  
+**Replaces:** None (new)  
+**Spec Section:** 5.3, WP-C8
+
+## Abstract
+
+This BSIP specifies the no-fork PQ key registry — a custom_operation format for publishing PQ memo keys on-chain without a hard fork, enabling the PQ1 interim memo format to close the SNDL window months before BTS-PQ-1 activation.
+
+## Motivation
+
+The PQ1 interim memo format needs a way to discover recipient PQ memo keys without modifying consensus. A custom_operation registry allows accounts to publish their PQ memo keys, signed by their active key, readable by upgraded wallets.
+
+## Registry Entry Format
+
+Each registry entry is a `custom_operation` with the following fields:
+
+| Field | Type | Description |
+|-------|------|-------------|
+| account | account_id_type | Account owning the PQ memo key |
+| pq_memo_key | public_key_type (variant) | Recipient's PQ memo key (BTSKEM prefix) |
+| fingerprint | string | User-chosen fingerprint for out-of-band verification |
+| witness_quorum | optional<vector<signature>> | Optional witness countersignatures |
+
+The entry is signed by the account's active key.
+
+## Registry Indexer
+
+An API exposes registry lookups (account → PQ memo key + fingerprint), consumed by:
+- WP-C8 (core indexer)
+- bitshares-js registry client (WP-J3)
+- python-bitshares registry client (WP-P2)
+
+## Binding Mitigations
+
+1. **Fingerprint display:** Wallet UI shows fingerprint for out-of-band verification by high-value counterparties
+2. **Witness-quorum countersignature:** Reputable witnesses co-sign registry entries for institutional users
+3. **Prune and re-attest at hard fork:** Entries re-signed with new PQ authority; stale entries pruned
+4. **Retirement at sunset T:** Entire mechanism retired with legacy signatures
+
+## Trust Model Warning
+
+Registry authenticity rests on pre-Q-day secp256k1 signatures. An adversary who can forge secp256k1 signatures can inject a malicious PQ key. The interim format reduces SNDL exposure but does NOT eliminate key-substitution risk.
+
+## Copyright
+
+This document is licensed under the MIT license.

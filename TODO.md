@@ -77,7 +77,7 @@ Plan at docs/wp-c1-implementation-plan.md (363 lines). Covers: 7 header/source f
 - [ ] WP-C3: Consensus hard fork (BTS-PQ-1)
 - [ ] JS track: WP-J0..J5 (bitshares-js PQ path)
 - [ ] Python track: WP-P0..P4 (python-bitshares PQ path)
-- [ ] WP-X2: BSIP drafting (BSIP-137..144)
+- [x] WP-X2: BSIP drafting (BSIP-137..144) — COMPLETE (docs/BSIP-137..144.md)
 - [ ] WP-X3: Interop matrix CI job
 - [ ] WP-X4: Testnet rehearsal
 

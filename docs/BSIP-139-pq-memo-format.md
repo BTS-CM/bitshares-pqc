@@ -1,0 +1,93 @@
+# BSIP-139: PQ Memo Format (ML-KEM-1024 + AES-GCM)
+
+**Author:** BTS-PQ-1 Build Agent  
+**Status:** Draft  
+**Type:** Consensus  
+**Created:** 2026-12-06  
+**Replaces:** None (new)  
+**Spec Section:** 5.2, Section 5.3 (PQ1 interim)
+
+## Abstract
+
+This BSIP specifies the post-quantum memo format (S-5) using ML-KEM-1024 encapsulation + AES-256-GCM with a hybrid HKDF-SHA-384 combiner, and the no-fork interim PQ1 memo format that closes the harvest-now-decrypt-later (SNDL) window months ahead of the hard fork.
+
+## Motivation
+
+Every memo ever sent on BitShares is ciphertext on a public chain, encrypted to a public key a CRQC can derive from chain data alone. Harvest-now-decrypt-later is a present-tense fact about historical data. The migration controls the exposure window of new data — which is why the memo path is P0-Blocking and has a no-fork interim measure.
+
+## Post-Hard-Fork PQ Memo Format (S-5)
+
+### Layout
+
+A new `memo_data` variant carries:
+
+| Field | Size | Description |
+|-------|------|-------------|
+| version | 1 byte | Format version |
+| sender ephemeral ML-KEM-1024 key | 1,568 B | Only when sender key not already published |
+| ML-KEM-1024 ciphertext | 1,568 B | Encapsulated to recipient's published PQ memo key |
+| AES-GCM nonce | 12 bytes | Sequence number |
+| ciphertext + tag | variable + 16 B | AES-256-GCM over memo payload |
+
+### Shared Secret
+
+During the hybrid window:
+```
+shared_secret = HKDF-SHA-384(ss_classical || ss_pq, info=context, L=derived_key_length)
+```
+
+The context/info string MUST bind both public keys and both ciphertexts to prevent key-unknown-key-share and re-encapsulation attacks. Exact byte layout is normative in this BSIP.
+
+After sunset T, pure ss_pq is used (classical leg dropped).
+
+### Size Budget
+
+| Metric | Legacy | PQ Pure | PQ Hybrid |
+|--------|--------|---------|-----------|
+| Memo (80 B payload) | 158 B | 1,677 B | 1,743 B |
+
+Fee impact is reflected in BSIP-142 fee units (5 KBYTE units for PQ).
+
+## No-Fork Interim: PQ1 Memo Format (Section 5.3)
+
+Waiting 18 months for a hard fork while new memos leak is unacceptable. An interim format rides inside the existing `memo.message` byte field:
+
+- **Magic prefix:** `PQ1` followed by the versioned PQ payload from S-5
+- **Legacy wallets:** See an opaque binary memo
+- **Upgraded wallets:** Detect the magic and decrypt
+
+### Registry
+
+Recipient PQ memo keys are discovered from a registry of `custom_operation` entries published by each account and signed by that account's active key. Format:
+
+| Field | Description |
+|-------|-------------|
+| account | Account ID |
+| PQ memo key | Recipient's PQ memo key |
+| fingerprint | User-chosen fingerprint for out-of-band verification |
+| witness-quorum | Optional countersignatures from reputable witnesses |
+
+### Trust Model
+
+Registry authenticity rests on pre-Q-day secp256k1 signatures — exactly the algorithm the migration is escaping. The interim format MUST be documented as reducing SNDL exposure, not eliminating key-substitution risk.
+
+### Binding Mitigations (all mandatory)
+
+1. **Fingerprint display:** Wallet UI shows the user-chosen fingerprint for out-of-band verification
+2. **Witness-quorum countersignature:** Committee of reputable witnesses co-signs registry entries for institutional users
+3. **Prune and re-attest:** Registry entries re-signed with the account's new PQ authority at the hard fork; stale entries pruned
+4. **Retirement at sunset T:** The entire interim mechanism is retired along with legacy signatures
+
+### Historical Memos
+
+All pre-migration memos are considered eventually public. Release notes, wallet UI, and documentation MUST state this. Sensitive coordination should move to forward-secret PQ channels off-chain (e.g., Signal's PQXDH).
+
+## Backward Compatibility
+
+- Consensus-neutral — PQ1 format lives inside the existing `memo.message` byte field
+- No hard fork required for interim format
+- Legacy wallets see opaque binary memo; upgraded wallets detect magic and decrypt
+
+## Copyright
+
+This document is licensed under the MIT license.

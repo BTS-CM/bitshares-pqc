@@ -227,10 +227,12 @@ project's audit-director discipline.
 
 ## Status
 
-Workspace HEAD: `3499e85` (clean). Repos acquired at `/workspace/repos/`. Spec converted and read. AGENTS.md culture declared. 50 skills in place (38 retained, 12 new PQC, 2 edited). Pre-implementation formalization documented at `docs/pre-implementation-formalization.md`. WP-C1 implementation plan at `docs/wp-c1-implementation-plan.md`. Build toolchain installed locally at `/home/oracle/local/` (gcc-14, g++-14, cmake 4.5.1, binutils, boost 1.83, openssl 3.5, libssl-dev, curl-dev, zlib-dev, zstd-dev, brotli-dev, idn2-dev, psl-dev, ssh2-dev, krb5-dev, nghttp2-dev, nghttp3-dev, libgcc-s1, libgprofng0, libctf0, libjansson4, libsframe1) — no root/sudo; packages downloaded via `apt-get download` and extracted manually.
+Workspace HEAD: `eebfebb` (clean). Repos acquired at `/workspace/repos/`. Spec converted and read. AGENTS.md culture declared. 50 skills in place (38 retained, 12 new PQC, 2 edited). Pre-implementation formalization documented at `docs/pre-implementation-formalization.md`. WP-C1 implementation plan at `docs/wp-c1-implementation-plan.md`. BSIP-137 through BSIP-144 drafted in `docs/`. Build toolchain installed locally at `/home/oracle/local/` (no root/sudo).
 
-**WP-C0 (P0-Blocking): COMPLETE** — 3 commits: Docker/CI ubuntu:24.04 + 26.04 matrix, C++20/cmake 3.16/Boost 1.83/FC_PQ_IMPL switch, CI multi-backend matrix + build docs. AX-0 pending full build verification (build in background PID 20081).
+**WP-C0 (P0-Blocking): COMPLETE** — 3 commits: Docker/CI ubuntu:24.04 + 26.04 matrix, C++20/cmake 3.16/Boost 1.83/FC_PQ_IMPL switch, CI multi-backend matrix + build docs. AX-0 BLOCKED — linker cannot resolve libzstd.a (see FIXME-ses-20261206-221008).
 
 **WP-X1 (P0-Parallel): COMPLETE** — CBOMs committed to all 4 repos (core: e8db849/66b2618, fc: 8d799b1, js: 352c204, py: 44cc8d6). Pre-code gate satisfied.
 
-**Ready for:** WP-C1 fc PQ crypto module (ML-DSA-87, ML-KEM-1024, SLH-DSA, SP 800-56C combiner, AES-256-GCM, Argon2id) — implementation plan at `docs/wp-c1-implementation-plan.md`.
+**WP-X2 (BSIP drafting): COMPLETE** — BSIP-137 through BSIP-144 drafted in docs/ (variant types, brainkey derivation, PQ memo format, PQ key registry, confidential ops deprecation, fee schedule, HTLC/balance_claim, legacy sunset).
+
+**Ready for:** WP-C1 fc PQ crypto module (blocked until build env resolved).

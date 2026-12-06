@@ -1,0 +1,188 @@
+# BitShares PQC Hard Fork — Agentic Build Space
+
+This workspace carries the BTS-PQ-1 program: migrating the BitShares blockchain
+ecosystem from secp256k1 elliptic-curve cryptography to a CNSA 2.0-aligned
+post-quantum suite (ML-DSA-87 signatures, ML-KEM-1024 key establishment,
+AES-256-GCM symmetric, SHA-384 hashing, LMS release signing). The work is
+executed as reviewable feature branches and commits across bitshares-core,
+fc, graphene, bitshares-js, and python-bitshares — never one monolithic rewrite.
+
+Read BitShares_PQC_Build_Specification.md (converted from the build spec PDF)
+for the normative plan: work packages, branches, acceptance tests, fee policy,
+and rollout gates. Read docs/pre-implementation-formalization.md for the
+90-day pre-implementation formalization and readiness plan (zero funding,
+one developer, 2035-ready by early 2027).
+
+---
+
+## Strategic Vision
+
+BitShares remains a live, value-bearing, quantum-resistant financial
+infrastructure through 2035 and beyond. secp256k1 is treated as untrusted
+today (NSA PP-26-4956 flags all non-P-384/P-521 curves; NIST IR 8547
+deprecates quantum-vulnerable public-key algorithms after 2030 and disallows
+them after 2035). The chain migrates directly to ML-DSA-87 / ML-KEM-1024 via a
+hybrid transition (classical + post-quantum, both legs verified), with
+crypto-agility slots reserved for HQC (FIPS 207) and FN-DSA (FIPS 206). The
+hard fork activates on readiness gates, not calendar dates, and the legacy
+path is frozen security-patch-only ahead of a 2030 sunset.
+
+## Mission Statement
+
+Execute the BTS-PQ-1 hard fork: replace every consensus-facing secp256k1
+cryptographic primitive with CNSA 2.0-aligned post-quantum equivalents across
+bitshares-core (fc + graphene), bitshares-js, and python-bitshares; close the
+harvest-now-decrypt-later memo window before the fork with the PQ1 interim
+registry; deprecate confidential operations (secp256k1-zkp) with a governed
+exit window; and deliver client-library contracts that let exchanges,
+custodians, and a future UI rebuild migrate without re-litigating decisions.
+No code change lands without an acceptance test; no branch merges repos; no
+fork activates without Gate G1.
+
+## Objectives
+
+1. **P0-Blocking critical path**: Upgrade the node toolchain (Ubuntu 24.04,
+   Boost 1.83+, OpenSSL 3.5, AWS-LC), implement the fc PQ crypto module
+   (ML-DSA-87, ML-KEM-1024, SLH-DSA agility, hybrid SP 800-56C combiner,
+   AES-256-GCM, Argon2id), adopt variant key/signature types, and execute the
+   BTS-PQ-1 hard fork with replay-validated consensus.
+2. **Close the SNDL memo window early**: Ship the no-fork PQ1 memo registry
+   (JS + Python) months ahead of the hard fork so new memos stop leaking to
+   harvest-now-decrypt-later immediately.
+3. **Client libraries ship PQ-capable releases**: bitshares-js 3.x-PQ and
+   python-bitshares 0.8-PQ with PQ signing, PQ memos, wallet v2
+   (Argon2id + AES-256-GCM), brainkey PQ derivation, and independent audits.
+4. **Deprecate confidential operations**: Hard-fork-disable new blind/CA
+   operations, run a governed 12-month+ unblinding exit window, freeze
+   secp256k1-zkp for historical replay only.
+5. **Sunset legacy by 2030**: Gate G2 requires 90% of active-account value
+   migrated to PQ authorities; legacy-only transactions rejected at sunset T;
+   PQ-signed checkpoints bound new-node sync; libsecp256k1 removable from
+   new-node binaries by 2032-2035.
+6. **Supply chain integrity**: Dual LMS + ML-DSA-87 release signing, SBOM +
+   CycloneDX CBOM per repo, npm provenance and PyPI trusted publishing.
+7. **Crypto-agility by design**: No hard-coded key/signature sizes; algorithm
+   choices externalized to chain config; variant registry reserves tags for
+   HQC and FN-DSA; every protocol negotiation has downgrade protection.
+
+## Culture Rules (binding on every agent in this space)
+
+- **No inline scripts.** Any useful script lives in `/workspace/tooling/`
+  with a descriptive name. Never lose work to a crash.
+- **Brainstorm before new code.** Invoke the brainstorming skill before
+  creating new tools, skills, features, or automation components.
+- **No branch mixes repos.** Each feature branch has one owner repo.
+- **No merge with failing acceptance tests.** AX-x gates every branch.
+- **Auditors never commit.** The dispatcher commits; audit subagents return
+  JSON evidence only. Record baselines and diff after every round.
+- **Gates over dates.** The hard fork activates on Gate G1 readiness, not a
+  calendar date. If any G1 item slips, the fork date slips with it.
+- **auditor_model is mandatory.** Every skill JSON output carries the exact
+  LLM model string that performed the work (AGENTS.md §11).
+- **One idea per sentence; active voice; plain words.** Follow the unslop
+  writing rules when producing documentation.
+- **Standard wins on conflict.** When this spec and an external standard
+  conflict, the standard wins; file a deviation note in the branch README.
+
+## Folder Structure
+
+```
+workspace/
+├── AGENTS.md                                  # this file: culture, vision, mission, objectives
+├── BitShares_PQC_Build_Specification.md       # converted spec (normative plan BTS-PQ-1)
+├── BitShares_PQC_Build_Specification.pdf      # source specification
+├── repos/                                     # acquired upstream copies (read-only reference)
+│   ├── bitshares-core/                        # github.com/bitshares/bitshares-core (vendors fc, graphene)
+│   │   ├── libraries/fc/                      # cryptographic core (submodule: bitshares-fc)
+│   │   ├── libraries/chain/                   # graphene chain consensus
+│   │   ├── libraries/db/                      # graphene database layer
+│   │   ├── libraries/protocol/                # ops, authority, types
+│   │   ├── libraries/net/                     # P2P transport
+│   │   ├── libraries/wallet/                  # cli_wallet
+│   │   └── programs/                          # witness_node, cli_wallet
+│   ├── bitshares-js/                          # github.com/bitshares/bitsharesjs (+ bitsharesjs-ws)
+│   │   ├── lib/                               # chain/ecc/serialization/memo
+│   │   └── build/                             # CI/test output
+│   └── python-bitshares/                      # github.com/bitshares/python-bitshares (+ graphenelib)
+│       ├── bitshares/                         # SDK surface
+│       └── bitsharesapi/                      # RPC/WS bindings
+├── skills/                                    # agentic skills for the PQC build
+│   ├── <existing skills retained from prior project>/
+│   │   ├── hardfork-upgrade-safety-audit/     # EDITED: adapted to BTS-PQ-1 (pq0→pq3, ML-DSA signing)
+│   │   ├── crypto-agility-audit/              # EDITED: PQC agility slots, CNSA 2.0 anchors
+│   │   ├── consensus-determinism-audit/       # retained: hybrid signature determinism
+│   │   ├── replay-soak-audit/                 # retained: mainnet snapshot replay at pq3
+│   │   ├── side-channel-timing-audit/         # retained: constant-time PQ paths, dudect/ctgrind
+│   │   ├── attack-tree-redteam-audit/         # retained: PQC threat model, priced attacks
+│   │   ├── bsip-readiness-review/             # retained: BSIP-137..144 package review
+│   │   ├── compile-matrix-gate/               # retained: toolchain/build matrix gating
+│   │   ├── build-feasibility-audit/           # retained: Ubuntu 20.04→24.04 feasibility
+│   │   └── cross-branch-merge-audit/          # retained: variant-type merge invariants
+│   ├── pqc-crypto-primitive-audit/            # NEW: ML-DSA-87, ML-KEM-1024, SLH-DSA implementations
+│   ├── pqc-protocol-variant-audit/            # NEW: static_variant key/sig types (S-1/S-2)
+│   ├── pqc-p2p-transport-audit/               # NEW: Noise handshake, hybrid KEM (Section 7.1)
+│   ├── pqc-memo-registry-audit/               # NEW: PQ1 memo format + registry (Section 5.2/5.3)
+│   ├── pqc-js-sdk-audit/                      # NEW: bitshares-js PQ path (WP-J0..J5)
+│   ├── pqc-python-sdk-audit/                  # NEW: python-bitshares PQ path (WP-P0..P4)
+│   ├── pqc-wallet-v2-audit/                   # NEW: wallet v2 Argon2id/AES-256-GCM (Section 7.2)
+│   ├── pqc-interop-matrix/                    # NEW: cross-repo interop (WP-X3)
+│   ├── pqc-cbom-inventory/                    # NEW: CycloneDX CBOM per repo (WP-X1)
+│   ├── pqc-release-supply-chain/              # NEW: LMS+ML-DSA signing, SBOM/CBOM (Section 8.2)
+│   ├── pqc-brainkey-derivation/               # NEW: HKDF-SHA-384 brainkey derivation (Section 3.3)
+│   └── pqc-fee-economics/                     # NEW: BSIP-142 fee schedule & state bloat (Section 4)
+├── tooling/                                   # scripts: wrappers, auditors, repair tools (never inline)
+│   ├── wrap_sanskrit_spans.py                 # (example placeholder naming pattern)
+│   └── ...
+├── build/                                     # evidence, artifacts, audit rounds (gitignored)
+│   ├── audit-round-N/                         # per-round auditor JSON + REPAIRS.md
+│   ├── evidence/                              # replay/soak scope docs, invariant checks
+│   └── fixtures/                              # interop golden vectors (shared with JS/Python)
+├── scripts/                                   # companion economics script (pqc_economics.py, Appendix D)
+│   └── pqc_economics.py
+└── docs/                                      # BSIP drafts (137-144), deviation notes,
+                                               # migration guide,
+                                               # pre-implementation-formalization.md
+```
+
+## How Work Flows Here
+
+1. Pick a work package from the spec (WP-C0..C8, WP-J0..J5, WP-P0..P4,
+   WP-X1..X4). Each maps to one feature branch in one repo.
+2. Select the skills that cover the branch's acceptance criteria. Dispatch
+   auditors (read-only, never commit) to review before implementation.
+3. Implement one logical change per commit, conventional-commit messages,
+   each commit compiling and passing the test suite.
+4. Run the relevant skill's checklist; emit the machine-readable JSON to
+   `build/audit-round-N/<skill-name>.json`.
+5. The dispatcher compiles findings, synthesizes repair TODOs, and commits
+   only after all Critical/Important findings close.
+6. Merge order follows Appendix B topological sort: pq0 → pq1 → pq2 → pq3
+   (critical path), then pq4-pq6 around it; pq7 and pq8 independent and early.
+   JS: jq0 → jq1 → jq2 → jq3 → jq4 → cut 3.x-PQ. Python: pq0-graphenelib →
+   pq1-bitshares → pq2/pq3 → cut 0.8-PQ.
+7. Gate G1 must pass before mainnet activation: core RC replay-validated,
+   JS 3.x + Python 0.8 released with 30 days testnet use, 80% of witnesses
+   committed, two explorers rendering PQ txs, exchange conformance passing,
+   rollback rehearsed.
+
+## Section 11 Reference (auditor_model)
+
+Every machine-readable skill output must include `"auditor_model"` with the
+exact model string of the LLM that produced it. Seats without it are rejected
+at aggregation. This is AGENTS.md §11, carried forward from the prior
+project's audit-director discipline.
+
+---
+
+## Urgency and Constraints (binding)
+
+- **Funding:** Zero. All audits are internal via the 50 skills in `skills/`; no paid services, no external auditors.
+- **Developers:** One (you). The Nemotron agent is your primary agentic assistance; read-only audit subagents run in parallel, but you write code sequentially — one logical change per commit.
+- **Target:** 2035-ready by early 2027.
+- **Window:** 90 days dedicated to the task.
+- **Objective for the 90 days:** Readiness, not activation. Make Gate G1 *passable* — all P0-Blocking work packages complete, legacy path frozen, CBOMs committed, JS/Python SDKs PQ-capable — without triggering a mainnet fork activation within the window.
+- **Network:** Live, value-bearing. Consensus-critical; every change carries irreversible consequences.
+
+## Status
+
+Workspace initialized. Repos acquired at `/workspace/repos/`. Spec converted and read. AGENTS.md culture declared. 50 skills in place (38 retained, 12 new PQC, 2 edited). Pre-implementation formalization documented at `docs/pre-implementation-formalization.md`. No implementation code changes have been made. Phase 0 (days 0–14) begins with directory scaffolding, the economics script, and the CBOM generator (WP-X1) — no code changes until CBOMs are committed to each repo.

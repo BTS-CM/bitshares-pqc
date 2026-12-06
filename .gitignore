@@ -1,0 +1,18 @@
+# Upstream acquired copies (read-only reference, independent git repos)
+repos/
+
+# Evidence, artifacts, audit rounds (gitignored per AGENTS.md)
+build/
+
+# Python
+__pycache__/
+*.py[cod]
+*$py.class
+.env
+.venv
+env/
+venv/
+
+# OS
+.DS_Store
+Thumbs.db

@@ -18,6 +18,16 @@ No code changes land without AX-0 passing.
 
 ---
 
+## WP-X1: x/cbom-inventory (P0-Parallel, week 1) — PRE-CODE GATE ✅ COMPLETE
+
+- [x] Generate CycloneDX CBOM per repository (bitshares-core, bitshares-fc, bitshares-js, python-bitshares)
+- [x] Commit CBOM to each repository (core: e8db849, fc: 8d799b1, js: 352c204, py: 44cc8d6)
+- [x] WP-X1 gate satisfied: no code changes will land until CBOMs committed — DONE
+
+**Spec ordering corrected: WP-X1 CBOMs committed before any further code changes.**
+
+---
+
 ## Architectural Awareness: bitshares-js serializer is auto-generated
 
 `bitshares-js/lib/serializer/src/operations.js` is GENERATED from

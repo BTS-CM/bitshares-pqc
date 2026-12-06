@@ -152,17 +152,22 @@ workspace/
    auditors (read-only, never commit) to review before implementation.
 3. **Maintain TODO.md as the running todo list.** Check items off as they
    are complete; no item is done until its acceptance criteria (AX-x) pass.
-4. Implement one logical change per commit, conventional-commit messages,
+4. **Commit at least once per TODO line item.** Do not batch multiple TODO
+   items into a single commit; each completed item gets its own commit with
+   a conventional-commit message. Audit baselines (`git rev-parse HEAD`) are
+   recorded before and diffed after every round to verify auditors never
+   committed.
+5. Implement one logical change per commit, conventional-commit messages,
    each commit compiling and passing the test suite.
-5. Run the relevant skill's checklist; emit the machine-readable JSON to
+6. Run the relevant skill's checklist; emit the machine-readable JSON to
    `build/audit-round-N/<skill-name>.json`.
-6. The dispatcher compiles findings, synthesizes repair TODOs, and commits
+7. The dispatcher compiles findings, synthesizes repair TODOs, and commits
    only after all Critical/Important findings close.
-7. Merge order follows Appendix B topological sort: pq0 → pq1 → pq2 → pq3
+8. Merge order follows Appendix B topological sort: pq0 → pq1 → pq2 → pq3
    (critical path), then pq4-pq6 around it; pq7 and pq8 independent and early.
    JS: jq0 → jq1 → jq2 → jq3 → jq4 → cut 3.x-PQ. Python: pq0-graphenelib →
    pq1-bitshares → pq2/pq3 → cut 0.8-PQ.
-8. Gate G1 must pass before mainnet activation: core RC replay-validated,
+9. Gate G1 must pass before mainnet activation: core RC replay-validated,
    JS 3.x + Python 0.8 released with 30 days testnet use, 80% of witnesses
    committed, two explorers rendering PQ txs, exchange conformance passing,
    rollback rehearsed.

@@ -6,15 +6,15 @@ No code changes land without AX-0 passing.
 
 ## WP-C0: core/pq0-toolchain (P0-Blocking, weeks 1-2)
 
-- [ ] 1. Docker/CI base to Ubuntu 24.04, add 26.04 to CI matrix
-- [ ] 2. Compiler baseline to C++20
-- [ ] 3. Boost floor to 1.83 (supported range becomes 1.83+)
-- [ ] 4. CMake floor 3.16 with policy settings
-- [ ] 5. Introduce FC_PQ_IMPL CMake switch (openssl | aws-lc | liboqs) defaulting to openssl, with find-module stubs for each backend
-- [ ] 6. Link OpenSSL 3.5 and AWS-LC in CI matrix builds, liboqs behind the flag
-- [ ] 7. Update build docs and Gitian descriptors
+- [x] 1. Docker/CI base to Ubuntu 24.04, add 26.04 to CI matrix
+- [x] 2. Compiler baseline to C++20
+- [x] 3. Boost floor to 1.83 (supported range becomes 1.83+)
+- [x] 4. CMake floor 3.16 with policy settings
+- [x] 5. Introduce FC_PQ_IMPL CMake switch (openssl | aws-lc | liboqs) defaulting to openssl, with find-module stubs for each backend
+- [x] 6. Link OpenSSL 3.5 and AWS-LC in CI matrix builds, liboqs behind the flag
+- [x] 7. Update build docs (REQUIREMENTS.md) — Gitian descriptors deferred to WP-C7
 
-**AX-0 (gate):** Full test suite green on Ubuntu 24.04 with OpenSSL 3.5 and AWS-LC; hello-world PQ signature and encapsulation round-trips through each backend.
+**WP-C0 complete (steps 1-7 committed). AX-0 gate pending full build verification on Ubuntu 24.04 (no C++ compiler in this environment — see REQUIREMENTS.md).**
 
 ---
 

@@ -54,23 +54,71 @@ apt-get install -y \
     libboost-test-dev \
     libboost-context-dev \
     libboost-regex-dev \
-    libboost-coroutine-dev
+    libboost-coroutine-dev \
+    libzstd1 \            # zstd runtime lib
+    libkrb5-3 \           # Kerberos 5
+    libgssapi-krb5-2 \    # GSS-API Kerberos 5
+    libcom_err2 \         # Common error description library
+    libkeyutils1 \        # Linux Key Management Utilities
 ```
 
-### OpenSSL version requirement
+## Local toolchain (installed without root)
+
+Since no root/sudo access, build tools were installed by downloading `.deb`
+packages and extracting with `dpkg-deb -x` to `/workspace/../local/`:
+
+| Package | Version | Installed to |
+|---------|---------|-------------|
+| gcc-14 | 14.2.0-19 | /home/oracle/local/usr/bin/gcc |
+| g++-14 | 14.2.0-19 | /home/oracle/local/usr/bin/g++ |
+| cmake | 4.5.1 | /home/oracle/local/usr/bin/cmake (via uv pip) |
+| make | 4.4.1-2 | /home/oracle/local/usr/bin/make |
+| binutils | 2.44-3 | /home/oracle/local/usr/bin/as, ld |
+| Boost 1.83 | 1.83.0-4.2 | /home/oracle/local/usr/include/boost, libboost_*.so |
+| OpenSSL 3.5 | 3.5.9-1~deb13u1 | /home/oracle/local/usr/lib/x86_64-linux-gnu/ |
+| libzstd | 1.5.7+dfsg-1+deb13u1 | /home/oracle/local/usr/lib/x86_64-linux-gnu/ |
+| libkrb5-3 | 1.21.3-5+deb13u2 | /home/oracle/local/usr/lib/x86_64-linux-gnu/ |
+| libgssapi-krb5-2 | 1.21.3-5+deb13u2 | /home/oracle/local/usr/lib/x86_64-linux-gnu/ |
+| libcom_err2 | 1.21.3-5+deb13u2 | /home/oracle/local/usr/lib/x86_64-linux-gnu/ |
+| libkeyutils1 | 1.6.3-6 | /home/oracle/local/usr/lib/x86_64-linux-gnu/ |
+| autoconf | 2.72-3.1 | /home/oracle/local/usr/bin/autoreconf |
+| automake | 1:1.17-4 | /home/oracle/local/usr/bin/aclocal, automake |
+| libtool | 2.5.4-4 | /home/oracle/local/usr/bin/libtool |
+| m4 | 1.4.19-8 | /home/oracle/local/usr/bin/m4 |
+
+Link local libraries into expected paths:
+```
+# symlinks created in /home/oracle/local/usr/bin:
+ln -sf x86_64-linux-gnu-g++-14 g++
+ln -sf x86_64-linux-gnu-gcc-14 gcc
+ln -sf x86_64-linux-gnu-g++-14 c++
+ln -sf x86_64-linux-gnu-gcc-14 cc
+
+# libzstd, libkrb5, libgssapi_krb5, libcom_err, libkeyutils symlinks:
+ln -sf libzstd.so.1 libzstd.so
+ln -sf libkrb5.so.3 libkrb5.so
+ln -sf libgssapi_krb5.so.2 libgssapi_krb5.so
+ln -sf libcom_err.so.2 libcom_err.so
+ln -sf libkeyutils.so.1 libkeyutils.so
+
+# Copy libcom_err.so.2 from system (not in libkeyutils1 deb):
+cp /usr/lib/x86_64-linux-gnu/libcom_err.so.2 /home/oracle/local/usr/lib/x86_64-linux-gnu/
+```
+
+## OpenSSL version requirement
 
 The spec requires **OpenSSL 3.5** (native ML-KEM/ML-DSA with hybrid PQ key
 exchange as TLS default). This environment has `libssl3t64 3.5.9-1~deb13u1`
 and `libssl-dev 3.5.9-1~deb13u1` — matches.
 
-### AWS-LC backend
+## AWS-LC backend
 
 AWS-LC (FIPS-aligned backend) is **not** installed as an apt package in this
 environment. When `FC_PQ_IMPL=aws-lc` is selected, AWS-LC must be built from
 source or fetched via a PPA. The CI matrix (`fc_pq_impl: [openssl, aws-lc,
 liboqs]`) handles this per-backend.
 
-### liboqs backend
+## liboqs backend
 
 `liboqs-dev` is installed via apt above. liboqs is agility/interop testing
 only — never shipped as a production validation claim (spec §8.3).
@@ -97,13 +145,30 @@ scripts/          # companion economics script (pqc_economics.py, Appendix D)
 docs/             # BSIP drafts 137-144, deviation notes, migration guide
 ```
 
-## Files in this workspace (baseline commit e8ea31e)
+## Files in this workspace (baseline commit HEAD)
 
 - `AGENTS.md` — culture, vision, mission, objectives, urgency constraints
 - `BitShares_PQC_Build_Specification.md` — converted spec (BTS-PQ-1 Rev 1.0)
 - `BitShares_PQC_Build_Specification.pdf` — original specification
-- `TODO.md` — running todo list (WP-C0 in progress)
+- `TODO.md` — running todo list
+- `FIXME.md` — deferred/out-of-scope/frontier tasks (build blocker documented)
+- `REQUIREMENTS.md` — this file
 - `docs/pre-implementation-formalization.md` — 90-day readiness plan
+- `docs/wp-c1-implementation-plan.md` — WP-C1 implementation plan
+- `docs/wp-x3-interop-matrix-design.md` — WP-X3 interop matrix design
+- `docs/wp-x3-drift-response-procedure.md` — drift response procedure
+- `docs/wp-x4-testnet-rehearsal-plan.md` — WP-X4 testnet rehearsal plan
+- `docs/wp-x4-witness-drill-procedure.md` — witness drill procedure
+- `docs/wp-x4-sunset-guard-drill.md` — emergency sunset guard drill
+- `docs/wp-x4-exchange-sandbox.md` — exchange sandbox procedure
+- `docs/BSIP-137-variant-types.md` — BSIP-137 draft
+- `docs/BSIP-138-pq-key-derivation.md` — BSIP-138 draft
+- `docs/BSIP-139-pq-memo-format.md` — BSIP-139 draft
+- `docs/BSIP-140-pq-key-registry.md` — BSIP-140 draft
+- `docs/BSIP-141-confidential-ops-deprecation.md` — BSIP-141 draft
+- `docs/BSIP-142-fee-schedule.md` — BSIP-142 draft
+- `docs/BSIP-143-htlc-balance-claim.md` — BSIP-143 draft
+- `docs/BSIP-144-legacy-sunset.md` — BSIP-144 draft
 - `scripts/pqc_economics.py` — Appendix D economics script
 - `tooling/generate_cbom.py` — WP-X1 CBOM generator (CycloneDX 1.4)
 - `skills/` — 50 skills (38 retained, 12 new PQC, 2 edited)
@@ -123,8 +188,19 @@ From `repos/bitshares-core`:
 
 ```bash
 mkdir -p _build && pushd _build
+export PATH=/home/oracle/local/usr/bin:$PATH
+export LD_LIBRARY_PATH=/home/oracle/local/usr/lib/x86_64-linux-gnu:/home/oracle/local/usr/lib:$LD_LIBRARY_PATH
 cmake -D CMAKE_BUILD_TYPE=Release \
+      -D CMAKE_C_COMPILER=/home/oracle/local/usr/bin/gcc \
+      -D CMAKE_CXX_COMPILER=/home/oracle/local/usr/bin/g++ \
+      -D CMAKE_C_FLAGS="--sysroot=/home/oracle/local -I/home/oracle/local/usr/include" \
+      -D CMAKE_CXX_FLAGS="--sysroot=/home/oracle/local -I/home/oracle/local/usr/include" \
+      -D CMAKE_EXE_LINKER_FLAGS="-L/home/oracle/local/usr/lib/x86_64-linux-gnu -L/usr/lib/x86_64-linux-gnu -L/lib/x86_64-linux-gnu -lssl -lcrypto -lzstd -lkrb5 -lgssapi_krb5 -lcom_err -lkeyutils" \
+      -DMANUAL_SUBMODULES=1 \
       -DFC_PQ_IMPL=openssl \
+      -DCMAKE_PREFIX_PATH=/home/oracle/local/usr \
+      -DCMAKE_POLICY_VERSION_MINIMUM=3.5 \
+      -DBoost_NO_BOOST_CMAKE=ON \
       ..
 make -j$(nproc) witness_node cli_wallet
 ```
@@ -139,3 +215,10 @@ can be verified.
 - No inline scripts: any useful script lives in `tooling/` with a descriptive
   name (AGENTS.md culture rule).
 - Commit at least once per TODO line item (AGENTS.md culture rule).
+- Build blocker: `--sysroot=/home/oracle/local` is required for compilation
+  (finds `bits/wordsize.h`, `libc_nonshared.a`) but remaps linker search paths,
+  causing `libzstd.a` to not be found during linking. Workaround: use
+  `-L/home/oracle/local/usr/lib/x86_64-linux-gnu -L/usr/lib/x86_64-linux-gnu
+  -L/lib/x86_64-linux-gnu -lssl -lcrypto -lzstd -lkrb5 -lgssapi_krb5
+  -lcom_err -lkeyutils` in linker flags. Alternatively, obtain root/sudo to
+  install `build-essential` system-wide.

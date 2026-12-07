@@ -12,10 +12,10 @@
 
 ## Session Tracking
 
-Current session: `build-session-20261206-221000`
-Workspace HEAD: `56c873f`
+Current session: `build-session-20261207-000100`
+Workspace HEAD: `eebfebb`
 Background build: BLOCKED — linker cannot resolve libzstd.a due to --sysroot path remapping (FIXME-ses-20261206-221008). 8+ build attempts failed. No root/sudo access to install build-essential system-wide.
-Subagents dispatched: 5 total (all completed)
+Subagents dispatched: 5 total (all completed) — 3 more dispatched below
 
 ---
 
@@ -68,18 +68,29 @@ Plan at docs/wp-c1-implementation-plan.md (363 lines). Covers: 7 header/source f
 - [x] Configure bitshares-core with CMake (C++20, cmake 3.16, Boost 1.83, FC_PQ_IMPL=openssl, OpenSSL 3.5)
 - [x] Build witness_node in progress (background shell)
 
+### ses_db2933a9cffeJKXVohrGUY5mv0 — fc/crypto structure (COMPLETE)
+(see above — listed first since it completed)
+
+---
+
+## In Progress (subagents dispatched)
+
+- [ ] JS SDK revival (WP-J0) — subagent dispatched
+- [ ] Python SDK revival (WP-P0) — subagent dispatched
+- [ ] Interop matrix design (WP-X3) — subagent dispatched
+
 ---
 
 ## Upcoming (not started)
 
-- [ ] WP-C1: fc PQ crypto module (ML-DSA-87, ML-KEM-1024, SLH-DSA, SP 800-56C combiner, AES-256-GCM, Argon2id)
-- [ ] WP-C2: Protocol variant types (static_variant key/signature types, account_migrate_pq)
-- [ ] WP-C3: Consensus hard fork (BTS-PQ-1)
-- [ ] JS track: WP-J0..J5 (bitshares-js PQ path)
-- [ ] Python track: WP-P0..P4 (python-bitshares PQ path)
-- [x] WP-X2: BSIP drafting (BSIP-137..144) — COMPLETE (docs/BSIP-137..144.md)
-- [ ] WP-X3: Interop matrix CI job
-- [ ] WP-X4: Testnet rehearsal
+- [ ] WP-C1: fc PQ crypto module — BLOCKED (needs AX-0 build)
+- [ ] WP-C2: Protocol variant types — BLOCKED (needs AX-0 build)
+- [ ] WP-C3: Consensus hard fork — BLOCKED (needs AX-0 build)
+- [ ] JS track: WP-J1..J5 (bitshares-js PQ path) — subagent dispatched
+- [ ] Python track: WP-P1..P4 (python-bitshares PQ path) — subagent dispatched
+- [ ] WP-X3: Interop matrix CI job — subagent dispatched
+- [ ] WP-X4: Testnet rehearsal — READY (planning)
+- [ ] New PQC skills — READY (no build dependency)
 
 ---
 

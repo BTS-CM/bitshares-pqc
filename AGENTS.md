@@ -227,12 +227,18 @@ project's audit-director discipline.
 
 ## Status
 
-Workspace HEAD: `eebfebb` (clean). Repos acquired at `/workspace/repos/`. Spec converted and read. AGENTS.md culture declared. 50 skills in place (38 retained, 12 new PQC, 2 edited). Pre-implementation formalization documented at `docs/pre-implementation-formalization.md`. WP-C1 implementation plan at `docs/wp-c1-implementation-plan.md`. BSIP-137 through BSIP-144 drafted in `docs/`. Build toolchain installed locally at `/home/oracle/local/` (no root/sudo).
+Workspace HEAD: `e662ea9` (clean). Repos acquired at `/workspace/repos/`. Spec converted and read. AGENTS.md culture declared. 50 skills in place (38 retained, 12 new PQC, 2 edited). Pre-implementation formalization documented at `docs/pre-implementation-formalization.md`. WP-C1 implementation plan at `docs/wp-c1-implementation-plan.md`. WP-X3 interop matrix design at `docs/wp-x3-interop-matrix-design.md`. BSIP-137 through BSIP-144 drafted in `docs/`. Build toolchain installed locally at `/home/oracle/local/` (no root/sudo).
 
 **WP-C0 (P0-Blocking): COMPLETE** — 3 commits: Docker/CI ubuntu:24.04 + 26.04 matrix, C++20/cmake 3.16/Boost 1.83/FC_PQ_IMPL switch, CI multi-backend matrix + build docs. AX-0 BLOCKED — linker cannot resolve libzstd.a (see FIXME-ses-20261206-221008).
 
 **WP-X1 (P0-Parallel): COMPLETE** — CBOMs committed to all 4 repos (core: e8db849/66b2618, fc: 8d799b1, js: 352c204, py: 44cc8d6). Pre-code gate satisfied.
 
 **WP-X2 (BSIP drafting): COMPLETE** — BSIP-137 through BSIP-144 drafted in docs/ (variant types, brainkey derivation, PQ memo format, PQ key registry, confidential ops deprecation, fee schedule, HTLC/balance_claim, legacy sunset).
+
+**WP-X3 (Interop matrix): COMPLETE** — docs/wp-x3-interop-matrix-design.md, .github/workflows/interop-matrix.yml, docs/wp-x3-drift-response-procedure.md. 3 commits (0b6f18a, f4c6a41, 61931e7).
+
+**WP-J0 (JS SDK revival): IN PROGRESS** — subagent dispatched (ses_db231b56cffeLnsOYokKmgcUoM)
+
+**WP-P0 (Python SDK revival): IN PROGRESS** — subagent dispatched (ses_db231b56bffe3VldNYc9oL1VnG)
 
 **Ready for:** WP-C1 fc PQ crypto module (blocked until build env resolved).

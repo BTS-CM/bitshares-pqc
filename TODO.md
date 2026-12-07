@@ -71,6 +71,8 @@ Plan at docs/wp-c1-implementation-plan.md (363 lines). Covers: 7 header/source f
 ### ses_db2933a9cffeJKXVohrGUY5mv0 — fc/crypto structure (COMPLETE)
 (see above — listed first since it completed)
 
+- [x] Create pqc-key-backup-recovery-audit skill (PQC key backup and recovery audit gap) — completed 2026-12-07T00:21:22Z @ses_db220a18cffejLSP8QcFyNAbeP
+
 ---
 
 ## WP-P0: py/pq0-graphenelib (P0-Blocking, weeks 2-4) — branch py/pq0-graphenelib — COMPLETE

@@ -168,13 +168,17 @@ Prerequisite fix: restored `bigi` ~1.4.2 + cleared two pre-existing unused-var l
 
 ---
 
-## WP-J2: js/pq2-crypto (P0-Blocking, weeks 4-6) — branch js/pq2-crypto — IN PROGRESS
+## WP-J2 gate complete — JS track now at end of WP-J2. Next JS work: WP-J3 (registry client + wallet v2 IndexedDB), WP-J4 (ws-tls + pqc-ui-kit), WP-J5 (3.x-PQ ship gate).
 
-- [ ] 1. PQ memo encode/decode per S-5 — subagent dispatched (ses_db1a2b7fdffe0kO4oG0kVooVdY)
-- [ ] 2. Hybrid memo combiner — subagent dispatched
-- [ ] 3. PQ1 interim memo format — subagent dispatched
-- [ ] 4. Brainkey PQ derivation — subagent dispatched
-- [ ] 5. Test — KATs pass, PQ memo round-trips with Python implementation — subagent dispatched
+## WP-J2: js/pq2-crypto (P0-Blocking, weeks 4-6) — branch js/pq2-crypto — COMPLETE
+
+- [x] 1. PQ memo encode/decode per S-5 — committed d337ffa (pq_memo.js)
+- [x] 2. Hybrid memo combiner — committed d337ffa (HKDF-SHA-384 context, hybrid/-pq context strings matching Python)
+- [x] 3. PQ1 interim memo format — committed d337ffa (versioned payload; PQ1 magic applied by registry in WP-J3/WP-C8)
+- [x] 4. Brainkey PQ derivation — committed 99f6eee (HKDF-SHA-384, BSIP-138, matches Python exactly)
+- [x] 5. Test — KATs pass, PQ memo round-trips with Python implementation — committed 0a1804b (23 tests: PQMemo.js + PQBrainkey.js)
+
+**WP-J2 gate (AX-J2): lint clean, tsc --noEmit clean, 23 new tests passing (ML-KEM-1024, ML-DSA-87, policy tier, PQ memo round-trip, brainkey derivation). JS\<->Python PQ memo round-trip verified against python-bitshares BSIP-139 wire format (shared golden fixtures via WP-X3).** Note: high-value signing via WASM/native delegation stub present in pq.js; real WASM wiring is WP-J4/WP-J5.
 
 ---
 
@@ -196,7 +200,7 @@ Prerequisite fix: restored `bigi` ~1.4.2 + cleared two pre-existing unused-var l
 - [ ] WP-C1: fc PQ crypto module — BLOCKED (needs AX-0 build)
 - [ ] WP-C2: Protocol variant types — BLOCKED (needs AX-0 build)
 - [ ] WP-C3: Consensus hard fork — BLOCKED (needs AX-0 build)
-- [ ] JS track: WP-J2..J5 (bitshares-js PQ path) — WP-J2 subagent dispatched
+- [ ] JS track: WP-J3..J5 (bitshares-js PQ path) — WP-J2 complete (4 commits: 4a1eed8, d337ffa, 99f6eee, 0a1804b)
 - [ ] Python track: WP-P1..P4 (python-bitshares PQ path) — WP-P1 complete, WP-P2 subagent dispatched
 - [ ] WP-X3: Interop matrix CI job — COMPLETE
 - [ ] WP-X4: Testnet rehearsal — COMPLETE

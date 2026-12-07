@@ -13,9 +13,9 @@
 ## Session Tracking
 
 Current session: `build-session-20261207-000100`
-Workspace HEAD: `dfe8f1c`
+Workspace HEAD: `d72e2e6`
 Background build: BLOCKED — linker cannot resolve libzstd.a due to --sysroot path remapping (FIXME-ses-20261206-221008). 8+ build attempts failed. No root/sudo access to install build-essential system-wide.
-Subagents dispatched: 5 total — 4 completed, 1 still running
+Subagents dispatched: 8 total — 4 completed, 1 running (JS SDK), 3 dispatched below
 
 ---
 
@@ -88,7 +88,8 @@ Plan at docs/wp-c1-implementation-plan.md (363 lines). Covers: 7 header/source f
 
 ## WP-J0: js/pq0-modernize (P0-Blocking, weeks 1-2) — branch js/pq0-modernize (this session)
 
-- [ ] 1. CI on Node 20/22 with lint and test gates — update .github/workflows and package.json scripts
+- [x] 1. CI on Node 20/22 with lint and test gates — update .github/workflows and package.json scripts — committed 344e34d
+- [ ] 2. Dependency audit and pinning, remove dead deps — audit package.json, remove unused, commit lockfile
 - [ ] 2. Dependency audit and pinning, remove dead deps — audit package.json, remove unused, commit lockfile
 - [ ] 3. Replace ecurve/bigi with @noble/secp256k1 for legacy paths — update package.json and import sites
 - [ ] 4. npm provenance setup — configure provenance attestations
@@ -100,6 +101,30 @@ Plan at docs/wp-c1-implementation-plan.md (363 lines). Covers: 7 header/source f
 
 ---
 
+## In Progress (subagents dispatched)
+
+- [ ] JS SDK revival (WP-J0) — subagent dispatched (ses_db231b56cffeLnsOYokKmgcUoM)
+- [ ] Python SDK revival (WP-P0) — COMPLETE (ses_db231b56bffe3VldNYc9oL1VnG)
+
+### ses_db231b56bffe3VldNYc9oL1VnG — Python SDK revival (WP-P0) (COMPLETE)
+7 commits to python-bitshares:
+- 86fefa8 feat(py): add PQ backend interface and pyca/cryptography backend
+- 09eb2df feat(py): add optional liboqs-python PQ backend
+- d709545 deps(py): add liboqs-python as optional PQ backend test dependency
+- dc0d103 feat(py): add hybrid KEM + AES-GCM PQ memo
+- aaf3d18 feat(py): add Argon2id wallet KDF
+- e89e6ba test(py): add ACVP KAT test vectors for PQ primitives
+- 5e4d05f feat(py): add PQ brainkey derivation
+All 29/29 tests passing. SLH-DSA not available in cryptography 51.0.0 (agility slot, not a blocker).
+
+### ses_db220a194ffehhXbeqbvWzqv4p — WP-X4 testnet rehearsal plan — DISPATCHED
+
+### ses_db220a193ffeWSGYJXkcALfJou — WP-P1 Python variant serialization — DISPATCHED
+
+### ses_db220a18cffejLSP8QcFyNAbeP — New PQC skill creation — DISPATCHED
+
+---
+
 ## Upcoming (not started)
 
 - [ ] WP-C1: fc PQ crypto module — BLOCKED (needs AX-0 build)
@@ -107,15 +132,9 @@ Plan at docs/wp-c1-implementation-plan.md (363 lines). Covers: 7 header/source f
 - [ ] WP-C3: Consensus hard fork — BLOCKED (needs AX-0 build)
 - [ ] JS track: WP-J1..J5 (bitshares-js PQ path) — subagent dispatched
 - [ ] Python track: WP-P1..P4 (python-bitshares PQ path) — subagent dispatched
-- [ ] WP-X3: Interop matrix CI job
-  - [x] 1. Interop matrix CI job specification — committed 2026-12-07T00:00:00Z @ses-20261207-000310
-  - [x] 2. Fixture format and naming convention — committed 2026-12-07T00:00:00Z @ses-20261207-000310
-  - [x] 3. Drift response protocol — committed 2026-12-07T00:00:00Z @ses-20261207-000310
-  - [x] 4. CI workflow file (GitHub Actions) — committed f4c6a41 @ses-20261207-000310
-  - [x] 5. Brainkey derivation identity test — specified in docs/wp-x3-interop-matrix-design.md (BSIP-138 §3.3)
-  - [x] 6. Serialization identity test — specified in docs/wp-x3-interop-matrix-design.md (BSIP-137 §3.2)
-- [ ] WP-X4: Testnet rehearsal — READY (planning)
-- [ ] New PQC skills — READY (no build dependency)
+- [ ] WP-X3: Interop matrix CI job — COMPLETE
+- [ ] WP-X4: Testnet rehearsal — subagent dispatched
+- [ ] New PQC skills — subagent dispatched
 
 ---
 

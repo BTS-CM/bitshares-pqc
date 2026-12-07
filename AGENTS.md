@@ -227,7 +227,7 @@ project's audit-director discipline.
 
 ## Status
 
-Workspace HEAD: `476ef1a` (clean). Repos acquired at `/workspace/repos/`. Spec converted and read. AGENTS.md culture declared. 50 skills in place (38 retained, 12 new PQC, 2 edited). Pre-implementation formalization documented at `docs/pre-implementation-formalization.md`. WP-C1 implementation plan at `docs/wp-c1-implementation-plan.md`. WP-X3 interop matrix design at `docs/wp-x3-interop-matrix-design.md`. BSIP-137 through BSIP-144 drafted in `docs/`. Build toolchain installed locally at `/home/oracle/local/` (no root/sudo).
+Workspace HEAD: `7aeb047` (clean). Repos acquired at `/workspace/repos/`. Spec converted and read. AGENTS.md culture declared. 50 skills in place (38 retained, 12 new PQC, 2 edited). Pre-implementation formalization documented at `docs/pre-implementation-formalization.md`. WP-C1 implementation plan at `docs/wp-c1-implementation-plan.md`. WP-X3 interop matrix design at `docs/wp-x3-interop-matrix-design.md`. BSIP-137 through BSIP-144 drafted in `docs/`. Build toolchain installed locally at `/home/oracle/local/` (no root/sudo).
 
 **WP-C0 (P0-Blocking): COMPLETE** — 3 commits: Docker/CI ubuntu:24.04 + 26.04 matrix, C++20/cmake 3.16/Boost 1.83/FC_PQ_IMPL switch, CI multi-backend matrix + build docs. AX-0 BLOCKED — linker cannot resolve libzstd.a (see FIXME-ses-20261206-221008).
 
@@ -239,7 +239,9 @@ Workspace HEAD: `476ef1a` (clean). Repos acquired at `/workspace/repos/`. Spec c
 
 **WP-X4 (Testnet rehearsal plan): COMPLETE** — docs/wp-x4-testnet-rehearsal-plan.md, docs/wp-x4-witness-drill-procedure.md, docs/wp-x4-sunset-guard-drill.md, docs/wp-x4-exchange-sandbox.md. 4 commits (a489880, 5e65dc9, fa90d17, 2a52723).
 
-**WP-J0 (JS SDK revival): COMPLETE** — 3 commits (344e34d CI, ba4b167 deps, c32426d noble/secp256k1 replacement) + provenance (6c65950) + TypeScript types (84b350b). All tests green.
+**WP-J0 (JS SDK revival): COMPLETE** — 5 steps: CI Node 20/22 (344e34d), dependency pinning (ba4b167), replace ecurve/bigi with @noble/secp256k1 (c32426d), npm provenance (6c65950), TypeScript types (84b350b). All tests green.
+
+**WP-J1 (JS SDK variant serialization): COMPLETE** — 4 commits (4a5174b variant types+varbytes, 9cc041a serializer variants, 9be65ec TransactionBuilder PQ paths, 0d3771f golden fixtures+TS declarations). 43 tests passing, lint clean.
 
 **WP-P0 (Python SDK revival): COMPLETE** — 7 commits (86fefa8, 09eb2df, d709545, dc0d103, aaf3d18, e89e6ba, 5e4d05f). 29/29 tests passing.
 

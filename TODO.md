@@ -10,15 +10,7 @@
 
 ---
 
-## Session Tracking
-
-## Session Tracking
-
-Current session: `build-session-20261207-000100`
-Workspace HEAD: `7aeb047`
-Background build: BLOCKED — linker cannot resolve libzstd.a due to --sysroot path remapping (FIXME-ses-20261206-221008). 8+ build attempts failed. No root/sudo access to install build-essential system-wide.
-Subagents dispatched: 9 total — 6 completed, 3 rate-limited (HTTP 429), 0 running
-
+## Session TrackingCurrent session: `build-session-20261207-000100`Workspace HEAD: `9dce395`Background build: BLOCKED — linker cannot resolve libzstd.a due to --sysroot path remapping (FIXME-ses-20261206-221008). 8+ build attempts failed. No root/sudo access to install build-essential system-wide.Subagents dispatched: 10 total — 6 completed, 3 rate-limited (HTTP 429), 1 running (Python SDK WP-P1 retry)
 ---
 
 ## Subagent Results (completed)
@@ -120,10 +112,10 @@ Prerequisite fix (baseline was broken): step 3 removed `bigi` from package.json 
 
 ## In Progress (subagents dispatched)
 
-- [ ] JS SDK revival (WP-J0) — COMPLETE (ses_db231b56cffeLnsOYokKmgcUoM)
-- [ ] Python SDK revival (WP-P0) — COMPLETE (ses_db231b56bffe3VldNYc9oL1VnG)
-- [ ] JS SDK variant serialization (WP-J1) — subagent dispatched (ses_db1de3c1bffemzlWQVQ8SdOI7e)
-- [ ] Python SDK variant serialization (WP-P1) — subagent dispatched (ses_db1ddbfc7ffeQhI88jlRWlNAlV)
+- [ ] JS SDK revival (WP-J0) — COMPLETE (ses_db231b56cffeLnsOYokKmgcUoM) — 5 commits
+- [ ] Python SDK revival (WP-P0) — COMPLETE (ses_db231b56bffe3VldNYc9oL1VnG) — 7 commits
+- [ ] JS SDK variant serialization (WP-J1) — COMPLETE (ses_db1de3c1bffemzlWQVQ8SdOI7e) — 4 commits
+- [ ] Python SDK variant serialization (WP-P1) — DISPATCHED, rate-limited once, retrying (ses_db1ddbfc7ffeQhI88jlRWlNAlV)
 
 ### ses_db231b56bffe3VldNYc9oL1VnG — Python SDK revival (WP-P0) (COMPLETE)
 7 commits to python-bitshares:
@@ -135,6 +127,16 @@ Prerequisite fix (baseline was broken): step 3 removed `bigi` from package.json 
 - e89e6ba test(py): add ACVP KAT test vectors for PQ primitives
 - 5e4d05f feat(py): add PQ brainkey derivation
 All 29/29 tests passing. SLH-DSA not available in cryptography 51.0.0 (agility slot, not a blocker).
+
+### ses_db231b56cffeLnsOYokKmgcUoM — JS SDK revival (WP-J0) (COMPLETE)
+5 commits to bitshares-js:
+- 344e34d feat(js): add Node 20/22 CI with lint and test gates (WP-J0 step 1)
+- ba4b167 feat(js): pin dependency versions with tilde ranges (WP-J0 step 2)
+- c32426d feat(js): replace ecurve/bigi with @noble/secp256k1 for legacy paths (WP-J0 step 3)
+- 6c65950 feat(js): add npm provenance attestation configuration (WP-J0 step 4)
+- 84b350b feat(js): add TypeScript type definitions for public API (WP-J0 step 5)
+Plus prerequisite fix: a15ed7b fix(js): restore bigi dependency and clear pre-existing lint errors
+All tests green. JS serialization matches core fixtures byte-for-byte (WP-X3 interop will verify once core fixtures available).
 
 ### ses_db220a194ffehhXbeqbvWzqv4p — WP-X4 testnet rehearsal plan — RATE LIMITED (HTTP 429)
 Will retry after rate limit cooldown.

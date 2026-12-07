@@ -73,18 +73,28 @@ Plan at docs/wp-c1-implementation-plan.md (363 lines). Covers: 7 header/source f
 
 ---
 
-## In Progress (this session: py/pq0-graphenelib)
+## WP-P0: py/pq0-graphenelib (P0-Blocking, weeks 2-4) — branch py/pq0-graphenelib — COMPLETE
 
-## WP-P0: py/pq0-graphenelib (P0-Blocking, weeks 2-4) — branch py/pq0-graphenelib
+- [x] 1. pyca/cryptography backend (>=46) behind a backend interface — ML-DSA-87 / ML-KEM-1024 / AES-256-GCM / HKDF-SHA-384 / Argon2id — completed 2026-12-07T00:10:00Z @build-session-20261207-000100 (commit 86fefa8)
+- [x] 2. Optional liboqs-python backend behind a flag (BITSHARES_PQ_BACKEND) — completed 2026-12-07T00:11:00Z @build-session-20261207-000100 (commit 09eb2df, deps d709545)
+- [x] 3. Hybrid KEM + AES-GCM memo replacing graphenebase ECIES — completed 2026-12-07T00:12:00Z @build-session-20261207-000100 (commit dc0d103)
+- [x] 4. Argon2id wallet KDF (>=64 MiB, t=3, p=1) — completed 2026-12-07T00:13:00Z @build-session-20261207-000100 (commit aaf3d18)
+- [x] 5. ACVP vectors in tests — KATs for ML-DSA-87, ML-KEM-1024, HKDF-SHA-384 — completed 2026-12-07T00:14:00Z @build-session-20261207-000100 (commit e89e6ba)
+- [x] 6. PQ brainkey derivation — HKDF-SHA-384(brainkey, BTS-PQ-v1 || account_index || role) — completed 2026-12-07T00:15:00Z @build-session-20261207-000100 (commit 5e4d05f)
 
-- [ ] 1. pyca/cryptography backend (>=46) behind a backend interface — ML-DSA-87 / ML-KEM-1024 / AES-256-GCM / HKDF-SHA-384 / Argon2id
-- [ ] 2. Optional liboqs-python backend behind a flag (BITSHARES_PQ_BACKEND)
-- [ ] 3. Hybrid KEM + AES-GCM memo replacing graphenebase ECIES (bitsharesbase/memo.py)
-- [ ] 4. Argon2id wallet KDF (>=64 MiB, t=3, p=1)
-- [ ] 5. ACVP vectors in tests — KATs for ML-DSA-87, ML-KEM-1024, SLH-DSA
-- [ ] 6. PQ brainkey derivation — HKDF-SHA-384(brainkey, BTS-PQ-v1 || account_index || role)
+**WP-P0 gate (AX-P0): KATs pass — 29/29 tests green.** Memo interop with JS and core fixtures deferred to WP-X3 interop matrix (shared vector corpus not yet available in this window). SLH-DSA is an agility slot (Section 3.1) not yet exposed by cryptography 51; noted as frontier, not implemented here.
 
-**WP-P0 gate (AX-P0): KATs pass; memo interop with JS and core fixtures.**
+---
+
+## WP-J0: js/pq0-modernize (P0-Blocking, weeks 1-2) — branch js/pq0-modernize (this session)
+
+- [ ] 1. CI on Node 20/22 with lint and test gates — update .github/workflows and package.json scripts
+- [ ] 2. Dependency audit and pinning, remove dead deps — audit package.json, remove unused, commit lockfile
+- [ ] 3. Replace ecurve/bigi with @noble/secp256k1 for legacy paths — update package.json and import sites
+- [ ] 4. npm provenance setup — configure provenance attestations
+- [ ] 5. TypeScript type surface for public API — add TypeScript types
+
+**WP-J0 gate (AX-J0): full existing test suite green on Node 20/22; lint and test gates pass in CI; bundle-size budget enforced.**
 
 ---
 

@@ -58,6 +58,21 @@ time. Items are checked off when resolved.
       bfd stub functions. Without this, no C/C++ compilation can complete.
     - Tags: deferred|build-blocker|needs-root
 
+[ ] FIXME-ses-20261207-153000 WP-C1 fc PQ crypto source written but unverified (cannot compile)
+    - Context: All WP-C1 source files written (mldsa, mlkem, slhdsa, hybrid,
+      aes_gcm, argon2id, pq_types) plus CMake registration and pq_kat_test.cpp,
+      but cannot compile due to FIXME-ses-20261206-221000 build blocker
+      (libbfd-2.44-system.so missing, no root/sudo). Commits marked
+      "unverified — cannot compile due to build blocker".
+    - Impact: AX-1 (ACVP KATs on 3 backends + dudect + fixtures) cannot run.
+      Blocks WP-C1 completion and WP-C2/C3 downstream.
+    - Progress: Source written following fc conventions (Pimpl + fc::fwd +
+      FC_REFLECT, base58 BTSMLD/BTSKEM prefixes, SHA-384 checksums,
+      FC_PQ_IMPL backend switch). ML-DSA/ML-KEM/SLH-DSA delegate to native
+      backends per the bow-out (no hand-rolled lattice math).
+    - Next step: Resolve build blocker, then compile + run AX-1 KATs/dudect.
+    - Tags: deferred|build-blocker|unverified|needs-root
+
 [ ] FIXME-ses-20261206-221001 fc/CMakeLists.txt patched to build secp256k1-zkp + editline directly from source
     - Context: No autotools (autoreconf/aclocal) available in environment, so
       ExternalProject builds for secp256k1-zkp and editline fail. Patched

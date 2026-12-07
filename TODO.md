@@ -231,7 +231,16 @@ Prerequisite fix: restored `bigi` ~1.4.2 + cleared two pre-existing unused-var l
 
 ## Upcoming (not started)
 
-- [ ] WP-C1: fc PQ crypto module — BLOCKED (needs AX-0 build)
+- [ ] WP-C1: fc PQ crypto module — IN PROGRESS (unverified prep, build blocker FIXME-ses-20261206-221008)
+  - [x] 1. mldsa.hpp/cpp — ML-DSA-87 keygen/sign/verify with hedged signing (WRITTEN, unverified)
+  - [x] 2. mlkem.hpp/cpp — ML-KEM-1024 keygen/encaps/decaps (WRITTEN, unverified)
+  - [x] 3. slhdsa.hpp/cpp — SLH-DSA-128s/256s agility registry types (WRITTEN, unverified)
+  - [x] 4. hybrid.hpp/cpp — SP 800-56C HKDF-SHA-384 combiner (WRITTEN, unverified)
+  - [x] 5. aes_gcm.hpp/cpp — AES-256-GCM sealed-box wrapper (WRITTEN, unverified)
+  - [x] 6. argon2id.hpp/cpp — Argon2id KDF wrapper (WRITTEN, unverified)
+  - [x] 7. pq_types.hpp/cpp — hybrid_signature value type (WRITTEN, unverified)
+  - [x] 8. CMakeLists.txt + tests/CMakeLists.txt + pq_kat_test.cpp (build registration + KAT tests)
+  - [ ] AX-1: ACVP KATs on 3 backends + dudect + fixtures — BLOCKED (cannot compile)
 - [ ] WP-C2: Protocol variant types — BLOCKED (needs AX-0 build)
 - [ ] WP-C3: Consensus hard fork — BLOCKED (needs AX-0 build)
 - [ ] JS track: WP-J5 ship gate in progress — WP-J4 complete (2 commits: d9e4ab1 ws-tls, 20a8f33 pqc-ui-kit); WP-J5 4 commits landed (41c4596, 2d209a8, abcdbbf, b592ded), audit subagent pending

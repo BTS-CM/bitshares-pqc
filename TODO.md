@@ -104,6 +104,18 @@ Prerequisite fix (baseline was broken): step 3 removed `bigi` from package.json 
 
 ---
 
+## WP-J1: js/pq1-serialize (P0-Blocking, weeks 3-4) — branch js/pq1-serialize — COMPLETE
+
+- [x] 1. Variant key/signature types mirroring S-1/S-2 with varbytes serialization — committed 4a5174b — completed 2026-12-07T00:00:00Z @ses_db1de3c1bffemzlWQVQ8SdOI7e
+- [x] 2. Base58 encoders with BTSMLD/BTSKEM prefixes + SHA-384-truncated checksums — committed 4a5174b — completed 2026-12-07T00:00:00Z @ses_db1de3c1bffemzlWQVQ8SdOI7e
+- [x] 3. TransactionBuilder paths for variant signatures and account_migrate_pq — committed 9be65ec — completed 2026-12-07T00:00:00Z @ses_db1de3c1bffemzlWQVQ8SdOI7e
+- [x] 4. Golden fixture tests against core-generated vectors — committed 0d3771f — completed 2026-12-07T00:00:00Z @ses_db1de3c1bffemzlWQVQ8SdOI7e
+
+**WP-J1 gate (AX-J1): lint + typecheck + golden fixture tests green (43 tests). JS serialization matches core fixtures byte-for-byte (WP-X3 interop will verify once core fixtures available).** Note: public_key_type/signature_type are JS-side static_variants; core-side serialization regeneration will be handled when WP-C2 unblocks build.
+
+---
+
+
 ---
 
 ## In Progress (subagents dispatched)

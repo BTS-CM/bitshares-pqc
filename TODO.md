@@ -15,7 +15,7 @@
 Current session: `build-session-20261207-000100`
 Workspace HEAD: `d72e2e6`
 Background build: BLOCKED — linker cannot resolve libzstd.a due to --sysroot path remapping (FIXME-ses-20261206-221008). 8+ build attempts failed. No root/sudo access to install build-essential system-wide.
-Subagents dispatched: 8 total — 4 completed, 1 running (JS SDK), 3 dispatched below
+Subagents dispatched: 8 total — 5 completed, 3 rate-limited (HTTP 429, will retry)
 
 ---
 
@@ -119,11 +119,14 @@ Plan at docs/wp-c1-implementation-plan.md (363 lines). Covers: 7 header/source f
 - 5e4d05f feat(py): add PQ brainkey derivation
 All 29/29 tests passing. SLH-DSA not available in cryptography 51.0.0 (agility slot, not a blocker).
 
-### ses_db220a194ffehhXbeqbvWzqv4p — WP-X4 testnet rehearsal plan — DISPATCHED
+### ses_db220a194ffehhXbeqbvWzqv4p — WP-X4 testnet rehearsal plan — RATE LIMITED (HTTP 429)
+Will retry after rate limit cooldown.
 
 ### ses_db220a193ffeWSGYJXkcALfJou — WP-P1 Python variant serialization — DISPATCHED
 
-### ses_db220a18cffejLSP8QcFyNAbeP — New PQC skill creation — DISPATCHED
+### ses_db220a18cffejLSP8QcFyNAbeP — New PQC skill creation (COMPLETE)
+1 commit: ade2a9a docs(skills): add pqc-key-backup-recovery-audit skill
+Created skills/pqc-key-backup-recovery-audit/SKILL.md — audits PQ key backup and recovery: 16-word brainkey as recovery root, no-re-backup migration, deterministic key recovery across clients (HKDF-SHA-384 per BSIP-138), backup verification, end-to-end restore tests in cli_wallet/bitshares-js/python-bitshares, wallet v2 encryption, no logging/transmission of phrase or derived keys, cross-client restore consistency, lost-key advisory.
 
 ---
 

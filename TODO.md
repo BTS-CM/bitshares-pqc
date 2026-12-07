@@ -168,7 +168,7 @@ Prerequisite fix: restored `bigi` ~1.4.2 + cleared two pre-existing unused-var l
 
 ---
 
-## WP-J2 gate complete — JS track now at end of WP-J3. Next JS work: WP-J4 (ws-tls + pqc-ui-kit), WP-J5 (3.x-PQ ship gate).
+## WP-J2 gate complete — JS track now at end of WP-J4. Next JS work: WP-J5 (3.x-PQ ship gate: independent audit, provenance, migration guide, semver-major changelog).
 
 ## WP-J2: js/pq2-crypto (P0-Blocking, weeks 4-6) — branch js/pq2-crypto — COMPLETE
 
@@ -193,6 +193,16 @@ Prerequisite fix: restored `bigi` ~1.4.2 + cleared two pre-existing unused-var l
 
 ---
 
+## WP-J4: js/pq4-ws-tls and pqc-ui-kit (P1, weeks 6-8) — branch js/pq4-ws-tls — COMPLETE
+
+- [x] 1. bitsharesjs-ws: tolerate/require RFC 10024 groups, PQ node feature negotiation — committed d9e4ab1 (lib/ws-tls.js)
+- [x] 2. @bitshares/pqc-ui-kit: headless components — committed 20a8f33 (lib/pqc-ui-kit/: keyTypeBadge, migrationWizard, pqMemoComposer, feeEstimator, sunsetCountdown)
+- [x] 3. Component tests render against fixture API responses — committed 20a8f33 (test/pqc-ui-kit/PQCUiKit.js)
+
+**WP-J4 gate (AX-J4): lint clean, tsc --noEmit clean, 34 new tests passing (11 ws-tls + 23 ui-kit).** ws-tls defines RFC 10024 groups (X25519MLKEM768 default, SecP256r1MLKEM768, SecP384r1MLKEM1024), enforces TLS 1.3, and the PqWs wrapper enforces wss:// + requirePQ mode with PQ node feature negotiation. pqc-ui-kit components render against fixture API responses. Note: bitsharesjs-ws is a dependency (not a checked-out repo); ws-tls is a wrapper layer in bitshares-js. React/Preact port of the headless components is the separately-published @bitshares/pqc-ui-kit concern. WS-TLS live connection to an RFC 10024 endpoint is integration-tested against a real node when one is available.
+
+---
+
 ## WP-P1: py/pq1-bitshares (P0-Blocking, weeks 4-6) — branch py/pq1-bitshares — COMPLETE
 
 - [x] 1. Variant serialization matching core fixtures — committed c06299f
@@ -211,7 +221,7 @@ Prerequisite fix: restored `bigi` ~1.4.2 + cleared two pre-existing unused-var l
 - [ ] WP-C1: fc PQ crypto module — BLOCKED (needs AX-0 build)
 - [ ] WP-C2: Protocol variant types — BLOCKED (needs AX-0 build)
 - [ ] WP-C3: Consensus hard fork — BLOCKED (needs AX-0 build)
-- [ ] JS track: WP-J4..J5 (bitshares-js PQ path) — WP-J3 complete (5 commits: e493950 argon2id, fe41b62 wallet v2, f4a8780 registry client, 646ef71 wallet tests+wiring, 7b8de74 regenerator fix)
+- [ ] JS track: WP-J5 (bitshares-js 3.x-PQ ship gate) — WP-J4 complete (2 commits: d9e4ab1 ws-tls, 20a8f33 pqc-ui-kit)
 - [ ] Python track: WP-P1..P4 (python-bitshares PQ path) — WP-P1 complete, WP-P2 subagent dispatched
 - [ ] WP-X3: Interop matrix CI job — COMPLETE
 - [ ] WP-X4: Testnet rehearsal — COMPLETE

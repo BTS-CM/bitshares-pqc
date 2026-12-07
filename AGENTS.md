@@ -227,7 +227,7 @@ project's audit-director discipline.
 
 ## Status
 
-Workspace HEAD: `dfe8f1c` (clean). Repos acquired at `/workspace/repos/`. Spec converted and read. AGENTS.md culture declared. 50 skills in place (38 retained, 12 new PQC, 2 edited). Pre-implementation formalization documented at `docs/pre-implementation-formalization.md`. WP-C1 implementation plan at `docs/wp-c1-implementation-plan.md`. WP-X3 interop matrix design at `docs/wp-x3-interop-matrix-design.md`. BSIP-137 through BSIP-144 drafted in `docs/`. Build toolchain installed locally at `/home/oracle/local/` (no root/sudo).
+Workspace HEAD: `476ef1a` (clean). Repos acquired at `/workspace/repos/`. Spec converted and read. AGENTS.md culture declared. 50 skills in place (38 retained, 12 new PQC, 2 edited). Pre-implementation formalization documented at `docs/pre-implementation-formalization.md`. WP-C1 implementation plan at `docs/wp-c1-implementation-plan.md`. WP-X3 interop matrix design at `docs/wp-x3-interop-matrix-design.md`. BSIP-137 through BSIP-144 drafted in `docs/`. Build toolchain installed locally at `/home/oracle/local/` (no root/sudo).
 
 **WP-C0 (P0-Blocking): COMPLETE** — 3 commits: Docker/CI ubuntu:24.04 + 26.04 matrix, C++20/cmake 3.16/Boost 1.83/FC_PQ_IMPL switch, CI multi-backend matrix + build docs. AX-0 BLOCKED — linker cannot resolve libzstd.a (see FIXME-ses-20261206-221008).
 
@@ -237,8 +237,12 @@ Workspace HEAD: `dfe8f1c` (clean). Repos acquired at `/workspace/repos/`. Spec c
 
 **WP-X3 (Interop matrix): COMPLETE** — docs/wp-x3-interop-matrix-design.md, .github/workflows/interop-matrix.yml, docs/wp-x3-drift-response-procedure.md. 3 commits (0b6f18a, f4c6a41, 61931e7).
 
-**WP-J0 (JS SDK revival): IN PROGRESS** — subagent dispatched (ses_db231b56cffeLnsOYokKmgcUoM)
+**WP-X4 (Testnet rehearsal plan): COMPLETE** — docs/wp-x4-testnet-rehearsal-plan.md, docs/wp-x4-witness-drill-procedure.md, docs/wp-x4-sunset-guard-drill.md, docs/wp-x4-exchange-sandbox.md. 4 commits (a489880, 5e65dc9, fa90d17, 2a52723).
 
-**WP-P0 (Python SDK revival): COMPLETE** — 7 commits to bitshares-python (86fefa8, 09eb2df, d709545, dc0d103, aaf3d18, e89e6ba, 5e4d05f). 29/29 tests passing.
+**WP-J0 (JS SDK revival): COMPLETE** — 3 commits (344e34d CI, ba4b167 deps, c32426d noble/secp256k1 replacement) + provenance (6c65950) + TypeScript types (84b350b). All tests green.
+
+**WP-P0 (Python SDK revival): COMPLETE** — 7 commits (86fefa8, 09eb2df, d709545, dc0d103, aaf3d18, e89e6ba, 5e4d05f). 29/29 tests passing.
+
+**WP-P1 (Python variant serialization): DISPATCHED** — subagent ses_db1fed819ffe0I3lUDDCY2Ismv running (rate-limited once, will retry)
 
 **Ready for:** WP-C1 fc PQ crypto module (blocked until build env resolved).

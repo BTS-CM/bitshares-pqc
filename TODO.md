@@ -209,10 +209,10 @@ Prerequisite fix: restored `bigi` ~1.4.2 + cleared two pre-existing unused-var l
 - [x] 2. Migration guide — committed 2d209a8 (MIGRATION.md, mirrors python-bitshares)
 - [x] 3. Release gate checklist — committed abcdbbf (RELEASE.md AX-J5)
 - [x] 4. Interop matrix evidence — committed b592ded (test/ecc/PQInterop.js, JS<->Python cross-checked BSIP-138 brainkey golden values byte-identical; fixtures at build/fixtures/)
-- [ ] 5. Independent audit (Section 7.3 gate) — pqc-js-sdk-audit subagent dispatched (ses_daeb9d174ffeca8TOXhiT6wBPr), findings pending
+- [ ] 5. Independent audit (Section 7.3 gate) — pqc-js-sdk-audit subagent (ses_daeb9d174ffeca8TOXhiT6wBPr) FAILED: tooling quota exhausted until 13 Dec 2026 22:54 UTC. Findings JSON pending. Will resolve/accept Critical/Important findings when it returns.
 - [ ] 6. Resolve/accept Critical/Important audit findings
 
-**WP-J5 gate (AX-J5): internal pqc-js-sdk-audit gate in progress. External audit (Cure53/NCC/Trail of Bits) deferred for zero funding (documented in RELEASE.md). Provenance attestations configured (WP-J0). Interop matrix evidence: JS<->Python BSIP-138 brainkey derivation byte-identical; real golden vectors depend on WP-C1 (blocked).**
+**WP-J5 gate (AX-J5): internal pqc-js-sdk-audit gate deferred — subagent could not run (free model allowance exhausted until 13 Dec 2026 at 22:54 UTC). External audit (Cure53/NCC/Trail of Bits) deferred for zero funding (documented in RELEASE.md). Provenance attestations configured (WP-J0). Interop matrix evidence: JS<->Python BSIP-138 brainkey derivation byte-identical; real golden vectors depend on WP-C1 (blocked).**
 
 ---
 

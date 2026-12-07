@@ -73,6 +73,13 @@ time. Items are checked off when resolved.
     - Next step: Resolve build blocker, then compile + run AX-1 KATs/dudect.
     - Tags: deferred|build-blocker|unverified|needs-root
 
+[ ] FIXME-ses-20261207-163500 pqc-js-sdk-audit subagent could not run (tooling quota exhausted)
+    - Context: Dispatched pqc-js-sdk-audit (ses_daeb9d174ffeca8TOXhiT6wBPr) for WP-J5 AX-J5 independent audit gate. Subagent returned error: free model allowance exhausted; next rolling 7-day period starts 13 Dec 2026 at 22:54 UTC. Could not use paid model 'deepseek-v4-flash' without explicit request.
+    - Impact: WP-J5 ship gate blocked at audit step. Cannot confirm Critical/Important findings resolved or formally accepted. JS 3.x-PQ cannot ship until audit gate passes (or is formally deferred).
+    - Progress: All WP-J0..J4 code committed. Version bumped to 3.0.0, CHANGELOG.md, MIGRATION.md, RELEASE.md, PQInterop.js (JS<->Python brainkey cross-check) all done. Audit is the only remaining gate item.
+    - Next step: Re-dispatch pqc-js-sdk-audit after 13 Dec 2026 22:54 UTC, or obtain approval to use paid model. Record findings JSON in build/audit-round-N/ and resolve/accept Critical/Important findings.
+    - Tags: deferred|tooling-quota|audit-gate|needs-human
+
 [ ] FIXME-ses-20261206-221001 fc/CMakeLists.txt patched to build secp256k1-zkp + editline directly from source
     - Context: No autotools (autoreconf/aclocal) available in environment, so
       ExternalProject builds for secp256k1-zkp and editline fail. Patched

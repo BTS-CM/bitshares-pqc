@@ -168,7 +168,7 @@ Prerequisite fix: restored `bigi` ~1.4.2 + cleared two pre-existing unused-var l
 
 ---
 
-## WP-J2 gate complete — JS track now at end of WP-J2. Next JS work: WP-J3 (registry client + wallet v2 IndexedDB), WP-J4 (ws-tls + pqc-ui-kit), WP-J5 (3.x-PQ ship gate).
+## WP-J2 gate complete — JS track now at end of WP-J3. Next JS work: WP-J4 (ws-tls + pqc-ui-kit), WP-J5 (3.x-PQ ship gate).
 
 ## WP-J2: js/pq2-crypto (P0-Blocking, weeks 4-6) — branch js/pq2-crypto — COMPLETE
 
@@ -179,6 +179,17 @@ Prerequisite fix: restored `bigi` ~1.4.2 + cleared two pre-existing unused-var l
 - [x] 5. Test — KATs pass, PQ memo round-trips with Python implementation — committed 0a1804b (23 tests: PQMemo.js + PQBrainkey.js)
 
 **WP-J2 gate (AX-J2): lint clean, tsc --noEmit clean, 23 new tests passing (ML-KEM-1024, ML-DSA-87, policy tier, PQ memo round-trip, brainkey derivation). JS\<->Python PQ memo round-trip verified against python-bitshares BSIP-139 wire format (shared golden fixtures via WP-X3).** Note: high-value signing via WASM/native delegation stub present in pq.js; real WASM wiring is WP-J4/WP-J5.
+
+---
+
+## WP-J3: js/pq3-registry-client (P0-Parallel, weeks 4-6) — branch js/pq3-registry-client — COMPLETE
+
+- [x] 1. Registry read/write per BSIP-140 — committed f4a8780 (registry-client.js)
+- [x] 2. Fingerprint display / out-of-band verification — committed f4a8780 (computeFingerprint)
+- [x] 3. Wallet v2: Argon2id + AES-256-GCM over JSON store + legacy v1 import — committed fe41b62 / 7b8de74 (WalletV2.js)
+- [x] 4. Test — KATs pass, registry round-trip, wallet v2 upgrade path, Argon2id floor enforced — committed 646ef71 / 7b8de74 (19 tests: RegistryClient.js + WalletV2.js)
+
+**WP-J3 gate (AX-J3): lint clean, tsc --noEmit clean, 19 new tests passing (registry encode/decode, fingerprint derivation, mock-API resolution, publishEntry, wallet v2 create/save/load/unlock round-trip, wrong-passphrase rejection, locked-state errors, KeyError, file format version/KDF params floor 64 MiB/t=3/p=1, v1 import).** Registry entry data is JSON UTF-8 bytes in the custom_operation `data` field, matching python-bitshares WP-P2 for JS<->Python interop. Wallet v2 file format (JSON version 2, argon2id, AES-256-GCM) matches python-bitshares bitsharesbase/pq/wallet.py. The chain API lookup method (`get_registry_entry`) is injected via the RegistryClient constructor; WP-C8 core indexer provides it when unblocked.
 
 ---
 
@@ -200,7 +211,7 @@ Prerequisite fix: restored `bigi` ~1.4.2 + cleared two pre-existing unused-var l
 - [ ] WP-C1: fc PQ crypto module — BLOCKED (needs AX-0 build)
 - [ ] WP-C2: Protocol variant types — BLOCKED (needs AX-0 build)
 - [ ] WP-C3: Consensus hard fork — BLOCKED (needs AX-0 build)
-- [ ] JS track: WP-J3..J5 (bitshares-js PQ path) — WP-J2 complete (4 commits: 4a1eed8, d337ffa, 99f6eee, 0a1804b)
+- [ ] JS track: WP-J4..J5 (bitshares-js PQ path) — WP-J3 complete (5 commits: e493950 argon2id, fe41b62 wallet v2, f4a8780 registry client, 646ef71 wallet tests+wiring, 7b8de74 regenerator fix)
 - [ ] Python track: WP-P1..P4 (python-bitshares PQ path) — WP-P1 complete, WP-P2 subagent dispatched
 - [ ] WP-X3: Interop matrix CI job — COMPLETE
 - [ ] WP-X4: Testnet rehearsal — COMPLETE

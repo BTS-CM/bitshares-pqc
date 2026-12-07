@@ -35,16 +35,28 @@ time. Items are checked off when resolved.
 
 ## Open Items
 
-[ ] FIXME-ses-20261206-221000 OpenSSL 3.5 linking: undefined references to gss_delete_sec_context, ZSTD_* in witness_node link
-    - Context: Bitshares-core links against system libssl 3.5 which transitively
-      needs libgssapi_krb5, libzstd, libcom_err, libkeyutils. These are installed
-      at /home/oracle/local/usr/lib/x86_64-linux-gnu but the linker may not
-      resolve them through --sysroot path remapping.
-    - Impact: AX-0 (witness_node build) cannot complete.
-    - Next step: add -lzstd -lkrb5 -lgssapi_krb5 -lcom_err -lkeyutils to
-      CMAKE_EXE_LINKER_FLAGS, or link against the local copies at
-      /home/oracle/local/usr/lib/x86_64-linux-gnu.
-    - Tags: deferred|build-blocker
+[ ] FIXME-ses-20261206-221000 Build toolchain not installed (no root/sudo)
+    - Context: gcc/g++/make/cmake/Boost were never installed at
+      /home/oracle/local/. The CMakeCache in repos/bitshares-core/_build_test
+      references /home/oracle/local/usr/bin/gcc which does not exist. System
+      has no compiler (gcc/g++/cmake/make all "command not found").
+    - Impact: AX-0 (witness_node build) cannot complete. Blocks WP-C1/C2/C3
+      and all downstream work.
+    - Progress: tooling/install_local_toolchain.sh created; gcc-14, g++-14,
+      make, cmake 3.31.6, zlib-dev, libssl-dev, libzstd-dev, libcurl-dev,
+      libbz2-dev, liblzma-dev, libncurses-dev, libkrb5-dev, libkeyutils-dev,
+      libarchive, libjsoncpp, librhash, libuv, libcc1-0, libisl23, libgmp,
+      libmpfr, libmpc, libstdc++6, binutils-dev extracted to
+      /home/oracle/local/. cc1 and cc1plus work with LD_LIBRARY_PATH set.
+      BLOCKED: as/ld need libbfd-2.44-system.so shared library which does not
+      exist in any Debian trixie package (only libbfd.a static in binutils-dev).
+      A Python-generated ELF stub (tooling/make_libbfd_stub.py) is found by
+      the dynamic linker but causes segfaults in as (stub functions return
+      NULL that as dereferences).
+    - Next step: obtain root/sudo to install build-essential system-wide, or
+      find libbfd-2.44-system.so from a non-Debian source, or implement real
+      bfd stub functions. Without this, no C/C++ compilation can complete.
+    - Tags: deferred|build-blocker|needs-root
 
 [ ] FIXME-ses-20261206-221001 fc/CMakeLists.txt patched to build secp256k1-zkp + editline directly from source
     - Context: No autotools (autoreconf/aclocal) available in environment, so
@@ -63,15 +75,16 @@ time. Items are checked off when resolved.
     - Next step: document these flags in REQUIREMENTS.md and CI.
     - Tags: deferred|build-config
 
-[ ] FIXME-ses-20261207-000100 JS SDK WP-J1 variant serialization — subagent dispatched
-    - Context: JS SDK JS-side variant key/signature types mirroring S-1/S-2 with
-      varbytes serialization, base58 BTSMLD/BTSKEM prefixes + SHA-384-truncated
-      checksums, TransactionBuilder paths for variant signatures and account_migrate_pq.
-    - Impact: JS client cannot sign/verify PQ transactions until variant types
-      implemented and byte-identical to core fixtures.
-    - Next step: Wait for subagent ses_db1de3c1bffemzlWQVQ8SdOI7e results, review
-      commits, proceed to WP-J1 memo/brainkey steps.
-    - Tags: deferred|js-sdk|p0-blocking
+[ ] FIXME-ses-20261207-000100 JS SDK WP-J1 variant serialization — subagent complete, results committed
+    - Context: WP-J1 subagent ses_db1de3c1bffemzlWQVQ8SdOI7e completed with 4 commits:
+      4a5174b (variant key/sig types + varbytes), 9cc041a (static_variant serializer),
+      9be65ec (TransactionBuilder PQ paths + account_migrate_pq), 0d3771f (golden fixtures + TS declarations).
+      43 tests passing, lint clean. Working tree clean at 0d3771f.
+    - Impact: JS client can serialize PQ variant types. Core-side serialization
+      regeneration (js_operation_serializer) blocked until WP-C2 unblocks build.
+    - Next step: Review commits against WP-X3 interop matrix; proceed to WP-J2 when
+      core PQ types are available.
+    - Tags: deferred|js-sdk|p0-blocking|review-needed
 
 [ ] FIXME-ses-20261207-000101 Python SDK WP-P1 variant serialization — subagent rate-limited, will retry
     - Context: Python SDK variant serialization matching core fixtures,

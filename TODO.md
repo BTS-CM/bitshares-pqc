@@ -140,8 +140,16 @@ Created skills/pqc-key-backup-recovery-audit/SKILL.md — audits PQ key backup a
 - [ ] WP-C1: fc PQ crypto module — BLOCKED (needs AX-0 build)
 - [ ] WP-C2: Protocol variant types — BLOCKED (needs AX-0 build)
 - [ ] WP-C3: Consensus hard fork — BLOCKED (needs AX-0 build)
-- [ ] JS track: WP-J1..J5 (bitshares-js PQ path) — subagent dispatched
-- [ ] Python track: WP-P1..P4 (python-bitshares PQ path) — subagent dispatched
+
+## WP-J1: js/pq1-serialize (P0-Blocking, weeks 3-4) — branch js/pq1-serialize — COMPLETE
+
+- [x] 1. Variant key/signature types mirroring S-1/S-2 with varbytes serialization (lib/ecc/src/PublicKeyVariant.js, SignatureVariant.js, sha384 in hash.js) — completed 2026-12-07T02:15:00Z @build-session-20261207-000100 (commit 4a5174b)
+- [x] 2. Base58 encoders with BTSMLD/BTSKEM prefixes + SHA-384-truncated checksums — completed 2026-12-07T02:15:00Z @build-session-20261207-000100 (commit 4a5174b, in PublicKeyVariant)
+- [x] 3. TransactionBuilder PQ signature path + account_migrate_pq construction (ops registration in operations.js Custom Types) — completed 2026-12-07T02:30:00Z @build-session-20261207-000100 (commit 9be65ec)
+- [x] 4. Golden fixture tests against variant vectors + all tests passing — completed 2026-12-07T02:45:00Z @build-session-20261207-000100 (commit 0d3771f)
+
+- [ ] JS track: WP-J2..J5 (bitshares-js PQ path)
+- [ ] Python track: WP-P1..P4 (python-bitshares PQ path)
 - [ ] WP-X3: Interop matrix CI job — COMPLETE
 - [ ] WP-X4: Testnet rehearsal — subagent dispatched
 - [ ] New PQC skills — subagent dispatched

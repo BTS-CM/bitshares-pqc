@@ -15,9 +15,9 @@
 ## Session Tracking
 
 Current session: `build-session-20261207-000100`
-Workspace HEAD: `79b28c6`
+Workspace HEAD: `7aeb047`
 Background build: BLOCKED — linker cannot resolve libzstd.a due to --sysroot path remapping (FIXME-ses-20261206-221008). 8+ build attempts failed. No root/sudo access to install build-essential system-wide.
-Subagents dispatched: 9 total — 5 completed, 3 rate-limited, 1 running (JS SDK completed — committing results)
+Subagents dispatched: 9 total — 6 completed, 3 rate-limited (HTTP 429), 0 running
 
 ---
 
@@ -108,8 +108,10 @@ Prerequisite fix (baseline was broken): step 3 removed `bigi` from package.json 
 
 ## In Progress (subagents dispatched)
 
-- [ ] JS SDK revival (WP-J0) — subagent dispatched (ses_db231b56cffeLnsOYokKmgcUoM)
+- [ ] JS SDK revival (WP-J0) — COMPLETE (ses_db231b56cffeLnsOYokKmgcUoM)
 - [ ] Python SDK revival (WP-P0) — COMPLETE (ses_db231b56bffe3VldNYc9oL1VnG)
+- [ ] JS SDK variant serialization (WP-J1) — subagent dispatched (ses_db1de3c1bffemzlWQVQ8SdOI7e)
+- [ ] Python SDK variant serialization (WP-P1) — subagent dispatched (ses_db1ddbfc7ffeQhI88jlRWlNAlV)
 
 ### ses_db231b56bffe3VldNYc9oL1VnG — Python SDK revival (WP-P0) (COMPLETE)
 7 commits to python-bitshares:

@@ -13,9 +13,9 @@
 ## Session Tracking
 
 Current session: `build-session-20261207-000100`
-Workspace HEAD: `eebfebb`
+Workspace HEAD: `fe7fb66`
 Background build: BLOCKED — linker cannot resolve libzstd.a due to --sysroot path remapping (FIXME-ses-20261206-221008). 8+ build attempts failed. No root/sudo access to install build-essential system-wide.
-Subagents dispatched: 5 total (all completed) — 3 more dispatched below
+Subagents dispatched: 5 total — 3 completed, 2 still running
 
 ---
 
@@ -73,11 +73,20 @@ Plan at docs/wp-c1-implementation-plan.md (363 lines). Covers: 7 header/source f
 
 ---
 
-## In Progress (subagents dispatched)
+## In Progress (this session: py/pq0-graphenelib)
 
-- [ ] JS SDK revival (WP-J0) — subagent dispatched
-- [ ] Python SDK revival (WP-P0) — subagent dispatched
-- [ ] Interop matrix design (WP-X3) — subagent dispatched
+## WP-P0: py/pq0-graphenelib (P0-Blocking, weeks 2-4) — branch py/pq0-graphenelib
+
+- [ ] 1. pyca/cryptography backend (>=46) behind a backend interface — ML-DSA-87 / ML-KEM-1024 / AES-256-GCM / HKDF-SHA-384 / Argon2id
+- [ ] 2. Optional liboqs-python backend behind a flag (BITSHARES_PQ_BACKEND)
+- [ ] 3. Hybrid KEM + AES-GCM memo replacing graphenebase ECIES (bitsharesbase/memo.py)
+- [ ] 4. Argon2id wallet KDF (>=64 MiB, t=3, p=1)
+- [ ] 5. ACVP vectors in tests — KATs for ML-DSA-87, ML-KEM-1024, SLH-DSA
+- [ ] 6. PQ brainkey derivation — HKDF-SHA-384(brainkey, BTS-PQ-v1 || account_index || role)
+
+**WP-P0 gate (AX-P0): KATs pass; memo interop with JS and core fixtures.**
+
+---
 
 ---
 

@@ -168,7 +168,7 @@ Prerequisite fix: restored `bigi` ~1.4.2 + cleared two pre-existing unused-var l
 
 ---
 
-## WP-J2 gate complete — JS track now at end of WP-J4. Next JS work: WP-J5 (3.x-PQ ship gate: independent audit, provenance, migration guide, semver-major changelog).
+## WP-J2 gate complete — JS track at end of WP-J5 (ship gate in progress, audit pending).
 
 ## WP-J2: js/pq2-crypto (P0-Blocking, weeks 4-6) — branch js/pq2-crypto — COMPLETE
 
@@ -203,6 +203,19 @@ Prerequisite fix: restored `bigi` ~1.4.2 + cleared two pre-existing unused-var l
 
 ---
 
+## WP-J5: js/release/3.x-PQ (ship gate) — branch js/pq1-serialize — IN PROGRESS
+
+- [x] 1. Version bump to 3.0.0 + semver-major changelog — committed 41c4596 (package.json 3.0.0, CHANGELOG.md v3.0.0-PQ)
+- [x] 2. Migration guide — committed 2d209a8 (MIGRATION.md, mirrors python-bitshares)
+- [x] 3. Release gate checklist — committed abcdbbf (RELEASE.md AX-J5)
+- [x] 4. Interop matrix evidence — committed b592ded (test/ecc/PQInterop.js, JS<->Python cross-checked BSIP-138 brainkey golden values byte-identical; fixtures at build/fixtures/)
+- [ ] 5. Independent audit (Section 7.3 gate) — pqc-js-sdk-audit subagent dispatched (ses_daeb9d174ffeca8TOXhiT6wBPr), findings pending
+- [ ] 6. Resolve/accept Critical/Important audit findings
+
+**WP-J5 gate (AX-J5): internal pqc-js-sdk-audit gate in progress. External audit (Cure53/NCC/Trail of Bits) deferred for zero funding (documented in RELEASE.md). Provenance attestations configured (WP-J0). Interop matrix evidence: JS<->Python BSIP-138 brainkey derivation byte-identical; real golden vectors depend on WP-C1 (blocked).**
+
+---
+
 ## WP-P1: py/pq1-bitshares (P0-Blocking, weeks 4-6) — branch py/pq1-bitshares — COMPLETE
 
 - [x] 1. Variant serialization matching core fixtures — committed c06299f
@@ -221,7 +234,7 @@ Prerequisite fix: restored `bigi` ~1.4.2 + cleared two pre-existing unused-var l
 - [ ] WP-C1: fc PQ crypto module — BLOCKED (needs AX-0 build)
 - [ ] WP-C2: Protocol variant types — BLOCKED (needs AX-0 build)
 - [ ] WP-C3: Consensus hard fork — BLOCKED (needs AX-0 build)
-- [ ] JS track: WP-J5 (bitshares-js 3.x-PQ ship gate) — WP-J4 complete (2 commits: d9e4ab1 ws-tls, 20a8f33 pqc-ui-kit)
+- [ ] JS track: WP-J5 ship gate in progress — WP-J4 complete (2 commits: d9e4ab1 ws-tls, 20a8f33 pqc-ui-kit); WP-J5 4 commits landed (41c4596, 2d209a8, abcdbbf, b592ded), audit subagent pending
 - [ ] Python track: WP-P1..P4 (python-bitshares PQ path) — WP-P1 complete, WP-P2 subagent dispatched
 - [ ] WP-X3: Interop matrix CI job — COMPLETE
 - [ ] WP-X4: Testnet rehearsal — COMPLETE

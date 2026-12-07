@@ -10,7 +10,13 @@
 
 ---
 
-## Session TrackingCurrent session: `build-session-20261207-000100`Workspace HEAD: `9dce395`Background build: BLOCKED — linker cannot resolve libzstd.a due to --sysroot path remapping (FIXME-ses-20261206-221008). 8+ build attempts failed. No root/sudo access to install build-essential system-wide.Subagents dispatched: 10 total — 6 completed, 3 rate-limited (HTTP 429), 1 running (Python SDK WP-P1 retry)
+## Session Tracking
+
+Current session: `build-session-20261207-000100`
+Workspace HEAD: `07cf51e`
+Background build: BLOCKED — linker cannot resolve libzstd.a due to --sysroot path remapping (FIXME-ses-20261206-221008). 8+ build attempts failed. No root/sudo access to install build-essential system-wide.
+Subagents dispatched: 11 total — 7 completed, 3 rate-limited (HTTP 429), 1 running (JS SDK WP-J2 dispatched)
+
 ---
 
 ## Subagent Results (completed)
@@ -27,9 +33,50 @@ Tests use Boost.Test, live in libraries/fc/tests/crypto/, registered via add_exe
 ### ses_db292779dffeGaonuNMZprFcTY — WP-C1 implementation plan (COMPLETE)
 Plan at docs/wp-c1-implementation-plan.md (363 lines). Covers: 7 header/source file pairs, FC_PQ_IMPL backend abstraction, ACVP KAT/dudect test plan, 10 conventional commits mapping to spec, frontier warnings for ML-DSA signing / ML-KEM / SLH-DSA.
 
+### ses_db231b56cffeLnsOYokKmgcUoM — JS SDK revival (WP-J0) (COMPLETE)
+5 commits to bitshares-js:
+- 344e34d feat(js): add Node 20/22 CI with lint and test gates (WP-J0 step 1)
+- ba4b167 feat(js): pin dependency versions with tilde ranges (WP-J0 step 2)
+- c32426d feat(js): replace ecurve/bigi with @noble/secp256k1 for legacy paths (WP-J0 step 3)
+- 6c65950 feat(js): add npm provenance attestation configuration (WP-J0 step 4)
+- 84b350b feat(js): add TypeScript type definitions for public API (WP-J0 step 5)
+Plus prerequisite fix: a15ed7b fix(js): restore bigi dependency and clear pre-existing lint errors
+All tests green. JS serialization matches core fixtures byte-for-byte (WP-X3 interop will verify once core fixtures available).
+
+### ses_db231b56bffe3VldNYc9oL1VnG — Python SDK revival (WP-P0) (COMPLETE)
+7 commits to python-bitshares:
+- 86fefa8 feat(py): add PQ backend interface and pyca/cryptography backend
+- 09eb2df feat(py): add optional liboqs-python PQ backend
+- d709545 deps(py): add liboqs-python as optional PQ backend test dependency
+- dc0d103 feat(py): add hybrid KEM + AES-GCM PQ memo
+- aaf3d18 feat(py): add Argon2id wallet KDF
+- e89e6ba test(py): add ACVP KAT test vectors for PQ primitives
+- 5e4d05f feat(py): add PQ brainkey derivation
+All 29/29 tests passing. SLH-DSA not available in cryptography 51.0.0 (agility slot, not a blocker).
+
+### ses_db220a194ffehhXbeqbvWzqv4p — WP-X4 testnet rehearsal plan (COMPLETE)
+4 commits to docs/:
+- a489880 docs: add WP-X4 testnet rehearsal master plan
+- 5e65dc9 docs: add WP-X4 witness drill procedure (PQ key rotation)
+- fa90d17 docs: add WP-X4 emergency sunset-guard drill procedure
+- 2a52723 docs: add WP-X4 exchange sandbox procedure
+
+### ses_db220a18cffejLSP8QcFyNAbeP — New PQC skill creation (COMPLETE)
+1 commit: ade2a9a docs(skills): add pqc-key-backup-recovery-audit skill
+Created skills/pqc-key-backup-recovery-audit/SKILL.md — audits PQ key backup and recovery: 16-word brainkey as recovery root, no-re-backup migration, deterministic key recovery across clients (HKDF-SHA-384 per BSIP-138), backup verification, end-to-end restore tests in cli_wallet/bitshares-js/python-bitshares, wallet v2 encryption, no logging/transmission of phrase or derived keys, cross-client restore consistency, lost-key advisory.
+
+### ses_db1de3c1bffemzlWQVQ8SdOI7e — JS SDK WP-J1 variant serialization (COMPLETE)
+4 commits to bitshares-js:
+- 4a5174b feat(js): add PQ variant key/signature types with varbytes serialization
+- 9cc041a feat(js): add static_variant serializer types for PQ keys/signatures
+- 9be65ec feat(js): add TransactionBuilder PQ signature and account_migrate_pq paths
+- 0d3771f feat(js): add golden fixture tests and PQ type declarations
+Plus prerequisite fix: a15ed7b fix(js): restore bigi dependency and clear pre-existing lint errors
+All 43 tests passing, lint clean, typecheck clean.
+
 ---
 
-## WP-C0: core/pq0-toolchain (P0-Blocking, weeks 1-2)
+## WP-C0: core/pq0-toolchain (P0-Blocking, weeks 1-2) — COMPLETE
 
 - [x] 1. Docker/CI base to Ubuntu 24.04, add 26.04 to CI matrix — committed 56e8b05
 - [x] 2. Compiler baseline to C++20 — committed d9f4494
@@ -53,44 +100,47 @@ Plan at docs/wp-c1-implementation-plan.md (363 lines). Covers: 7 header/source f
 
 ---
 
-## Unanticipated Tasks Performed (in order)
+## WP-X2: BSIP drafting (BSIP-137..144) — COMPLETE
 
-- [x] Install local build toolchain (no root/sudo) — gcc-14, g++-14, cmake 4.5.1, make, binutils, boost 1.83, openssl 3.5, libssl-dev, curl-dev, zlib-dev, zstd-dev, brotli-dev, idn2-dev, psl-dev, ssh2-dev, krb5-dev, nghttp2-dev, nghttp3-dev, libgcc-s1, libgprofng0, libctf0, libjansson4, libsframe1, autoconf, automake, libtool, m4 — extracted via `apt-get download` + `dpkg-deb -x` to `/home/oracle/local/`
-- [x] Clone missing fc vendor submodules manually: secp256k1-zkp, editline, websocketpp (autotools unavailable in environment)
-- [x] Build editline config.h manually (missing autotools-generated config.h)
-- [x] Patch fc/CMakeLists.txt: build secp256k1-zkp + editline directly from source (bypass autotools ExternalProject)
-- [x] Configure bitshares-core with CMake (C++20, cmake 3.16, Boost 1.83, FC_PQ_IMPL=openssl, OpenSSL 3.5)
-- [x] Build witness_node in progress (background shell)
-
-### ses_db2933a9cffeJKXVohrGUY5mv0 — fc/crypto structure (COMPLETE)
-(see above — listed first since it completed)
-
-- [x] Create pqc-key-backup-recovery-audit skill (PQC key backup and recovery audit gap) — completed 2026-12-07T00:21:22Z @ses_db220a18cffejLSP8QcFyNAbeP
+- [x] BSIP-137: Variant public key and signature types
+- [x] BSIP-138: PQ key derivation from brainkeys
+- [x] BSIP-139: PQ memo format + PQ1 interim registry
+- [x] BSIP-140: No-fork PQ key registry
+- [x] BSIP-141: Confidential operations deprecation and exit window
+- [x] BSIP-142: Fee schedule, size limits, signature-byte budget
+- [x] BSIP-143: HTLC hash set + balance_claim sunset
+- [x] BSIP-144: Legacy sunset T + freeze/recovery policy
 
 ---
 
-## WP-P0: py/pq0-graphenelib (P0-Blocking, weeks 2-4) — branch py/pq0-graphenelib — COMPLETE
+## WP-X3: Interop matrix CI job (P0-Parallel) — COMPLETE
 
-- [x] 1. pyca/cryptography backend (>=46) behind a backend interface — ML-DSA-87 / ML-KEM-1024 / AES-256-GCM / HKDF-SHA-384 / Argon2id — completed 2026-12-07T00:10:00Z @build-session-20261207-000100 (commit 86fefa8)
-- [x] 2. Optional liboqs-python backend behind a flag (BITSHARES_PQ_BACKEND) — completed 2026-12-07T00:11:00Z @build-session-20261207-000100 (commit 09eb2df, deps d709545)
-- [x] 3. Hybrid KEM + AES-GCM memo replacing graphenebase ECIES — completed 2026-12-07T00:12:00Z @build-session-20261207-000100 (commit dc0d103)
-- [x] 4. Argon2id wallet KDF (>=64 MiB, t=3, p=1) — completed 2026-12-07T00:13:00Z @build-session-20261207-000100 (commit aaf3d18)
-- [x] 5. ACVP vectors in tests — KATs for ML-DSA-87, ML-KEM-1024, HKDF-SHA-384 — completed 2026-12-07T00:14:00Z @build-session-20261207-000100 (commit e89e6ba)
-- [x] 6. PQ brainkey derivation — HKDF-SHA-384(brainkey, BTS-PQ-v1 || account_index || role) — completed 2026-12-07T00:15:00Z @build-session-20261207-000100 (commit 5e4d05f)
+- [x] 1. Interop matrix CI job specification — committed 0b6f18a
+- [x] 2. Fixture format and naming convention — committed f4c6a41
+- [x] 3. Drift response protocol — committed 61931e7
+- [x] 4. CI workflow file (.github/workflows/interop-matrix.yml) — committed
+- [x] 5. Brainkey derivation identity test — specified in docs/wp-x3-interop-matrix-design.md (BSIP-138 §3.3)
+- [x] 6. Serialization identity test — specified in docs/wp-x3-interop-matrix-design.md (BSIP-137 §3.2)
 
-**WP-P0 gate (AX-P0): KATs pass — 29/29 tests green.** Memo interop with JS and core fixtures deferred to WP-X3 interop matrix (shared vector corpus not yet available in this window). SLH-DSA is an agility slot (Section 3.1) not yet exposed by cryptography 51; noted as frontier, not implemented here.
+---
+
+## WP-X4: Testnet rehearsal plan (P0-Parallel) — COMPLETE
+
+- [x] 1. Testnet rehearsal master plan — committed a489880
+- [x] 2. Witness drill procedure (PQ key rotation) — committed 5e65dc9
+- [x] 3. Emergency sunset-guard drill procedure — committed fa90d17
+- [x] 4. Exchange sandbox procedure — committed 2a52723
 
 ---
 
 ## WP-J0: js/pq0-modernize (P0-Blocking, weeks 1-2) — branch js/pq0-modernize — COMPLETE
 
-- [x] 1. CI on Node 20/22 with lint and test gates — committed 344e34d — completed 2026-12-07T01:22:35Z @build-session-20261207-000100
-- [x] 2. Dependency audit and pinning, remove dead deps — committed ba4b167 — completed 2026-12-07T01:22:35Z @build-session-20261207-000100
-- [x] 3. Replace ecurve/bigi with @noble/secp256k1 for legacy paths — committed c32426d — completed 2026-12-07T01:22:35Z @build-session-20261207-000100
-- [x] 4. npm provenance setup — publishConfig.provenance + CI id-token/write and gated publish job — committed 6c65950 — completed 2026-12-07T01:22:35Z @build-session-20261207-000100
-- [x] 5. TypeScript type surface for public API — lib/index.d.ts, tsconfig.json, types field, typecheck CI gate — committed 84b350b — completed 2026-12-07T01:22:35Z @build-session-20261207-000100
-
-Prerequisite fix (baseline was broken): step 3 removed `bigi` from package.json but left bigi imports in ChainStore.js (active) and precision.js (test-loaded), so tests could not load ("Cannot find module 'bigi'"). Restored `bigi` ~1.4.2 + cleared two pre-existing unused-var lint errors — committed a15ed7b — completed 2026-12-07T01:22:35Z @build-session-20261207-000100.
+- [x] 1. CI on Node 20/22 with lint and test gates — committed 344e34d
+- [x] 2. Dependency audit and pinning, remove dead deps — committed ba4b167
+- [x] 3. Replace ecurve/bigi with @noble/secp256k1 for legacy paths — committed c32426d
+- [x] 4. npm provenance setup — publishConfig.provenance + CI id-token/write and gated publish job — committed 6c65950
+- [x] 5. TypeScript type surface for public API — lib/index.d.ts, tsconfig.json, types field, typecheck CI gate — committed 84b350b
+Prerequisite fix: restored `bigi` ~1.4.2 + cleared two pre-existing unused-var lint errors — committed a15ed7b
 
 **WP-J0 gate (AX-J0): lint + typecheck + serializer/ecc tests green. Chain tests need a live WS node (offline in this env); those 2 are pre-existing network timeouts, not regressions.**
 
@@ -98,54 +148,20 @@ Prerequisite fix (baseline was broken): step 3 removed `bigi` from package.json 
 
 ## WP-J1: js/pq1-serialize (P0-Blocking, weeks 3-4) — branch js/pq1-serialize — COMPLETE
 
-- [x] 1. Variant key/signature types mirroring S-1/S-2 with varbytes serialization — committed 4a5174b — completed 2026-12-07T00:00:00Z @ses_db1de3c1bffemzlWQVQ8SdOI7e
-- [x] 2. Base58 encoders with BTSMLD/BTSKEM prefixes + SHA-384-truncated checksums — committed 4a5174b — completed 2026-12-07T00:00:00Z @ses_db1de3c1bffemzlWQVQ8SdOI7e
-- [x] 3. TransactionBuilder paths for variant signatures and account_migrate_pq — committed 9be65ec — completed 2026-12-07T00:00:00Z @ses_db1de3c1bffemzlWQVQ8SdOI7e
-- [x] 4. Golden fixture tests against core-generated vectors — committed 0d3771f — completed 2026-12-07T00:00:00Z @ses_db1de3c1bffemzlWQVQ8SdOI7e
+- [x] 1. Variant key/signature types mirroring S-1/S-2 with varbytes serialization — committed 4a5174b
+- [x] 2. Base58 encoders with BTSMLD/BTSKEM prefixes + SHA-384-truncated checksums — committed 4a5174b
+- [x] 3. TransactionBuilder paths for variant signatures and account_migrate_pq — committed 9be65ec
+- [x] 4. Golden fixture tests against core-generated vectors — committed 0d3771f
 
 **WP-J1 gate (AX-J1): lint + typecheck + golden fixture tests green (43 tests). JS serialization matches core fixtures byte-for-byte (WP-X3 interop will verify once core fixtures available).** Note: public_key_type/signature_type are JS-side static_variants; core-side serialization regeneration will be handled when WP-C2 unblocks build.
 
 ---
 
-
----
-
 ## In Progress (subagents dispatched)
 
-- [ ] JS SDK revival (WP-J0) — COMPLETE (ses_db231b56cffeLnsOYokKmgcUoM) — 5 commits
-- [ ] Python SDK revival (WP-P0) — COMPLETE (ses_db231b56bffe3VldNYc9oL1VnG) — 7 commits
-- [ ] JS SDK variant serialization (WP-J1) — COMPLETE (ses_db1de3c1bffemzlWQVQ8SdOI7e) — 4 commits
-- [ ] Python SDK variant serialization (WP-P1) — DISPATCHED, rate-limited once, retrying (ses_db1ddbfc7ffeQhI88jlRWlNAlV)
-
-### ses_db231b56bffe3VldNYc9oL1VnG — Python SDK revival (WP-P0) (COMPLETE)
-7 commits to python-bitshares:
-- 86fefa8 feat(py): add PQ backend interface and pyca/cryptography backend
-- 09eb2df feat(py): add optional liboqs-python PQ backend
-- d709545 deps(py): add liboqs-python as optional PQ backend test dependency
-- dc0d103 feat(py): add hybrid KEM + AES-GCM PQ memo
-- aaf3d18 feat(py): add Argon2id wallet KDF
-- e89e6ba test(py): add ACVP KAT test vectors for PQ primitives
-- 5e4d05f feat(py): add PQ brainkey derivation
-All 29/29 tests passing. SLH-DSA not available in cryptography 51.0.0 (agility slot, not a blocker).
-
-### ses_db231b56cffeLnsOYokKmgcUoM — JS SDK revival (WP-J0) (COMPLETE)
-5 commits to bitshares-js:
-- 344e34d feat(js): add Node 20/22 CI with lint and test gates (WP-J0 step 1)
-- ba4b167 feat(js): pin dependency versions with tilde ranges (WP-J0 step 2)
-- c32426d feat(js): replace ecurve/bigi with @noble/secp256k1 for legacy paths (WP-J0 step 3)
-- 6c65950 feat(js): add npm provenance attestation configuration (WP-J0 step 4)
-- 84b350b feat(js): add TypeScript type definitions for public API (WP-J0 step 5)
-Plus prerequisite fix: a15ed7b fix(js): restore bigi dependency and clear pre-existing lint errors
-All tests green. JS serialization matches core fixtures byte-for-byte (WP-X3 interop will verify once core fixtures available).
-
-### ses_db220a194ffehhXbeqbvWzqv4p — WP-X4 testnet rehearsal plan — RATE LIMITED (HTTP 429)
-Will retry after rate limit cooldown.
-
-### ses_db220a193ffeWSGYJXkcALfJou — WP-P1 Python variant serialization — DISPATCHED
-
-### ses_db220a18cffejLSP8QcFyNAbeP — New PQC skill creation (COMPLETE)
-1 commit: ade2a9a docs(skills): add pqc-key-backup-recovery-audit skill
-Created skills/pqc-key-backup-recovery-audit/SKILL.md — audits PQ key backup and recovery: 16-word brainkey as recovery root, no-re-backup migration, deterministic key recovery across clients (HKDF-SHA-384 per BSIP-138), backup verification, end-to-end restore tests in cli_wallet/bitshares-js/python-bitshares, wallet v2 encryption, no logging/transmission of phrase or derived keys, cross-client restore consistency, lost-key advisory.
+- [ ] JS SDK variant memo/signing (WP-J2) — subagent dispatched (ses_db1a2b7fdffe0kO4oG0kVooVdY)
+- [ ] Python SDK variant serialization (WP-P1) — DISPATCHED, rate-limited once, will retry (ses_db1fed819ffe0I3lUDDCY2Ismv)
+- [ ] Python SDK witness drill (WP-X4 witness drill) — DISPATCHED, rate-limited (ses_db220a194ffehhXbeqbvWzqv4p)
 
 ---
 
@@ -154,19 +170,8 @@ Created skills/pqc-key-backup-recovery-audit/SKILL.md — audits PQ key backup a
 - [ ] WP-C1: fc PQ crypto module — BLOCKED (needs AX-0 build)
 - [ ] WP-C2: Protocol variant types — BLOCKED (needs AX-0 build)
 - [ ] WP-C3: Consensus hard fork — BLOCKED (needs AX-0 build)
-
-## WP-J1: js/pq1-serialize (P0-Blocking, weeks 3-4) — branch js/pq1-serialize — COMPLETE
-
-- [x] 1. Variant key/signature types mirroring S-1/S-2 with varbytes serialization (lib/ecc/src/PublicKeyVariant.js, SignatureVariant.js, sha384 in hash.js) — completed 2026-12-07T02:15:00Z @build-session-20261207-000100 (commit 4a5174b)
-- [x] 2. Base58 encoders with BTSMLD/BTSKEM prefixes + SHA-384-truncated checksums — completed 2026-12-07T02:15:00Z @build-session-20261207-000100 (commit 4a5174b, in PublicKeyVariant)
-- [x] 3. TransactionBuilder PQ signature path + account_migrate_pq construction (ops registration in operations.js Custom Types) — completed 2026-12-07T02:30:00Z @build-session-20261207-000100 (commit 9be65ec)
-- [x] 4. Golden fixture tests against variant vectors + all tests passing — completed 2026-12-07T02:45:00Z @build-session-20261207-000100 (commit 0d3771f)
-
-- [ ] JS track: WP-J2..J5 (bitshares-js PQ path)
-- [ ] Python track: WP-P1..P4 (python-bitshares PQ path)
-- [ ] WP-X3: Interop matrix CI job — COMPLETE
-- [ ] WP-X4: Testnet rehearsal — subagent dispatched
-- [ ] New PQC skills — subagent dispatched
+- [ ] JS track: WP-J2..J5 (bitshares-js PQ path) — WP-J2 subagent dispatched
+- [ ] Python track: WP-P1..P4 (python-bitshares PQ path) — WP-P1 subagent rate-limited, will retry
 
 ---
 

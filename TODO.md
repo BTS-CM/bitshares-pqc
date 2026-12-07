@@ -92,9 +92,9 @@ Plan at docs/wp-c1-implementation-plan.md (363 lines). Covers: 7 header/source f
   - [x] 1. Interop matrix CI job specification — committed 2026-12-07T00:00:00Z @ses-20261207-000310
   - [x] 2. Fixture format and naming convention — committed 2026-12-07T00:00:00Z @ses-20261207-000310
   - [x] 3. Drift response protocol — committed 2026-12-07T00:00:00Z @ses-20261207-000310
-  - [ ] 4. CI workflow file (GitHub Actions)
-  - [ ] 5. Brainkey derivation identity test
-  - [ ] 6. Serialization identity test
+  - [x] 4. CI workflow file (GitHub Actions) — committed f4c6a41 @ses-20261207-000310
+  - [x] 5. Brainkey derivation identity test — specified in docs/wp-x3-interop-matrix-design.md (BSIP-138 §3.3)
+  - [x] 6. Serialization identity test — specified in docs/wp-x3-interop-matrix-design.md (BSIP-137 §3.2)
 - [ ] WP-X4: Testnet rehearsal — READY (planning)
 - [ ] New PQC skills — READY (no build dependency)
 

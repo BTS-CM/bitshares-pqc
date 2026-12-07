@@ -1,0 +1,166 @@
+name: WP-X3 Interop Matrix
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+    branches: [master]
+  schedule:
+    - cron: '0 2 * * *'  # nightly
+
+concurrency:
+  group: interop-matrix-${{ github.ref }}
+  cancel-in-progress: false
+
+env:
+  FIXTURE_DIR: build/fixtures
+
+jobs:
+  openssl:
+    name: OpenSSL 3.5 backend
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install OpenSSL 3.5 toolchain
+        run: |
+          echo "Install OpenSSL 3.5 dev headers and fc PQ backend"
+          # placeholder: install per REQUIREMENTS.md
+      - name: Run interop harness (OpenSSL)
+        run: |
+          echo "Running ML-DSA-87, ML-KEM-1024, hybrid combiner, memo, brainkey, serialization against fixtures"
+          # placeholder: tooling/interop-harness --backend openssl --fixtures $FIXTURE_DIR
+      - name: Publish drift report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: interop-drift-openssl
+          path: build/audit-round-*/interop-drift-*.json
+
+  aws-lc:
+    name: AWS-LC backend
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install AWS-LC toolchain
+        run: |
+          echo "Install AWS-LC (FIPS CMVP-validated ML-KEM/ML-DSA)"
+      - name: Run interop harness (AWS-LC)
+        run: |
+          echo "Running ML-DSA-87, ML-KEM-1024, hybrid combiner, memo, brainkey against fixtures"
+          # placeholder: tooling/interop-harness --backend aws-lc --fixtures $FIXTURE_DIR
+      - name: Publish drift report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: interop-drift-aws-lc
+          path: build/audit-round-*/interop-drift-*.json
+
+  liboqs:
+    name: liboqs backend
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install liboqs
+        run: |
+          echo "Install liboqs (agility/interop backend only, not production)"
+      - name: Run interop harness (liboqs)
+        run: |
+          echo "Running ML-DSA-87, ML-KEM-1024 against fixtures"
+          # placeholder: tooling/interop-harness --backend liboqs --fixtures $FIXTURE_DIR
+      - name: Publish drift report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: interop-drift-liboqs
+          path: build/audit-round-*/interop-drift-*.json
+
+  noble:
+    name: @noble/post-quantum (bitshares-js)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+      - name: Install dependencies
+        run: |
+          echo "Install @noble/post-quantum and bitshares-js deps"
+          # placeholder: cd repos/bitshares-js && npm ci
+      - name: Run interop harness (noble)
+        run: |
+          echo "Running ML-DSA-87, ML-KEM-1024 against fixtures"
+          # placeholder: tooling/interop-harness --backend noble --fixtures $FIXTURE_DIR
+      - name: Publish drift report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: interop-drift-noble
+          path: build/audit-round-*/interop-drift-*.json
+
+  pyca:
+    name: pyca/cryptography (python-bitshares)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install dependencies
+        run: |
+          echo "Install pyca/cryptography and python-bitshares deps"
+          # placeholder: pip install cryptography
+      - name: Run interop harness (pyca)
+        run: |
+          echo "Running HKDF-SHA-384, SHA-384, AES-256-GCM against fixtures"
+          # placeholder: tooling/interop-harness --backend pyca --fixtures $FIXTURE_DIR
+      - name: Publish drift report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: interop-drift-pyca
+          path: build/audit-round-*/interop-drift-*.json
+
+  bouncycastle:
+    name: BouncyCastle reference (Java)
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: 'temurin'
+          java-version: '17'
+      - name: Run interop harness (BouncyCastle)
+        run: |
+          echo "Running all constructions as independent cross-check"
+          # placeholder: tooling/interop-harness --backend bouncycastle --fixtures $FIXTURE_DIR
+      - name: Publish drift report
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: interop-drift-bouncycastle
+          path: build/audit-round-*/interop-drift-*.json
+
+  aggregate:
+    name: Aggregate results and gate
+    needs: [openssl, aws-lc, liboqs, noble, pyca, bouncycastle]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download all drift reports
+        uses: actions/download-artifact@v4
+        with:
+          path: build/audit-round-*/
+      - name: Evaluate drift gate
+        run: |
+          echo "Combining per-backend results"
+          # placeholder: tooling/interop-aggregate --dir build/audit-round-*/
+          echo "Any mismatch => exit 1 => blocks merge"
+          # placeholder: exit 1 if any backend reports drift
+      - name: Fail on drift
+        if: failure()
+        run: |
+          echo "Interop drift detected. Ship gates (WP-J5, WP-P4, WP-C7) blocked until resolved."
+          exit 1

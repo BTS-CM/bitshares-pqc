@@ -227,7 +227,7 @@ project's audit-director discipline.
 
 ## Status
 
-Workspace HEAD: `e662ea9` (clean). Repos acquired at `/workspace/repos/`. Spec converted and read. AGENTS.md culture declared. 50 skills in place (38 retained, 12 new PQC, 2 edited). Pre-implementation formalization documented at `docs/pre-implementation-formalization.md`. WP-C1 implementation plan at `docs/wp-c1-implementation-plan.md`. WP-X3 interop matrix design at `docs/wp-x3-interop-matrix-design.md`. BSIP-137 through BSIP-144 drafted in `docs/`. Build toolchain installed locally at `/home/oracle/local/` (no root/sudo).
+Workspace HEAD: `dfe8f1c` (clean). Repos acquired at `/workspace/repos/`. Spec converted and read. AGENTS.md culture declared. 50 skills in place (38 retained, 12 new PQC, 2 edited). Pre-implementation formalization documented at `docs/pre-implementation-formalization.md`. WP-C1 implementation plan at `docs/wp-c1-implementation-plan.md`. WP-X3 interop matrix design at `docs/wp-x3-interop-matrix-design.md`. BSIP-137 through BSIP-144 drafted in `docs/`. Build toolchain installed locally at `/home/oracle/local/` (no root/sudo).
 
 **WP-C0 (P0-Blocking): COMPLETE** — 3 commits: Docker/CI ubuntu:24.04 + 26.04 matrix, C++20/cmake 3.16/Boost 1.83/FC_PQ_IMPL switch, CI multi-backend matrix + build docs. AX-0 BLOCKED — linker cannot resolve libzstd.a (see FIXME-ses-20261206-221008).
 
@@ -239,6 +239,6 @@ Workspace HEAD: `e662ea9` (clean). Repos acquired at `/workspace/repos/`. Spec c
 
 **WP-J0 (JS SDK revival): IN PROGRESS** — subagent dispatched (ses_db231b56cffeLnsOYokKmgcUoM)
 
-**WP-P0 (Python SDK revival): IN PROGRESS** — subagent dispatched (ses_db231b56bffe3VldNYc9oL1VnG)
+**WP-P0 (Python SDK revival): COMPLETE** — 7 commits to bitshares-python (86fefa8, 09eb2df, d709545, dc0d103, aaf3d18, e89e6ba, 5e4d05f). 29/29 tests passing.
 
 **Ready for:** WP-C1 fc PQ crypto module (blocked until build env resolved).

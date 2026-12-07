@@ -14,7 +14,7 @@
 
 Current session: `build-session-20261207-000100`
 Workspace HEAD: `07cf51e`
-Background build: BLOCKED — linker cannot resolve libzstd.a due to --sysroot path remapping (FIXME-ses-20261206-221008). 8+ build attempts failed. No root/sudo access to install build-essential system-wide.
+Background build: BLOCKED — no compiler toolchain at /home/oracle/local/ (gcc/g++/cmake/make missing); as/ld need libbfd-2.44-system.so shared library which does not exist in any Debian trixie package (see FIXME-ses-20261206-221000). tooling/install_local_toolchain.sh created; cc1/cc1plus work but as segfaults with stub libbfd. 8+ build attempts failed. No root/sudo access.
 Subagents dispatched: 11 total — 7 completed, 3 rate-limited (HTTP 429), 1 running (JS SDK WP-J2 dispatched)
 
 ---
@@ -86,7 +86,7 @@ All 43 tests passing, lint clean, typecheck clean.
 - [x] 6. Link OpenSSL 3.5 and AWS-LC in CI matrix builds, liboqs behind the flag — committed 5adf04d
 - [x] 7. Update build docs (REQUIREMENTS.md) — Gitian descriptors deferred to WP-C7 — committed 5adf04d
 
-**WP-C0 complete (steps 1-7 committed). AX-0 gate: BLOCKED — linker cannot resolve libzstd.a (see FIXME-ses-20261206-221008). Cannot proceed to WP-C1 until build environment is fixed.**
+**WP-C0 complete (steps 1-7 committed). AX-0 gate: BLOCKED — no compiler toolchain at /home/oracle/local/; as/ld need libbfd-2.44-system.so which doesn't exist in any Debian trixie package (see FIXME-ses-20261206-221000). Cannot proceed to WP-C1 until build environment is fixed.**
 
 ---
 
@@ -157,10 +157,22 @@ Prerequisite fix: restored `bigi` ~1.4.2 + cleared two pre-existing unused-var l
 
 ---
 
+## WP-P1: py/pq1-bitshares (P0-Blocking, weeks 4-6) — branch py/pq1-bitshares — IN PROGRESS
+
+- [x] 1. Variant serialization matching core fixtures (PublicKeyVariant/SignatureVariant, BTSMLD/BTSKEM base58 + SHA-384) — completed 2026-12-07T00:00:00Z @build-session-20261207-000100 (commit c06299f)
+- [x] 2. account_migrate_pq operation (id, operation class, registration) — completed 2026-12-07T00:00:00Z @build-session-20261207-000100 (commit 0eed686)
+- [x] 3. TransactionBuilder PQ paths (add_pq_signature, add_account_migrate_pq_operation) — completed 2026-12-07T00:00:00Z @build-session-20261207-000100 (commit b4499a4)
+- [x] 4. Wallet v2 with import (Argon2id + AES-256-GCM, v1 import path) — completed 2026-12-07T00:00:00Z @build-session-20261207-000100 (commit b65738d)
+- [x] 5. uptick CLI commands (migrate, pq-memo, registry) — completed 2026-12-07T00:00:00Z @build-session-20261207-000100 (commit 3dbc21c)
+- [x] 6. Docs (Python migration guide) — completed 2026-12-07T00:00:00Z @build-session-20261207-000100 (docs/pq-migration-guide.md)
+- [x] Update TODO.md with timestamps + sessionID after each step
+
+**WP-P1 complete (all 6 subtasks committed). AX-P1 gate: self-contained unit tests green (73 tests); testnet E2E deferred (no live node in this env).**
+
 ## In Progress (subagents dispatched)
 
 - [ ] JS SDK variant memo/signing (WP-J2) — subagent dispatched (ses_db1a2b7fdffe0kO4oG0kVooVdY)
-- [ ] Python SDK variant serialization (WP-P1) — DISPATCHED, rate-limited once, will retry (ses_db1fed819ffe0I3lUDDCY2Ismv)
+- [x] Python SDK variant serialization (WP-P1) — COMPLETE (ses_build-session-20261207-000100), 6 commits (c06299f, 0eed686, b4499a4, b65738d, 3dbc21c + docs)
 - [ ] Python SDK witness drill (WP-X4 witness drill) — DISPATCHED, rate-limited (ses_db220a194ffehhXbeqbvWzqv4p)
 
 ---

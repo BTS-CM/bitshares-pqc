@@ -6,7 +6,7 @@
 
 **Architecture:** Two tracks run in sequence. Track A restores every genesis-era encoding by reverting the in-place type conversions and adding `fc::pq_gated<T>` fields that emit zero bytes under the legacy format. Track B completes PQ verification end to end: key and signature types with exact-size codecs, a key-referenced signature envelope, authority classification, dual-implementation verification, witness signing, and memos. Track A lands first because no consensus change is testable until the build replays historical bytes.
 
-**Tech Stack:** C++17, Boost, fc, graphene, CMake, OpenSSL 3.5 or AWS-LC, Node 20 and 22, Python 3.11, TLA+ with TLC.
+**Tech Stack:** C++20, Boost 1.83 or newer, fc, graphene, CMake 3.16 or newer, OpenSSL 3.5 or AWS-LC, Node 20 and 22, Python 3.11, TLA+ with TLC.
 
 **Spec:** `docs/BTS-PQ-1-A3-Repair-Specification.md`
 
@@ -448,7 +448,7 @@ Expected: FAIL, header not found.
 
 - [ ] **Step 3: Implement**
 
-`pq_format.cpp` holds `thread_local pq_format g_format = pq_format::legacy;`. The `pack` overload for `pq_gated<T>` is a no-op under legacy and forwards to `pack(s, g.value, depth)` under current. `unpack` leaves `g.value` default-constructed under legacy. `pack_size` returns 0 under legacy. Declare the overloads in `namespace fc::raw` and make them visible from `fc/io/raw.hpp` by including `pq_format.hpp` at the end of `raw.hpp`, after the generic templates, so the name is found by ordinary lookup.
+`pq_format.cpp` holds `thread_local pq_format g_format = pq_format::legacy;`. The `pack` overload for `pq_gated<T>` is a no-op under legacy and forwards to `pack(s, g.value, depth)` under current. `unpack` leaves `g.value` default-constructed under legacy. `pack_size` returns 0 under legacy. Include `pq_format.hpp` at the end of `raw.hpp`, after the closing braces of `fc::raw`, so the header opens its own namespace. This is the same placement pattern `graphene/protocol/ext.hpp` uses for its `extension<T>` overloads.
 
 - [ ] **Step 4: Prove byte identity across all stream types**
 

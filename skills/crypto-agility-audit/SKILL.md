@@ -1,14 +1,13 @@
 ---
 name: crypto-agility-audit
 description: >
-  Use when auditing crypto-agility for BTS-PQ-1: the variant registry,
-  CNSA 2.0 anchor suite (ML-DSA-87, ML-KEM-1024, AES-256-GCM, SHA-384,
-  LMS), agility slots (HQC after FIPS 207, FN-DSA after FIPS 206, SLH-DSA
-  opt-in escape hatch), pin-vs-migration mapping, and the prohibition that
-  no algorithm is depended upon before its standard is final. Triggers:
-  reviewing the variant registry, chain config externalization, protocol
-  negotiation downgrade protection, and agility-slot governance.
-version: 1.0.0
+  Use when auditing PQC agility slots and CNSA 2.0 anchors (Plan Tasks 1.3, 2.5, 3.4):
+  variant registry reserves tags for HQC (FIPS 207) and FN-DSA (FIPS 206),
+  governance floors enforce agility bounds, and every protocol negotiation
+  has downgrade protection. Triggers: reviewing protocol/types.hpp,
+  chain_parameters.hpp, committee_member_evaluator.cpp, and the agility
+  registry.
+version: 2.0.0
 license: MIT
 allowed-tools:
   - read
@@ -17,127 +16,139 @@ allowed-tools:
   - bash
 ---
 
-# Crypto-Agility Audit (BTS-PQ-1)
+# Crypto Agility Audit (BTS-PQ-1-A3 Aligned)
 
 ## Overview
 
-Cryptography expires. Audit what happens the day an algorithm in the
-design weakens — and whether the system can migrate without breaking
-itself. For BTS-PQ-1, the end-state suite is CNSA 2.0-aligned with
-explicit agility slots. The transition state is hybrid in both directions
-(classical + post-quantum, both legs verified). The agility slots are
-designated landing zones for future algorithms (HQC after FIPS 207,
-FN-DSA after FIPS 206) that MUST NOT be depended upon before their
-standards are final. Every algorithm choice is externalized into chain
-parameters/config, not compiled assumptions.
+Crypto agility is not "we can change later" — it is a consensus-enforced
+invariant. The variant registry reserves tags for HQC (FIPS 207) and
+FN-DSA (FIPS 206). Governance floors in the committee evaluator prevent
+disabling the last PQ family. Every protocol negotiation has explicit
+downgrade protection (pq_format_mismatch, pq_required_but_peer_is_legacy).
+
+This skill aligns with **Spec Sections 3, 4.12, 4.14** and **Plan Tasks 1.3, 2.5, 3.4**.
+It covers acceptance gates **AX-R9, AX-R14**.
 
 ## When to Use
 
-- Auditing the variant registry (tags for ML-DSA-87, ML-DSA-65, SLH-DSA,
-  SHA-256 commitment, reserved HQC/FN-DSA slots)
-- Reviewing chain config externalization (no hard-coded key/sig sizes)
-- Checking protocol negotiation downgrade protection (P2P handshake,
-  peer hello extensions)
-- Verifying agility-slot governance (BSIP process owns the registry;
-  adding an algorithm is a governance act with test vectors and an
-  interop matrix run)
-- Confirming no algorithm is depended upon before its standard is final
-  (no HQC before FIPS 207, no FN-DSA before FIPS 206, no HashML-DSA,
-  no HSS/XMSSMT)
-- Auditing the quantum horizon paragraph: which components fall first to
-  a CRQC, the exposure window, and whether migration vehicles could carry
-  PQC replacements
+- Verifying pq_public_key_type tags reserve 1=ML-DSA-65, 2=SLH-DSA for HQC/FN-DSA
+- Checking pq_signature_type tags reserve 1=ML-DSA-65, 2=SLH-DSA
+- Auditing governance invariant validation in committee_member_evaluator.cpp
+- Verifying pq_format_mismatch and pq_required_but_peer_is_legacy errors
+- Checking disabled_pq_schemes bit set in chain_parameters
 
-Do NOT use for: auditing a specific primitive implementation (use
-pqc-crypto-primitive-audit), or consensus determinism
-(consensus-determinism-audit).
+Do NOT use for: primitive implementations (pqc-crypto-primitive-audit),
+protocol variant types (pqc-protocol-variant-audit), P2P transport
+(pqc-p2p-transport-audit).
 
 ## Rules (no exceptions)
 
-1. **No hard-coded key or signature sizes.** All lengths derive from the
-   variant registry. No magic constants (2592, 4627, 1568, 33, 65) in
-   consensus code.
-2. **Algorithm choices externalized.** Chain parameters/config, not
-   compiled assumptions. Adding an algorithm is a parameter change plus a
-   library update, not a rewrite.
-3. **Every protocol negotiation has downgrade protection.** P2P handshake
-   and peer hello extensions must fail closed on downgrade.
-4. **Variant registry reserves tags for HQC and FN-DSA.** Adoption is a
-   governance act with test vectors and an interop matrix run, mirroring
-   how this spec's algorithms were added.
-5. **No dependency before final standard.** HQC not depended upon before
-   FIPS 207 (~2027); FN-DSA not before FIPS 206 (draft); HashML-DSA
-   disallowed by CNSA 2.0; HSS/XMSSMT disallowed; stateful LMS/XMSS never
-   for account keys.
-6. **SLH-DSA is opt-in escape hatch only.** Non-CNSA, fee premium,
-   explicit warning; not a recommended default for any authority tier.
+1. **Tags are reserved, not implemented.** ML-DSA-65 (tag 1) and
+   ML-KEM-768 are reserved in both key and signature variant registries.
+   They MUST be rejected with unsupported_pq_algorithm. Do not implement
+   them in this program.
+
+2. **HQC and FN-DSA slots.** Tag 2 in pq_public_key_type (SLH-DSA) and
+   tag 2 in pq_signature_type (SLH-DSA) are the agility escape hatches.
+   Future HQC/FN-DSA would use new tags, not reuse these.
+
+3. **Governance floors enforced in evaluator.** Committee vote that:
+   - Clears pq_serialization_active latch → rejected (pq_serialization_latch)
+   - Disables last approved PQ family → rejected
+   - Re-enables ECDSA-only after sunset → rejected
+   Permitted agility changes still succeed.
+
+4. **Downgrade protection everywhere.**
+   - P2P: pq_format_mismatch, pq_required_but_peer_is_legacy
+   - Memo: hybrid path only after latch, fail-closed
+   - Block: PQ leg required when witness has PQ key and latch set
+   - Authority: classical-only spend rejected post-sunset
+
+5. **No hard-coded algorithm lists.** Accepted algorithms derived from
+   variant registry at runtime. New algorithms added by tag, not by
+   editing consensus code.
+
+6. **CBOM records algorithm pins.** CycloneDX CBOM includes exact
+   algorithm versions and backend pins per repo.
 
 ## Checklist (every item, in order)
 
-1. **Algorithm inventory.** Every cryptographic assumption in the design:
-   signatures (ML-DSA-87, ML-DSA-65, SLH-DSA, legacy secp256k1), KEM
-   (ML-KEM-1024, legacy ECDH/X25519), symmetric (AES-256-GCM), hashing
-   (SHA-384, SHA-512, HKDF-SHA-384), release signing (LMS), HTLC hashes
-   (sha256, sha384), identifiers (ripemd160 legacy, SHA-384 new). Each
-   gets: assumption name, strength margin today, and what breaks first if
-   it weakens.
-2. **Migration vehicles.** For each algorithm: is there a shipped
-   migration path (variant types, key rotation, op versioning, sunset
-   gate)? A primitive with no migration vehicle is a finding.
-3. **Agility vs stability tension.** Consensus pins algorithms
-   (legacy-verify-forever for historical blocks); security demands
-   replacing them. Map exactly which pins exist and what breaks them:
-   versioned ops, sunset heights, dual-verify windows. Confirm wire/tag
-   stability pins exist and pass at the frozen tips.
-4. **Pin-vs-migration map.** An unpinned migration is a fork risk; an
-   unmigratable pin is a time bomb. Both directions checked.
-5. **Agility slot provenance.** HQC (FIPS 207 expected ~2027) and FN-DSA
-   (FIPS 206, draft) reserved as slots only; no dependency before
-   standard final. SLH-DSA opt-in with fee premium and non-CNSA warning.
-6. **Trusted-setup and parameter provenance.** Any setup ceremony, initial
-   parameters, or hash-to-curve choices: who generated them, is the toxic
-   waste destroyed or multi-party, can a verifier reproduce the parameters
-   from source? Setup-free designs set the bar.
-7. **Quantum horizon note.** Honest assessment: which components fall
-   first to a CRQC (all discrete-log: secp256k1 keys, signatures, ECDH,
-   range proofs), what the exposure window is (long-lived blind outputs
-   vs 3s ephemeral), and whether migration vehicles could carry PQC
-   replacements. One paragraph, no hype, no dismissal.
-8. **Longevity without heroics.** Year-3 steady state: which security
-   properties hold on autopilot (bonds, caps, halts, timelocks) and which
-   need ongoing human excellence (drills, reviews, fee politics)? Every
-   hero-dependent property gets a mechanization proposal or an accepted
-   risk label.
+### Variant Registry Reserves
+
+1. **pq_public_key_type tags.** 0=ML-DSA-87, 1=ML-DSA-65 (reserved,
+   reject), 2=SLH-DSA (agility), 3=SHA-256 commitment. Tag 1 rejected
+   with unsupported_pq_algorithm. Evidence: pq_key.hpp.
+   **Plan Task 1.3**
+
+2. **pq_signature_type tags.** 0=ML-DSA-87, 1=ML-DSA-65 (reserved,
+   reject), 2=SLH-DSA (agility), 3=Hybrid. Tag 1 rejected with
+   unsupported_pq_algorithm. Evidence: pq_signature.hpp.
+   **Plan Task 1.4**
+
+3. **ML-DSA-65 and ML-KEM-768 not implemented.** No backend code,
+   no test fixtures, no consensus paths. Evidence: grep for mldsa65,
+   mlkem768 returns only reservation comments.
+   **Plan Task 1.1, 1.3**
+
+### Governance Floors
+
+4. **validate_pq_governance_change function.** Throws on:
+   - last_approved_pq_family_cannot_be_disabled
+   - ecdsa_only_authority_cannot_be_reenabled_after_sunset
+   - disabling_a_scheme_does_not_strand_funds
+   Permitted changes succeed. Evidence: committee_member_evaluator.cpp.
+   **Plan Task 3.4**
+
+5. **disabled_pq_schemes bit set.** chain_parameters::ext gains
+   optional<uint32_t> disabled_pq_schemes as bit set over pq_public_key_type
+   tags, appended last. Evidence: chain_parameters.hpp.
+   **Plan Task 3.4**
+
+6. **Committee vote test.** Unanimous witness vote on private chain
+   asserts evaluator result for each forbidden transition. Test:
+   governance_invariant_tests.cpp passes.
+   **Plan Task 3.4**
+
+### Downgrade Protection
+
+7. **P2P downgrade explicit.** pq_format_mismatch and
+   pq_required_but_peer_is_legacy errors used. No silent fallback.
+   Evidence: stcp_socket.cpp, node.cpp.
+   **Plan Task 3.2**
+
+8. **Memo fail-closed.** Encryption error never falls back to classical.
+   Hybrid path only after latch. Evidence: pq_memo.cpp, wallet.cpp.
+   **Plan Task 3.1**
+
+9. **Block PQ leg required.** When witness has PQ key and latch set,
+   classical-only block rejected. Evidence: db_block.cpp.
+   **Plan Task 2.4**
+
+10. **Authority classical-only rejected post-sunset.** Transfer evaluator
+    refuses classical-only recipient after activation + 6 months.
+    Evidence: account_evaluator.cpp.
+    **Plan Task 5.1 (Phase 5)**
 
 ## Output
 
 ```json
 {"skill":"crypto-agility-audit","auditor_model":"<exact model string — mandatory, AGENTS.md §11>","branch":"<branch>","tip":"<commit>",
- "findings":[{"id":"AGI-01","severity":"Critical|Important|Minor|Note","check":"break-first|migration-vehicle|pin-vs-migration|agility-slot|setup-provenance|quantum|longevity","verdict":"PASS|FAIL|QUALIFIED|NOT_COVERED","evidence":"file:line","fix":"smallest concrete fix"}],
- "gate":"GO|GO_WITH_CONDITIONS|NO_GO","conditions":["..."],"not_covered":["primitives with no break-first analysis"]}
+ "findings":[{"id":"CA-01","severity":"Critical|Important|Minor|Note","check":"variant-reserves|ml-dsa-65-not-impl|governance-floors|downgrade-p2p|downgrade-memo|downgrade-block|downgrade-authority|disabled-schemes","verdict":"PASS|FAIL|QUALIFIED|NOT_COVERED","evidence":"file:line","fix":"smallest concrete fix"}],
+ "gate":"GO|GO_WITH_CONDITIONS|NO_GO","conditions":["..."],"not_covered":["paths not audited"]}
 ```
 
-Severity: `Critical` = a primitive with no migration vehicle, or an
-algorithm depended upon before its standard is final. `Important` =
-pinned algorithm with no deprecation path, or opaque setup parameters
-without reproducible provenance. `Minor`/`Note` = quantum and doc deltas.
-
-## Rationalizations (from RED baseline 2026-12-06)
-
-| Excuse | Reality |
-|--------|---------|
-| "The variant byte exists, so migration is handled" | A version byte with no code riding it is not a migration vehicle. |
-| "Pinned algorithms are safe forever" | Legacy-verify-forever is a consensus pin; security demands replacement. The pin must have a break condition. |
-| "HQC/FN-DSA slots are just documentation" | Reserved slots must be governance acts with test vectors and interop matrix runs, or they're meaningless. |
-| "SLH-DSA is fine as a default" | SLH-DSA is non-CNSA, opt-in escape hatch only, with a fee premium. Making it a default is a prohibition violation. |
+Severity: `Critical` = ML-DSA-65 implemented, governance floor missing,
+downgrade silent, tags not reserved. `Important` = disabled_pq_schemes
+not in chain_parameters, committee vote test missing. `Minor`/`Note` =
+doc deltas.
 
 ## Red Flags — STOP and verify
 
-- A primitive has no migration vehicle (version byte exists but nothing rides it).
-- HQC or FN-DSA is depended upon before FIPS 207/206 final.
-- Key or signature sizes hard-coded as literals in consensus code.
-- SLH-DSA usable as a default for any authority tier.
-- No downgrade protection in a protocol negotiation.
-- No pin-vs-migration map for a pinned algorithm.
-
-**All of these mean: crypto-agility is NOT addressed. Produce the evidence or NO_GO.**
+- ML-DSA-65 or ML-KEM-768 backend code exists.
+- Tag 1 not rejected with unsupported_pq_algorithm.
+- Committee vote to disable last PQ family succeeds.
+- Committee vote to clear latch succeeds.
+- P2P silently falls back to classical.
+- Memo encryption catches exception and continues classical.
+- Block with PQ witness key accepts classical-only signature.
+- disabled_pq_schemes not a bit set over pq_public_key_type tags.

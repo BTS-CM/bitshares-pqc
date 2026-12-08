@@ -1,18 +1,12 @@
 ---
 name: pqc-python-sdk-audit
 description: >
-  Use when auditing the python-bitshares PQ path (WP-P0..P4, fork
-  bitshares/pqc-py): pyca/cryptography backend (>= 46, ML-KEM/ML-DSA via
-  AWS-LC-based releases) behind a backend interface; optional liboqs-python
-  backend for testing; hybrid KEM + AES-GCM memo replacing graphenebase
-  ECIES; Argon2id wallet KDF; ACVP vectors in tests; PQ brainkey
-  derivation; variant serialization matching core fixtures; TransactionBuilder
-  PQ paths and account_migrate_pq; wallet v2 with import; uptick CLI
-  (migrate, pq-memo, registry commands); cross-interop with JS; custodian
-  reference implementation + exchange conformance suite; 0.8-PQ ship gate.
-  Triggers: reviewing bitshares/ and graphenelib crypto, memo, wallet, and
-  CLI code.
-version: 1.0.0
+  Use when auditing python-bitshares PQ path (WP-P0..P4, Plan Task 4.2): PQ
+  signing, PQ memos, wallet v2 (Argon2id + AES-256-GCM), brainkey PQ
+  derivation, fee schedule/governance fidelity, and uptick CLI.
+  Triggers: reviewing bitsharesbase/operations.py, bitsharesbase/signedtransactions.py,
+  bitshares/transactionbuilder.py, and the PQ modules.
+version: 2.0.0
 license: MIT
 allowed-tools:
   - read
@@ -21,131 +15,134 @@ allowed-tools:
   - bash
 ---
 
-# PQC Python SDK Audit
+# PQC Python SDK Audit (BTS-PQ-1-A3 Aligned)
 
 ## Overview
 
-python-bitshares is dormant (last release v0.7.1, May 2022) and re-exports
-graphenebase with pyCryptodome AES-CBC. WP-P0 revives graphenelib with a
-pyca/cryptography backend (ML-KEM/ML-DSA via its AWS-LC-based releases)
-behind a backend interface; optional liboqs-python for testing only. The
-Python path avoids the JS side-channel question by using pyca/cryptography's
-AWS-LC/BoringSSL backend, which ships constant-time ML-KEM and ML-DSA with
-no pure-Python fallback on any signing path. Variant serialization matches
-core fixtures byte-for-byte; WP-P1 drives a full migration and PQ transfer
-on testnet (AX-P1). WP-P4 cuts 0.8-PQ with PyPI trusted publishing +
-attestations after the Python PQ path audit closes.
+python-bitshares 0.8-PQ must be byte-identical to core on all wire formats.
+This includes: variant key/signature serialization, TransactionBuilder PQ
+paths, fee schedule serialization, governance proposal encoding, envelope
+handling, authority satisfaction above 65535 with account and address
+authorities, and committee parameter change end-to-end.
+
+This skill aligns with **Spec Sections 4.14, 11** and **Plan Tasks 1.7, 4.2**.
+It covers acceptance gates **AX-R3, AX-RP**.
 
 ## When to Use
 
-- Auditing WP-P0 graphenelib: pyca/cryptography backend interface,
-  liboqs-python optional, hybrid KEM + AES-GCM memo replacing graphenebase
-  ECIES, Argon2id KDF, ACVP vectors, PQ brainkey derivation
-- Reviewing WP-P1 bitshares: variant serialization matching core fixtures,
-  TransactionBuilder PQ paths, account_migrate_pq, wallet v2 + import,
-  uptick CLI commands, docs
-- Checking WP-P2 registry client + JS cross-interop + DEXBot/Beet stubs
-- Auditing WP-P3 custodian reference impl + deposit/withdraw parsers +
-  exchange conformance test-suite runner
-- Verifying WP-P4 0.8-PQ ship gate: Python PQ path audit closed, interop
-  matrix green
+- Verifying bitsharesbase PQ key/signature types mirror core codecs
+- Checking TransactionBuilder PQ paths
+- Auditing fee schedule serialization (byte-identical to core)
+- Verifying governance proposal with PQ ops
+- Checking authority satisfaction above 65535 with account/address authorities
+- Validating committee parameter change end-to-end
+- Checking uptick CLI PQ commands
 
 Do NOT use for: fc crypto primitives (pqc-crypto-primitive-audit), core
-protocol variants (pqc-protocol-variant-audit), JS SDK (pqc-js-sdk-audit),
-or wallet v2 crypto design (pqc-wallet-v2-audit covers shared spec).
+protocol (pqc-protocol-variant-audit), JS SDK (pqc-js-sdk-audit).
 
 ## Rules (no exceptions)
 
-1. **pyca/cryptography backend (>= 46).** ML-KEM/ML-DSA via AWS-LC-based
-   releases; backend interface so liboqs-python is optional/testing-only;
-   no pure-Python fallback on any signing path.
-2. **Hybrid KEM + AES-GCM memo.** Replaces graphenebase ECIES (secp256k1
-   ECDH to SHA-512 to AES-256-CBC with 4-byte SHA-256 checksum); malleable
-   construction removed.
-3. **Argon2id wallet KDF.** Memory-hard: at least 64 MiB, t=3, p=1, ~0.5 s
-   on target hardware. Weak single/few-pass SHA KDF removed.
-4. **ACVP vectors in tests.** ML-DSA-87, ML-KEM-1024, SLH-DSA KATs in the
-   test suite.
-5. **Variant serialization matches core fixtures.** Byte-identical with
-   bitshares-core golden vectors (shared via x/interop-matrix).
-6. **PQ brainkey derivation.** HKDF-SHA-384(brainkey, BTS-PQ-v1 ||
-   account_index || role) per Section 3.3 / BSIP-138; identical to JS and
-   core.
-7. **uptick CLI.** migrate, pq-memo, registry commands; drives full
-   migration and PQ transfer on testnet (AX-P1).
-8. **PyPI trusted publishing + attestations.** 0.8-PQ release ships with
-   attestations; named maintenance owner is a worker-proposal condition.
-9. **Exchange conformance suite.** Custodian reference implementation with
-   PQ custody keys, HSM signing guide, deposit/withdraw parsers for variant
-   signatures and PQ memos; conformance suite passes against a reference
-   exchange sandbox (AX-P3).
+1. **Byte-identical to corpus.** Every C++, JS, and Python encoder must
+   reproduce tests/fixtures/wire/cases.json exactly.
+
+2. **Variant key/signature types.** Tag + exact bytes, no varint length.
+   Match core Tags: 0=ML-DSA-87, 1=ML-DSA-65 (reject), 2=SLH-DSA, 3=SHA-256 commitment (keys);
+   0=ML-DSA-87, 1=ML-DSA-65 (reject), 2=SLH-DSA, 3=Hybrid (signatures).
+
+3. **Authority satisfaction.** Weights are uint16 in core; Python accumulator
+   must handle > 65535 correctly (use Python int). Account and address
+   authorities both supported.
+
+3. **Fee schedule includes new ops.** Tags 78, 79 serialized in correct
+   position per operation order.
+
+4. **Governance path end-to-end.** Build, sign, submit, approve, execute
+   committee parameter change on private chain.
+
+5. **Envelope validation client-side.** Wrong-length signature rejected
+   before broadcast.
+
+6. **Cross-language vectors.** Identical inputs produce identical outputs
+   in C++, JS, Python.
 
 ## Checklist (every item, in order)
 
-### WP-P0 py/pq0-graphenelib (P0-Blocking, weeks 2-4)
+### Variant Serialization
 
-1. **pyca/cryptography backend.** Backend interface defined; ML-KEM/ML-DSA
-   via AWS-LC-based releases; no pure-Python fallback on signing paths.
-2. **liboqs-python backend.** Optional, testing-only, behind a flag.
-3. **Hybrid KEM + AES-GCM memo.** Replaces graphenebase ECIES; CBC+
-   checksum removed from memo path.
-4. **Argon2id KDF.** 64 MiB, t=3, p=1, ~0.5 s target.
-5. **ACVP vectors in tests.** KATs for ML-DSA-87, ML-KEM-1024, SLH-DSA.
-6. **PQ brainkey derivation.** HKDF-SHA-384 per BSIP-138.
-7. **AX-P0.** KATs pass; memo interop with JS and core fixtures.
+1. **pq_public_key codec.** Tag 0=ML-DSA-87 (2592 B), 1=ML-DSA-65
+   (1952 B, reject), 2=SLH-DSA (32/64 B), 3=SHA-256 commitment (32 B).
+   Base58 BTSMLD prefix, SHA-384 checksum. Test: corpus match.
+   **Plan Task 1.7, 4.2**
 
-### WP-P1 py/pq1-bitshares (P0-Blocking, weeks 4-6)
+2. **pq_signature codec.** Tag 0=ML-DSA-87 (4627 B), 1=ML-DSA-65
+   (3309 B, reject), 2=SLH-DSA (per param), 3=Hybrid (4692 B).
+   Key reference (32 B) + tag + signature. Test: wrong-length rejected.
+   **Plan Task 1.7, 4.2**
 
-8. **Variant serialization.** Matches core fixtures byte-for-byte.
-9. **TransactionBuilder PQ paths.** account_migrate_pq operation
-   construction; variant signatures.
-10. **Wallet v2.** create/upgrade/import with Argon2id; v1 import path.
-11. **uptick CLI.** migrate, pq-memo, registry commands.
-12. **Docs.** Migration guide for Python users.
-13. **AX-P1.** CLI drives a full migration and PQ transfer on testnet.
+### Transaction Building
 
-### WP-P2 py/pq2-registry (P0-Parallel, weeks 5-7)
+3. **TransactionBuilder.add_pq_signature.** Appends envelope to
+   pq_signatures list. Test: test_pq_fidelity.py.
+   **Plan Task 4.2**
 
-14. **Registry client.** Read/write against WP-C8 API.
-15. **Cross-interop tests with JS.** Shared vector corpus; JS/Python PQ1
-    memo exchange passes both directions (AX-P2).
-16. **DEXBot/Beet coordination stubs.** Adapters for ecosystem tooling.
-17. **AX-P2.** JS/Python PQ1 memo exchange passes both directions.
+4. **get_required_signatures_pq.** Returns { classical, pq } key sets.
+   Test: governance end-to-end.
+   **Plan Task 4.2**
 
-### WP-P3 py/pq3-exchange-sdk (P1, weeks 7-10)
+5. **Proposal with PQ ops.** Serializes PQ operation inside proposal.
+   Test: test_pq_fidelity.py.
+   **Plan Task 4.2**
 
-18. **Custodian reference implementation.** PQ custody keys; HSM signing
-    guide.
-19. **Deposit/withdraw parsers.** For variant signatures and PQ memos.
-20. **Exchange conformance test-suite runner.** Passes against reference
-    exchange sandbox.
-21. **AX-P3.** Conformance suite passes.
+### Fee Schedule and Governance
 
-### WP-P4 py/release/0.8-PQ (ship gate)
+6. **Fee schedule byte-identical.** Includes tags 78, 79 in correct
+   position. Test: test_pq_fidelity.py against shared corpus.
+   **Plan Task 4.2**
 
-22. **All WP-P0..P3 merged.** Python PQ path audit closed; PyPI trusted
-    publishing with attestations; migration guide.
-23. **AX-P4.** Interop matrix green; audit findings resolved or accepted.
+7. **Governance path end-to-end.** Build, sign, submit, approve, execute
+   committee parameter change on private chain. Test: test_pq_fidelity.py.
+   **Plan Task 4.2**
+
+### Authority and Edge Cases
+
+8. **Authority satisfaction > 65535.** Weights sum correctly with Python
+   int. Test: weight_sum_above_65535_does_not_wrap passes.
+   **Plan Task 2.7, 4.2**
+
+9. **Account and address authorities.** Both authority types correctly
+   handled in PQ path. Test: test_pq_fidelity.py.
+   **Plan Task 4.2**
+
+10. **Wrong-length envelope rejected client-side.** Test:
+    envelope_wrong_length_rejected passes.
+    **Plan Task 4.2**
+
+### Cross-Language Fidelity
+
+11. **Corpus match.** Every case in tests/fixtures/wire/cases.json
+    reproduced byte-for-byte. tooling/check_wire_fixtures.py passes.
+    **Plan Task 1.7, 4.2**
 
 ## Output
 
 ```json
 {"skill":"pqc-python-sdk-audit","auditor_model":"<exact model string — mandatory, AGENTS.md §11>","branch":"<branch>","tip":"<commit>",
- "findings":[{"id":"PY-01","severity":"Critical|Important|Minor|Note","check":"pyca-backend|hybrid-memo|argon2id|acvp-vectors|variant-serialization|brainkey-derivation|uptick-cli|pypi-attestations|exchange-conformance|js-interop","verdict":"PASS|FAIL|QUALIFIED|NOT_COVERED","evidence":"file:line","fix":"smallest concrete fix"}],
- "gate":"GO|GO_WITH_CONDITIONS|NO_GO","conditions":["..."],"not_covered":["backends not tested"]}
+ "findings":[{"id":"PY-01","severity":"Critical|Important|Minor|Note","check":"variant-types|tx-builder|fee-schedule|governance|authority|envelope|corpus-match","verdict":"PASS|FAIL|QUALIFIED|NOT_COVERED","evidence":"file:line","fix":"smallest concrete fix"}],
+ "gate":"GO|GO_WITH_CONDITIONS|NO_GO","conditions":["..."],"not_covered":["surfaces not tested"]}
 ```
 
-Severity: `Critical` = pure-Python fallback on a signing path, graphenebase
-ECIES still in memo path, variant serialization not byte-identical to core,
-no PyPI trusted publishing/attestations, JS/Python PQ1 memo exchange fails.
-`Important` = ACVP vectors missing from tests, Argon2id below floor,
-custodian reference impl missing HSM guide, exchange conformance not run.
-`Minor`/`Note` = doc deltas.
+Severity: `Critical` = corpus mismatch, envelope wrong-length accepted,
+fee schedule tag order wrong, authority satisfaction wraps at 65535,
+address authority dropped. `Important` = governance path incomplete,
+envelope validation not client-side. `Minor`/`Note` = doc deltas.
 
 ## Red Flags — STOP and verify
 
-- pyCryptodome AES-CBC still used for memo encryption.
-- Pure-Python crypto used on any signing path.
-- Serialization differs from core golden fixtures.
-- No PyPI trusted publishing or attestations on 0.8-PQ.
-- JS and Python cannot exchange a PQ1 memo both directions.
+- Variant serialization differs from core codec.
+- Fee schedule missing tags 78, 79 or wrong order.
+- Authority satisfaction uses uint16 and wraps at 65535.
+- Address authority silently dropped in migration.
+- Envelope validation not done client-side.
+- test/fixtures/wire/cases.json not reproduced byte-for-byte.
+- PyPI trusted publishing not configured (for WP-P4).

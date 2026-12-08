@@ -1,15 +1,12 @@
 ---
 name: pqc-p2p-transport-audit
 description: >
-  Use when auditing the P2P network protocol replacement (WP-C4, Section
-  7.1): Noise-pattern handshake with hybrid KEM, ML-DSA-87 node identity
-  keys, ephemeral X25519 shares, ML-KEM-1024 encapsulation combined with
-  X25519 through HKDF-SHA-384, AES-256-GCM record layer with rekey,
-  downgrade protection via transcript-signed negotiation, message-id
-  range 5000-5099 for pre-PQ node compatibility. Triggers: reviewing the
-  P2P handshake implementation, node identity key management, and
-  mixed-version mesh behavior.
-version: 1.0.0
+  Use when auditing the P2P Noise handshake and hybrid KEM (Section 7.1,
+  Plan Task 3.2): bidirectional ML-KEM-1024, explicit downgrade refusal,
+  transcript signature, and the hello_message field order restoration.
+  Triggers: reviewing net/stcp_socket.cpp, net/node.cpp, net/core_messages.cpp,
+  and the handshake state machine.
+version: 2.0.0
 license: MIT
 allowed-tools:
   - read
@@ -18,92 +15,139 @@ allowed-tools:
   - bash
 ---
 
-# PQC P2P Transport Audit
+# PQC P2P Transport Audit (BTS-PQ-1-A3 Aligned)
 
 ## Overview
 
-The current graphene P2P handshake is ephemeral secp256k1 ECDH deriving
-an AES-256-CBC key with a city_hash_128 IV, and it is unauthenticated: a
-network-level adversary can MITM gossip today. The replacement is a
-Noise-pattern handshake with a hybrid KEM: each node generates an
-ML-DSA-87 identity key (node_id) plus an ephemeral X25519 share; key
-material is ML-KEM-1024 encapsulation to the peer's static PQ key
-combined with the X25519 exchange through HKDF-SHA-384; the record layer
-is AES-256-GCM with sequence-number nonces; both sides authenticate via
-ML-DSA signatures over the transcript, giving downgrade protection; the
-connection rekeys on volume/timeout limits. Negotiation uses the 5000-5099
-message-id range so pre-PQ nodes ignore the extensions and keep gossiping
-until the fork.
+The P2P transport must be quantum-resistant before the hard fork. The v2
+handshake adds bidirectional ML-KEM-1024 encapsulation to the classical
+ECDH, with both shared secrets ordered lexicographically and combined via
+HKDF-SHA-384. Legacy peers are refused only when `pq_required=true`;
+otherwise they stay peered. The hello_message restores upstream field order
+with PQ data in user_data.
+
+This skill aligns with **Spec Section 7.1** and **Plan Tasks 1.6, 3.2**.
+It covers acceptance gates **AX-R11**.
 
 ## When to Use
 
-- Auditing the Noise-pattern hybrid-KEM handshake implementation
-- Reviewing ML-DSA-87 node identity key generation and storage
-- Checking ML-KEM-1024 encapsulation to peer static PQ key
-- Verifying AES-256-GCM record layer with sequence-number nonces and rekey
-- Auditing downgrade protection (transcript-signed negotiation)
-- Testing mixed-version mesh: pre-PQ nodes stay in gossip until fork
-- Fuzzing the handshake parser
+- Reviewing stcp_socket.cpp handshake state machine
+- Auditing bidirectional ML-KEM encapsulation (initiator + responder)
+- Checking transcript signature binds both directions
+- Verifying hello_message field order (PQ data in user_data only)
+- Checking downgrade refusal with pq_required config
 
-Do NOT use for: TLS/RPC/WebSocket (pqc-release-supply-chain covers certs;
-transport security is Section 8), wallet crypto (pqc-wallet-v2-audit),
-or memo crypto (pqc-memo-registry-audit).
+Do NOT use for: fc crypto primitives (pqc-crypto-primitive-audit), memo
+format (pqc-memo-registry-audit), protocol variant types
+(pqc-protocol-variant-audit).
 
 ## Rules (no exceptions)
 
-1. **Hybrid KEM construction.** ML-KEM-1024 encaps to peer static PQ key
-   combined with ephemeral X25519 exchange via HKDF-SHA-384 per SP 800-56C
-   / SP 800-227 combiner rules. Context binds both public keys and both
-   ciphertexts.
-2. **Node identity is ML-DSA-87.** Each node's long-term identity key is
-   ML-DSA-87; ephemeral X25519 provides forward secrecy for the classical
-   leg during transition.
-3. **Record layer is AES-256-GCM.** Sequence-number nonces; rekey on
-   volume/timeout limits. No CBC, no city_hash IV anywhere in the PQ
-   handshake.
-4. **Authentication via ML-DSA signatures over transcript.** Both sides
-   sign the full handshake transcript; downgrade attempts fail closed.
-5. **Pre-PQ compatibility.** Message-ids 5000-5099 are reserved; old nodes
-   ignore unknown types in this range and keep gossiping until the fork.
-   Graceful upgrade, no forced disconnect of legacy peers pre-fork.
-6. **Fuzz target.** Handshake parser fuzzed to 1M iterations clean.
+1. **Bidirectional KEM.** Both peers encapsulate to each other's PQ memo
+   key. One-directional KEM allows passive attacker with later long-term
+   key to decrypt all recorded sessions.
+
+2. **Lexicographic secret ordering.** The two shared secrets (ECDH, ss_i2r,
+   ss_r2i) are ordered by the lexicographic order of the two public keys,
+   not by arrival order. Both sides must compute identical transcript.
+
+3. **Transcript signature.** The handshake transcript is signed by both
+   peers' PQ signing keys. Signature verification is mandatory in v2.
+
+4. **Downgrade is explicit, not silent.** `pq_required` config: when true
+   and peer cannot do v2, connection closed with
+   pq_required_but_peer_is_legacy error. No silent fallback to classical.
+
+5. **hello_message restores upstream order.** Fields: user_agent,
+   core_protocol_version, inbound_address, inbound_port, outbound_port,
+   node_public_key, signed_shared_secret (fc::ecc::compact_signature),
+   chain_id, user_data. PQ data (pq_version, pq_memo_key, pq_kem_ephemeral,
+   pq_transcript_sig) goes in user_data map. No variant in the middle.
+
+6. **Format fingerprint in hello.** user_data["pq_format"] carries
+   "legacy" or "pq1". Peer with different fingerprint and pq_required=true
+   rejected with pq_format_mismatch.
+
+7. **No hard-coded sizes.** ML-KEM ciphertext 1568 B, shared secret 32 B.
+   Sizes from variant registry.
 
 ## Checklist (every item, in order)
 
-1. **Message-id allocation.** 5000-5099 range allocated for PQ handshake
-   and negotiation; no collision with existing graphene message ids.
-2. **Hybrid-KEM authenticated handshake.** ML-DSA-87 node identities;
-   ephemeral X25519 share; ML-KEM-1024 encaps to peer static PQ key;
-   HKDF-SHA-384 combiner with context binding.
-3. **AES-GCM record layer with rekey.** Sequence-number nonces; rekey
-   triggers on volume and timeout thresholds documented and tested.
-4. **Downgrade protection.** Transcript-signed negotiation; MITM injection
-   attempt fails closed (verified by test).
-5. **Old-node compatibility.** Pre-PQ nodes remain in gossip; unknown
-   5000-5099 message types ignored; no forced disconnect pre-fork.
-6. **Mixed-version mesh test.** 20-node mesh with mixed PQ/pre-PQ nodes
-   runs 24 h without desync.
-7. **Handshake fuzzing.** 1M iterations clean; no parser crashes or
-   state desync.
+### Handshake State Machine
+
+1. **Version negotiation.** v1 frame stays byte-identical. v2 frame starts
+   with version byte that v1 never emits in that position. v2 peer seeing
+   no version byte treats peer as v1. Evidence: stcp_socket.cpp handshake
+   logic.
+   **Plan Task 3.2**
+
+2. **Initiator encapsulates to responder key.** Reads responder's
+   PQ memo key from user_data["pq_memo_key"] in hello. Encapsulates with
+   ML-KEM-1024. Sends ciphertext.
+   **Plan Task 3.2**
+
+3. **Responder encapsulates to initiator key.** Reads initiator's PQ memo
+   key from hello user_data. Encapsulates with ML-KEM-1024. Sends ciphertext.
+   **Plan Task 3.2**
+
+4. **Both derive identical key.** HKDF-SHA-384 over (ECDH_secret || ss_i2r
+   || ss_r2i) with transcript_hash as salt, info "BTS-PQ-P2P/v1".
+   Secrets ordered by lexicographic public key bytes. Test:
+   `both_peers_derive_the_same_key` passes.
+   **Plan Task 3.2**
+
+5. **Direction order doesn't matter.** Swap initiator/responder roles;
+   derived key identical. Test: `direction_order_does_not_matter` passes.
+   **Plan Task 3.2**
+
+### Downgrade and Legacy Compatibility
+
+6. **Legacy peer stays connected when pq_required=false.** Test:
+   `legacy_peer_stays_connected_when_pq_not_required` passes.
+   **Plan Task 3.2**
+
+7. **Legacy peer refused when pq_required=true.** Test:
+   `legacy_peer_is_refused_when_pq_required` passes.
+   **Plan Task 3.2**
+
+8. **Format fingerprint mismatch is explicit.** Peer with different
+   user_data["pq_format"] and pq_required=true rejected with
+   pq_format_mismatch, not unlinkable_block_exception.
+   **Plan Task 1.10**
+
+### hello_message Field Order
+
+9. **Upstream field order restored.** No PQ fields in reflected struct.
+   PQ data in user_data map only. Evidence: core_messages.cpp lines 75-84
+   match upstream exactly.
+   **Plan Task 1.6**
+
+10. **signed_shared_secret is fc::ecc::compact_signature.** Not a variant.
+    Legacy peer reads it correctly.
+    **Plan Task 1.6**
+
+11. **user_data carries PQ handshake data.** Keys: pq_version,
+    pq_memo_key, pq_kem_ephemeral, pq_transcript_sig, pq_format.
+    **Plan Task 1.6, 3.2**
 
 ## Output
 
 ```json
 {"skill":"pqc-p2p-transport-audit","auditor_model":"<exact model string — mandatory, AGENTS.md §11>","branch":"<branch>","tip":"<commit>",
- "findings":[{"id":"P2P-01","severity":"Critical|Important|Minor|Note","check":"message-ids|hybrid-kem|node-identity|record-layer|downgrade-protection|old-node-compat|mesh-24h|fuzz-1m","verdict":"PASS|FAIL|QUALIFIED|NOT_COVERED","evidence":"file:line","fix":"smallest concrete fix"}],
- "gate":"GO|GO_WITH_CONDITIONS|NO_GO","conditions":["..."],"not_covered":["transports not tested"]}
+ "findings":[{"id":"PT-01","severity":"Critical|Important|Minor|Note","check":"bidir-kem|lexicographic-order|transcript-sig|downgrade|hello-order|format-fingerprint","verdict":"PASS|FAIL|QUALIFIED|NOT_COVERED","evidence":"file:line","fix":"smallest concrete fix"}],
+ "gate":"GO|GO_WITH_CONDITIONS|NO_GO","conditions":["..."],"not_covered":["paths not audited"]}
 ```
 
-Severity: `Critical` = unauthenticated handshake, CBC/city_hash in PQ path,
-no downgrade protection, forced disconnect of legacy peers, mesh desync.
-`Important` = rekey thresholds not tested, fuzz below 1M iterations,
-context binding missing from combiner. `Minor`/`Note` = doc deltas.
+Severity: `Critical` = single-direction KEM, shared secrets ordered by
+arrival, silent downgrade, hello_message breaks legacy peers, transcript
+unsigned. `Important` = format fingerprint mismatch not explicit,
+pq_required not honored. `Minor`/`Note` = doc deltas.
 
 ## Red Flags — STOP and verify
 
-- city_hash_128 used as IV or KDF input in the PQ handshake.
-- Handshake unauthenticated (no ML-DSA transcript signatures).
-- MITM injection test not performed or does not fail closed.
-- Pre-PQ nodes forcibly disconnected before the fork.
-- Mixed-version mesh test shorter than 24 h or fewer than 20 nodes.
-- Handshake fuzz below 1M iterations.
+- Only initiator encapsulates (responder does not).
+- Shared secrets combined in peer-arrival order.
+- hello_message has signed_signature variant in the middle.
+- PQ fields in reflected hello_message struct instead of user_data.
+- Downgrade to classical when pq_required=true.
+- No transcript signature verification in v2.

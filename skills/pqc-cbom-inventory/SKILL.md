@@ -1,14 +1,11 @@
 ---
 name: pqc-cbom-inventory
 description: >
-  Use when producing the CycloneDX CBOM per repository (WP-X1, week 1,
-  P0-Parallel): enumerating every cryptographic asset from Section 2.2,
-  applying the NSA PP-26-4956 six-action checklist to BitShares
-  infrastructure, and producing the SNDL advisory text. The CBOM is the
-  input to every later decision and must be machine-readable before any
-  code changes. Triggers: reviewing CBOM generation, the crypto inventory
-  table, and the six-action checklist application.
-version: 1.0.0
+  Use when auditing CycloneDX CBOM inventory (WP-X1, Plan Task 4.5):
+  per-repo CBOM with algorithm pins, backend versions, KAT status,
+  and key/signature sizes. Triggers: reviewing tooling/generate_cbom.py
+  and the CBOM outputs.
+version: 2.0.0
 license: MIT
 allowed-tools:
   - read
@@ -17,106 +14,120 @@ allowed-tools:
   - bash
 ---
 
-# PQC CBOM Inventory
+# PQC CBOM Inventory Audit (BTS-PQ-1-A3 Aligned)
 
 ## Overview
 
-WP-X1 x/cbom-inventory produces a machine-readable CycloneDX CBOM per
-repository enumerating every cryptographic asset from Section 2.2 of the
-spec: account authorities (secp256k1 public_key_data), transaction
-signatures (compact_signature), block/witness signing, encrypted memos
-(ECIES secp256k1 ECDH to SHA-512 to AES-256-CBC), confidential balances
-(secp256k1-zkp Pedersen commitments and range proofs), P2P transport
-(secp256k1 ECDH + city_hash_128 IV + AES-256-CBC), HTLC hashlocks
-(ripemd160/sha1/sha256/hash160), identifiers (ripemd160/SHA-256),
-balance_claim (legacy secp256k1), brainkey/wallet files (SHA-256 to
-secp256k1, weak password KDFs), TLS RPC/WebSocket (classical ECDHE,
-RSA/ECDSA P-256), release/supply chain (SHA-256 checksums, PGP-signed
-tags), JS crypto backend (ecurve/bigi, bs58, crypto-js AES-CBC), Python
-backend (graphenebase, pyCryptodome AES-CBC), and the node toolchain
-(Ubuntu 20.04, OpenSSL 1.1.1 EOL). The CBOM also applies the NSA
-PP-26-4956 six-action checklist (inventory; TLS 1.3 with approved
-profiles/RFC 10024 hybrids; PQC CAs/roots; replace certs/PKI/code-signing;
-update software/firmware; triage non-upgradable systems) to BitShares
-infrastructure, plus the SNDL advisory text. CBOMs are committed to each
-repo and published on the docs site. The build agent MUST regenerate this
-as a machine-readable CBOM per repo in WP-X1 before any code changes.
+The Cryptographic Bill of Materials (CBOM) is the cryptographic
+counterpart to the SBOM. It records every algorithm, backend, key size,
+signature size, and KAT status used in the repo. One per repo:
+bitshares-core, bitshares-fc, bitshares-js, python-bitshares.
+
+This skill aligns with **Spec Section 8.1** and **Plan Task 4.5**.
+It covers acceptance gate **AX-R20**.
 
 ## When to Use
 
-- Generating CycloneDX CBOM per repository (bitshares-core, fc,
-  graphene, bitshares-js, python-bitshares)
-- Enumerating every cryptographic asset from Section 2.2 with risk/priority
-- Applying the PP-26-4956 six-action checklist to BitShares infrastructure
-- Producing the SNDL advisory text (historical memos eventually public)
-- Committing CBOMs to each repo and publishing on docs site
-- Verifying CBOM exists before any code changes (WP-X1 is week 1, before
-  WP-C0)
+- Verifying tooling/generate_cbom.py produces valid CycloneDX CBOM
+- Checking algorithm pins, backend versions, KAT status per repo
+- Validating key/signature sizes match Appendix F
+- Ensuring CBOM is committed to each repo
 
-Do NOT use for: auditing a specific crypto primitive (use the
-repo-specific audit skills), or release signing (pqc-release-supply-chain).
+Do NOT use for: release signing (pqc-release-supply-chain), SBOM.
 
 ## Rules (no exceptions)
 
-1. **CBOM before code.** No code change lands until the CBOM for that repo
-   is committed and published; WP-X1 is week 1, before WP-C0 toolchain
-   work.
-2. **Machine-readable CycloneDX.** CBOMs are machine-readable CycloneDX
-   with cryptographic components enumerated; not a markdown list.
-3. **Every Section 2.2 asset enumerated.** Each asset carries: current
-   crypto (verified in source), risk, priority (P0-Blocking, P1,
-   P0-Parallel), and the code path (file:line).
-4. **PP-26-4956 six actions applied.** Inventory; TLS 1.3 with approved
-   profiles (RFC 10024 hybrids); PQC CAs/roots (RSA-3K or P-384 base
-   interim); replace certs/PKI/code-signing; update software/firmware to
-   enable PQC; triage non-upgradable systems.
-5. **SNDL advisory text.** All pre-migration memos are considered
-   eventually public; sensitive coordination moves to forward-secret PQ
-   channels off-chain.
-6. **Committed to each repo.** CBOM files live in each repository and are
-   published on the docs site.
+1. **One CBOM per repo.** Four CBOMs: bitshares-core, bitshares-fc,
+   bitshares-js, python-bitshares. Each committed to its repo.
+
+2. **Algorithm inventory complete.** Every cryptographic construction
+   used in the repo is listed: ML-DSA-87, ML-KEM-1024, SLH-DSA-128s,
+   SLH-DSA-256s, AES-256-GCM, Argon2id, HKDF-SHA-384, SHA-384,
+   SHA-256, SHA3-256, ECDH (secp256k1, legacy only).
+
+3. **Backend versions exact.** OpenSSL version (e.g., 3.5.0), AWS-LC
+   version (e.g., 2024-XX-XX), liboqs version (e.g., 0.11.0), Node.js
+   version (e.g., 20.18.0), Python version (e.g., 3.11.9), pyca/cryptography
+   version (e.g., 42.0.0).
+
+4. **KAT status per backend.** For each algorithm x backend pair:
+   PASS (all ACVP vectors pass), FAIL (vector mismatch), SKIP (backend
+   lacks implementation). No "UNTESTED".
+
+5. **Key and signature sizes.** Exact sizes from Appendix F:
+   ML-DSA-87 pk 2592 B, sig 4627 B; ML-KEM-1024 ek 1568 B, dk 3168 B,
+   ct 1568 B, ss 32 B; SLH-DSA-128s pk 32 B, sig 7856 B; SLH-DSA-256s
+   pk 64 B, sig 29792 B; Hybrid sig 4692 B; Legacy pk 33 B, sig 65 B.
+
+6. **CBOM format.** CycloneDX 1.6 with custom properties for
+   crypto-specific fields. Evidence: tooling/generate_cbom.py output.
 
 ## Checklist (every item, in order)
 
-1. **bitshares-core CBOM.** CycloneDX for bitshares-core (vendors fc +
-   graphene): every cryptographic asset in the C++ stack with file:line
-   references, risk, and priority.
-2. **fc CBOM.** CycloneDX for bitshares-fc: ECC backend, memo helpers,
-   hash functions (ripemd160, sha1, sha224, sha256), key data types.
-3. **graphene CBOM.** CycloneDX for graphene: chain consensus crypto,
-   authority types, signature types, P2P transport crypto.
-4. **bitshares-js CBOM.** CycloneDX for bitshares-js (+ bitsharesjs-ws):
-   ecurve/bigi, bs58, crypto-js AES-CBC, memo encryption.
-5. **python-bitshares CBOM.** CycloneDX for python-bitshares (+
-   python-graphenelib): graphenebase, pyCryptodome AES-CBC, memo.py.
-6. **Six-action checklist applied.** Each PP-26-4956 action annotated with
-   BitShares-specific status and owner.
-7. **SNDL advisory text.** Written and published; states historical memos
-   are eventually public.
-8. **CBOMs committed and published.** Committed to each repo; published on
-   the docs site.
-9. **Pre-code gate confirmed.** No code changes in any repo until its CBOM
-   is committed.
+### Per-Repo CBOM
+
+1. **bitshares-core CBOM.** Includes all consensus crypto: ML-DSA-87,
+   ML-KEM-1024, SLH-DSA, hybrid, AES-256-GCM, Argon2id, HKDF-SHA-384,
+   ECDH (legacy). Backend: OpenSSL 3.5+, AWS-LC. Evidence:
+   bitshares-core/CBOM.json.
+   **Plan Task 4.5**
+
+2. **bitshares-fc CBOM.** Includes fc/crypto primitives: all above plus
+   value types. Backend: OpenSSL 3.5+, AWS-LC, liboqs. Evidence:
+   bitshares-fc/CBOM.json.
+   **Plan Task 4.5**
+
+3. **bitshares-js CBOM.** Includes @noble/secp256k1 (legacy), @noble/hashes
+   (SHA-384), custom PQ implementations or WASM bindings. Backend: JS
+   native, WASM. Evidence: bitshares-js/CBOM.json.
+   **Plan Task 4.5**
+
+4. **python-bitshares CBOM.** Includes pyca/cryptography (AES-GCM, HKDF,
+   Argon2id), optional liboqs-python (ML-DSA, ML-KEM, SLH-DSA). Backend:
+   OpenSSL via cryptography, liboqs. Evidence: python-bitshares/CBOM.json.
+   **Plan Task 4.5**
+
+### Content Validation
+
+5. **Algorithm inventory complete.** grep for each algorithm name in
+   CBOM returns entry. No algorithm used in repo missing from CBOM.
+   **Plan Task 4.5**
+
+6. **Backend versions exact.** Version strings match `openssl version`,
+   `node --version`, `python3 --version`, `pip show cryptography`.
+   **Plan Task 4.5**
+
+7. **KAT status per backend.** Table: algorithm x backend → PASS/FAIL/SKIP.
+   ML-DSA-87 on OpenSSL: PASS. ML-KEM-1024 on OpenSSL: SKIP (3.5 lacks).
+   SLH-DSA on liboqs: PASS. Evidence: CBOM kataStatus field.
+   **Plan Task 4.5**
+
+8. **Key/signature sizes match Appendix F.** CBOM keySize and
+   signatureSize fields match Spec Appendix F exactly. No drift.
+   **Plan Task 4.5**
+
+9. **CBOM committed.** Each repo has CBOM.json in root (or docs/).
+   git log shows commit adding it. Evidence: git log --oneline CBOM.json.
+   **Plan Task 4.5**
 
 ## Output
 
 ```json
-{"skill":"pqc-cbom-inventory","auditor_model":"<exact model string — mandatory, AGENTS.md §11>","tip":"<commit>",
- "findings":[{"id":"CB-01","severity":"Critical|Important|Minor|Note","check":"cbom-before-code|cyclonedx-machine-readable|section-2-2-assets|six-action-checklist|sndl-advisory|committed-published|pre-code-gate","verdict":"PASS|FAIL|QUALIFIED|NOT_COVERED","evidence":"file:line","fix":"smallest concrete fix"}],
- "gate":"GO|GO_WITH_CONDITIONS|NO_GO","conditions":["..."],"not_covered":["repos not inventoried"]}
+{"skill":"pqc-cbom-inventory","auditor_model":"<exact model string — mandatory, AGENTS.md §11>","branch":"<branch>","tip":"<commit>",
+ "findings":[{"id":"CBOM-01","severity":"Critical|Important|Minor|Note","check":"core-cbom|fc-cbom|js-cbom|py-cbom|algo-inventory|backend-versions|kat-status|key-sizes|committed","verdict":"PASS|FAIL|QUALIFIED|NOT_COVERED","evidence":"file:line","fix":"smallest concrete fix"}],
+ "gate":"GO|GO_WITH_CONDITIONS|NO_GO","conditions":["..."],"not_covered":["repos not audited"]}
 ```
 
-Severity: `Critical` = code change landed without a committed CBOM,
-CBOM not machine-readable CycloneDX, a Section 2.2 asset missing from the
-CBOM, SNDL advisory missing. `Important` = six-action checklist action
-not applied, CBOM not published to docs site, risk/priority missing on an
-asset. `Minor`/`Note` = doc deltas.
+Severity: `Critical` = CBOM missing for any repo, algorithm used but not
+in CBOM, KAT status UNTESTED, key/size mismatch with Appendix F.
+`Important` = backend version fuzzy, CBOM not committed. `Minor`/`Note` =
+doc deltas.
 
 ## Red Flags — STOP and verify
 
-- Any commit to a repo before that repo's CBOM is committed.
-- CBOM is a markdown list rather than CycloneDX.
-- A Section 2.2 asset (e.g., HTLC hashlocks, balance_claim, brainkey
-  wallet files) absent from the CBOM.
-- No SNDL advisory text published.
-- Six-action checklist not annotated with BitShares-specific status.
+- CBOM missing for bitshares-core, bitshares-fc, bitshares-js, or python-bitshares.
+- Algorithm used in code but not listed in CBOM.
+- KAT status "UNTESTED" or missing for any algorithm x backend.
+- Key size in CBOM differs from Appendix F (e.g., ML-DSA-87 pk != 2592).
+- Backend version not exact (e.g., "OpenSSL 3.5" instead of "3.5.0").
+- CBOM not committed to repo.

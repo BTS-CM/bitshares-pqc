@@ -8,7 +8,7 @@ description: >
   visitor logic for variant types, auditing state migration at HF
   boundaries, or closing Gate G1/G2 in the rollout plan. "The date passes"
   is not safety; "state hash matches reference" is.
-version: 1.0.0
+version: 2.0.0
 license: MIT
 allowed-tools:
   - read
@@ -17,7 +17,7 @@ allowed-tools:
   - bash
 ---
 
-# Hardfork-Upgrade Safety Audit (BTS-PQ-1)
+# Hardfork-Upgrade Safety Audit (BTS-PQ-1-A3 Aligned)
 
 ## Overview
 
@@ -32,6 +32,9 @@ The BTS-PQ-1 fork activates on Gate G1 readiness, not a calendar date. The
 legacy secp256k1 stack is frozen security-patch-only and must remain able to
 verify historical blocks forever (PQ-signed checkpoints are the path to
 eventually dropping the code).
+
+This skill aligns with **Spec Sections 4.5, 4.11, 8, 10** and **Plan Tasks 1.6, 1.9, 1.10, 2.4, 2.5**.
+It covers acceptance gates **AX-R3, AX-R4, AX-R5, AX-R6, AX-R9, AX-R15**.
 
 ## When to Use
 
@@ -77,6 +80,15 @@ cryptographic primitive audit (use `pqc-crypto-primitive-audit`).
    working. No evaluator may FC_ASSERT on PQ-only object existence for
    legacy transactions. This must be proven by test, not asserted in a
    comment.
+
+6. **Format gating is the wire contract.** Legacy blocks serve legacy
+   bytes; PQ blocks serve current bytes. A node that serves a historical
+   block in the wrong format breaks sync. The format selector reads
+   activation block from chain state, not compile-time constant.
+
+7. **Latch is one-way.** pq_serialization_active once true never becomes
+   false. Committee vote to clear it is rejected with
+   pq_serialization_latch.
 
 **Violating the letter of these rules is violating the spirit of the rules.**
 
@@ -131,61 +143,78 @@ cryptographic primitive audit (use `pqc-crypto-primitive-audit`).
    reads. Any new FC_ASSERT on a PQ-only object for a legacy transaction
    = FAIL.
 
+9. **Format serving fidelity.** At each HF boundary, a node in current
+   format serves pre-activation blocks in legacy format. Test:
+   `pre_activation_block_serves_legacy_bytes` passes at every HF height.
+
 ### New Consensus Mechanisms
 
-9. **account_migrate_pq atomicity + determinism.** Walks the authority
-   tree (multisig, threshold, key-weight). Prove: (a) wrapped in a single
-   database::with_transaction; (b) deterministic — same input produces
-   same result across all nodes; (c) respects weight_threshold exactly.
-10. **Migration irreversibility.** Once PQ authorities are installed, the
+10. **account_migrate_pq atomicity + determinism.** Walks the authority
+    tree (multisig, threshold, key-weight). Prove: (a) wrapped in a single
+    database::with_transaction; (b) deterministic — same input produces
+    same result across all nodes; (c) respects weight_threshold exactly.
+
+11. **Migration irreversibility.** Once PQ authorities are installed, the
     migration flag is monotonic. Prove: (a) no evaluator clears PQ
     authorities back to legacy; (b) migrated account excluded from
     legacy-only paths post-sunset; (c) persisted in DB with no rollback
     path.
-11. **PQ block/witness signing.** Witness block_signing_key accepts
+
+12. **PQ block/witness signing.** Witness block_signing_key accepts
     ML-DSA-87; signed_block carries the variant signature. Prove both legs
     verified during hybrid window; legacy-only rejected after sunset T.
 
 ### Cross-Cutting
 
-12. **Merge boundary test.** Single test case: apply pq0 + pq1 + pq2 +
+13. **Merge boundary test.** Single test case: apply pq0 + pq1 + pq2 +
     pq3 ops in one block at each HF height. Assert post-state equals
     sequential single-branch application. Output:
     build/evidence/merge-boundary-test.log.
-13. **HF visitor property test.** Fuzz test generating random op sequences
+
+14. **HF visitor property test.** Fuzz test generating random op sequences
     across all HF versions (pre-pq0, pq0, pq1, pq2, pq3). Verify
     visitor.visit(op) returns the correct evaluator for every op tag at
     every HF. Output: hf-visitor-fuzz.log.
-14. **State hash equivalence.** database::calculate_state_hash() at each
+
+15. **State hash equivalence.** database::calculate_state_hash() at each
     HF boundary matches pre-merge baseline for legacy assets; new assets
     hash to deterministic values. Output: state-hash-at-hf.json.
-15. **Fee schedule regression.** chain_test fee_schedule tests pass at all
+
+16. **Fee schedule regression.** chain_test fee_schedule tests pass at all
     HF heights with legacy + new ops mixed.
+
+17. **Format keyed cache test.** transaction_id_is_keyed_by_format and
+    block_id_keyed_by_format pass at each HF boundary.
+
+18. **Activation latch test.** committee_cannot_clear_the_latch and
+    unset_parameter_before_floor_stays_legacy pass.
 
 ## Output
 
 ```json
 {"skill":"hardfork-upgrade-safety-audit","auditor_model":"<exact model string — mandatory, AGENTS.md §11>","phase":"merge|staged-hf|mechanism|all",
  "merge":{"maintenance_order":"file:line ranges per sweep",
-  "hf_visitor":"PASS|FAIL","db_indexes":"PASS|FAIL",
-  "fee_schedule":"PASS|FAIL","genesis_order":"PASS|FAIL",
-  "boundary_test":"build/evidence/merge-boundary-test.log"},
+   "hf_visitor":"PASS|FAIL","db_indexes":"PASS|FAIL",
+   "fee_schedule":"PASS|FAIL","genesis_order":"PASS|FAIL",
+   "boundary_test":"build/evidence/merge-boundary-test.log"},
  "staged_hf":{"state_chain":["pq0→pq1","pq1→pq2","pq2→pq3"],
-  "legacy_isolation":["secp256k1 transfer","limit order","HTLC","witness feed"],
-  "voting_logic":"PASS|FAIL"},
+   "legacy_isolation":["secp256k1 transfer","limit order","HTLC","witness feed"],
+   "voting_logic":"PASS|FAIL",
+   "serve_fidelity":"PASS|FAIL"},
  "mechanism":{"migrate_pq_atomicity":"file:line of with_transaction",
-  "migrate_pq_determinism":"PASS|FAIL","migrate_pq_irreversibility":"PASS|FAIL",
-  "pq_block_signing":"PASS|FAIL"},
+   "migrate_pq_determinism":"PASS|FAIL","migrate_pq_irreversibility":"PASS|FAIL",
+   "pq_block_signing":"PASS|FAIL"},
  "gate":"GO|GO_WITH_CONDITIONS|NO_GO","conditions":["..."],
  "not_covered":["HFs not exercised in tests","state paths not traced"]}
 ```
 
 Severity: `Critical` = merge boundary test missing, state dependency chain
 broken, account_migrate_pq not atomic/irreversible, legacy isolation FAIL
-at any HF. `Important` = maintenance order unpinned, HF visitor collision
-possible, fee schedule shift risk. `Minor`/`Note` = doc deltas.
+at any HF, format serving broken, latch clearable. `Important` = maintenance
+order unpinned, HF visitor collision possible, fee schedule shift risk.
+`Minor`/`Note` = doc deltas.
 
-## Rationalizations (from RED baseline 2026-12-06)
+## Rationalizations (from RED baseline 2026-12-08)
 
 | Excuse | Reality |
 |--------|---------|
@@ -194,6 +223,7 @@ possible, fee schedule shift risk. `Minor`/`Note` = doc deltas.
 | "account_migrate_pq is just a new op" | It's a CONSENSUS UPGRADE: atomic transfer + deterministic authority walk + irreversible flag. One bug = stolen accounts or frozen migrations. |
 | "Prior rounds covered replay; merge adds no new logic" | Prior rounds replayed branches in isolation. Merge boundary (pq0+pq1+pq2+pq3 ops in one block) has NEVER been tested. That is the audit. |
 | "Legacy blocks verify by construction" | Construction is a CLAIM. Test secp256k1 verification of historical blocks at every HF boundary or it's a finding. |
+| "Format serving works by default" | A node that flips format one block before its peer serves unreadable blocks. Format selector must read chain state. |
 
 ## Red Flags — STOP and prove
 

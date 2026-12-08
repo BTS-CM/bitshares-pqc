@@ -1,14 +1,12 @@
 ---
 name: pqc-memo-registry-audit
 description: >
-  Use when auditing the data-confidentiality memo path (Section 5): the
-  post-hard-fork PQ memo variant (S-5) with ML-KEM-1024 encapsulation +
-  AES-256-GCM + hybrid HKDF-SHA-384 combiner, and the no-fork interim PQ1
-  memo format + key registry (Section 5.3, WP-C8, WP-J3, WP-P2). Triggers:
-  reviewing memo_data variants, hybrid memo encode/decode, PQ1 magic-prefix
-  format, registry custom_operation format, fingerprint display, and the
-  key-substitution risk mitigations.
-version: 1.0.0
+  Use when auditing the PQ1 memo format and registry (WP-C8, Plan Task 3.1):
+  fail-closed PQ memo envelope, sender-read asymmetry, activation-aware path
+  selection, bidirectional P2P combiner, and the HKDF-SHA-384 decision
+  record. Triggers: reviewing protocol/pq_memo.hpp, wallet/wallet.cpp,
+  protocol/memo.hpp, and the PQ1 interim registry implementation.
+version: 2.0.0
 license: MIT
 allowed-tools:
   - read
@@ -17,128 +15,143 @@ allowed-tools:
   - bash
 ---
 
-# PQC Memo and Registry Audit
+# PQC Memo Registry Audit (BTS-PQ-1-A3 Aligned)
 
 ## Overview
 
-Every memo ever sent on BitShares is ciphertext on a public chain, encrypted
-to a public key a CRQC can derive from chain data alone. Harvest-now-decrypt-
-later is a present-tense fact about historical data; the migration controls
-the exposure window of new data. Two layers: (1) post-hard-fork PQ memo
-variant (S-5): version byte, sender ephemeral ML-KEM-1024 encapsulation key
-(1568 B), ML-KEM-1024 ciphertext (1568 B) to recipient's published PQ memo
-key, 12-byte AES-GCM nonce, ciphertext + 16-byte tag; shared secret =
-HKDF-SHA-384(ss_classical || ss_pq, info = context binding both public keys
-and both ciphertexts) during hybrid window; pure ss_pq after sunset; total
-~1,677 B for an 80-byte payload vs 158 B today. (2) No-fork interim PQ1
-format: magic prefix PQ1 inside the existing memo.message byte field;
-recipient PQ memo keys discovered from a registry of custom_operation
-entries signed by the account's active key; binding mitigations: fingerprint
-display for out-of-band verification, witness-quorum countersignature option,
-registry pruned and re-attested at the hard fork, whole mechanism retired at
-sunset T.
+The PQ1 memo format closes the SNDL (store-now-decrypt-later) window before
+the hard fork. It uses a fail-closed envelope: ML-KEM-1024 encapsulation
+to the recipient's PQ memo key, AES-256-GCM encryption, and a local copy
+path so the sender can read their own sent memos. No classical fallback.
+The PQ1 registry is a no-fork, append-only store for memo keys.
+
+This skill aligns with **Spec Sections 4.6, 5.2, 5.3, 7.1** and **Plan Tasks 3.1, 3.2**.
+It covers acceptance gates **AX-R10, AX-R11**.
 
 ## When to Use
 
-- Auditing the PQ memo_data variant (S-5) layout and field sizes
-- Reviewing hybrid memo encode/decode and HKDF-SHA-384 combiner context
-- Checking PQ1 magic-prefix format inside memo.message
-- Auditing the registry custom_operation format (account, PQ memo key,
-  fingerprint, witness-quorum countersignatures)
-- Reviewing fingerprint display for out-of-band verification
-- Verifying key-substitution risk mitigations (Section 5.3, reviewer point 2)
-- Testing JS/Python PQ1 memo round-trip against core fixtures (AX-J3, AX-P2,
-  AX-J2 interop)
+- Reviewing PQ memo envelope structure (version, key IDs, KEM ciphertext,
+  nonce, AEAD ciphertext)
+- Auditing fail-closed encryption: error on failure, never classical fallback
+- Checking sender-read asymmetry: sender can read own memos via local copy
+- Verifying activation-aware path selection: classical before latch, PQ after
+- Auditing P2P bidirectional KEM combiner (HKDF-SHA-384 with ordered secrets)
+- Checking PQ1 registry: append-only, indexed by account, key ID = SHA-256(tag||key)
 
-Do NOT use for: P2P transport (pqc-p2p-transport-audit), wallet v2 KDF
-(pqc-wallet-v2-audit), or release signing (pqc-release-supply-chain).
+Do NOT use for: fc crypto primitives (pqc-crypto-primitive-audit), protocol
+variant types (pqc-protocol-variant-audit), wallet v2 KDF (pqc-wallet-v2-audit).
 
 ## Rules (no exceptions)
 
-1. **Hybrid combiner required during transition.** SP 800-56C / SP 800-227:
-   classical leg (fresh ephemeral ECDH) + PQ leg (ML-KEM-1024), combined
-   via HKDF-SHA-384 with context/info string binding both public keys and
-   both ciphertexts. Prevents key-unknown-key-share and re-encapsulation
-   attacks.
-2. **Pure ss_pq after sunset.** The hybrid window is capped by governance;
-   after sunset T the memo path uses pure ML-KEM-1024 shared secret.
-3. **PQ1 interim reduces SNDL exposure, does not eliminate key-substitution
-   risk.** Registry authenticity rests on pre-Q-day secp256k1 signatures;
-   this must be documented, not hidden. Four binding mitigations are
-   mandatory: fingerprint display, witness-quorum countersignature option,
-   prune-and-re-attest at hard fork, retirement at sunset T.
-4. **Historical memos get an honest advisory.** Pre-migration memos are
-   considered eventually public; release notes, wallet UI, and documentation
-   must state this; sensitive coordination moves to forward-secret PQ channels
-   off-chain.
-5. **Total ~1,677 B for 80-byte payload.** Size budget verified; fee impact
-   accounted in BSIP-142.
-6. **JS and Python produce identical derived keys.** Brainkey PQ derivation
-   (HKDF-SHA-384, brainkey_bytes, salt=chain_id, info='BTS-PQ-v1' ||
-   varuint(account_index) || role, L=32 for ML-DSA / L=64 for ML-KEM) is
-   normative in BSIP-138; cross-repo golden fixtures verified by
-   x/interop-matrix.
+1. **Fail-closed encryption.** Encryption failure produces an error,
+   never a classical memo. No try/catch that falls back.
+
+2. **Sender-read asymmetry.** The sender encrypts a local copy with their
+   own PQ memo key. wallet_api::get_pq_memo_key() and import_pq_memo_key()
+   report an own key as own.
+
+3. **Activation-aware path.** Hybrid path (classical + PQ) only selected
+   when `database::is_pq_serialization_active()` is true. Before latch,
+   only classical path is used.
+
+4. **Bidirectional P2P KEM.** Both peers contribute ML-KEM-1024 encapsulation
+   to each other's PQ memo key. Shared secrets ordered by public key bytes
+   (lexicographic), combined via HKDF-SHA-384 with transcript hash as salt.
+
+5. **Downgrade refusal.** `pq_required` config: when true and peer cannot
+   do v2, connection closed with pq_required_but_peer_is_legacy.
+
+6. **Registry is append-only.** No key deletion, no key replacement without
+   explicit account_migrate_pq. Key ID = SHA-256(tag || raw_key).
+
+7. **Memo envelope format.** Version byte (0x01), recipient_key_id (32 B),
+   sender_key_id (32 B), ML-KEM ciphertext (1568 B), nonce (12 B),
+   AEAD ciphertext (variable). Domain separation: "BTS-PQ-MEMO/v1".
 
 ## Checklist (every item, in order)
 
-### Post-hard-fork PQ memo (S-5)
+### PQ Memo Envelope
 
-1. **Memo variant layout.** Version byte; sender ephemeral ML-KEM-1024
-   encapsulation key (1568 B, only when sender key not already published);
-   ML-KEM-1024 ciphertext (1568 B) to recipient's published PQ memo key;
-   12-byte AES-GCM nonce; ciphertext + 16-byte AES-GCM tag. Evidence:
-   file:line of the variant struct and serializer.
-2. **Hybrid shared secret.** HKDF-SHA-384(ss_classical || ss_pq, info =
-   context binding both public keys and both ciphertexts, L = derived key
-   length). Context byte layout normative in BSIP-139.
-3. **Pure ss_pq after sunset.** Code path exists to drop the classical leg
-   at governance-chosen sunset; hybrid leg compiled behind a fork-gated flag.
-4. **Size budget.** ~1,677 B for 80-byte payload verified against serializer;
-   fee impact reflected in BSIP-142 fee units (5 KBYTE units).
+1. **Envelope structure.** version=1, recipient_key_id, sender_key_id,
+   kem_ct (1568 B), nonce (12 B), aead_ct. Evidence: pq_memo.hpp struct.
+   **Plan Task 3.1**
 
-### No-fork interim PQ1 format + registry (Section 5.3)
+2. **Fail-closed encryption.** `memo_data::set_pq_message` throws on any
+   encryption error; no classical fallback. Test:
+   `encryption_failure_never_falls_back_to_classical` passes.
+   **Plan Task 3.1**
 
-5. **PQ1 magic prefix.** 'PQ1' prefix inside memo.message byte field;
-   versioned PQ payload from S-5 follows; legacy wallets see opaque binary;
-   upgraded wallets detect magic and decrypt. Consensus-neutral.
-6. **Registry custom_operation format.** Fields: account id, PQ memo key,
-   user-chosen fingerprint, optional witness-quorum countersignatures;
-   signed by the account's active key. Evidence: file:line of the op struct.
-7. **Registry indexer.** API exposing registry lookups (account -> PQ memo
-   key + fingerprint); consumed by WP-C8 and client libraries.
-8. **Fingerprint display.** Wallet UI shows the user-chosen fingerprint for
-   out-of-band verification by high-value counterparties.
-9. **Witness-quorum countersignature option.** Committee of reputable
-   witnesses co-signs registry entries for institutional users.
-10. **Prune and re-attest at hard fork.** Registry entries re-signed with the
-    account's new PQ authority at the fork; stale entries pruned.
-11. **Retirement at sunset T.** The entire interim mechanism is retired along
-    with legacy signatures at sunset T.
-12. **JS/Python PQ1 round-trip.** A JS wallet and a Python wallet both resolve
-    the same account's registry entry and exchange a PQ1 memo on current
-    mainnet rules with no fork (AX-J3, AX-P2, AX-J2).
-13. **SNDL advisory text.** Release notes, wallet UI, and documentation state
-    all pre-migration memos are eventually public; deliverable of WP-X1.
+3. **Sender local copy.** Sender encrypts second envelope with own PQ memo
+   key; wallet_api::get_pq_memo_key() reports own key as own. Test:
+   `sender_can_read_its_own_sent_memo` passes.
+   **Plan Task 3.1**
+
+4. **Legacy recipient derives identical AES key.** Classical path uses
+   ECDH + SHA-512 exactly as before; test `legacy_recipient_derives_a_byte_identical_aes_key` passes.
+   **Plan Task 3.1**
+
+5. **Hybrid path not selected before activation.** Check
+   `database::is_pq_serialization_active()` before selecting PQ path.
+   Test: `hybrid_path_is_not_selected_before_activation` passes.
+   **Plan Task 3.1**
+
+### Registry
+
+6. **PQ1 registry append-only.** Custom operation writes registry entry;
+   no delete/replace without account_migrate_pq. Indexed by account ID.
+   **Plan Task 3.1**
+
+7. **Key ID = SHA-256(tag || key).** Consistent across C++, JS, Python.
+   Test: `foreign_implementation_recovers_plaintext_from_the_vector` passes.
+   **Plan Task 3.1, 1.7**
+
+### P2P Transport
+
+8. **Handshake version v2.** Initiator sends ML-KEM ciphertext to
+   responder's PQ memo key from user_data["pq_memo_key"]; responder
+   replies with own ciphertext. Both derive
+   HKDF-SHA-384(ikm = ecdh_secret || ss_i2r || ss_r2i, salt = transcript_hash, info = "BTS-PQ-P2P/v1").
+   **Plan Task 3.2**
+
+9. **Lexicographic secret ordering.** Shared secrets ordered by public key
+   bytes so both sides compute identical transcript. Test:
+   `direction_order_does_not_matter` passes.
+   **Plan Task 3.2**
+
+10. **Legacy peer stays connected when pq_required=false.** Test:
+    `legacy_peer_stays_connected_when_pq_not_required` passes.
+    **Plan Task 3.2**
+
+11. **Legacy peer refused when pq_required=true.** Test:
+    `legacy_peer_is_refused_when_pq_required` passes.
+    **Plan Task 3.2**
+
+12. **hello_message field order restored.** Upstream order: user_agent,
+    core_protocol_version, inbound_address, inbound_port, outbound_port,
+    node_public_key, signed_shared_secret (fc::ecc::compact_signature),
+    chain_id, user_data. PQ data in user_data only.
+    **Plan Task 1.6, 3.2**
 
 ## Output
 
 ```json
 {"skill":"pqc-memo-registry-audit","auditor_model":"<exact model string — mandatory, AGENTS.md §11>","branch":"<branch>","tip":"<commit>",
- "findings":[{"id":"MQ-01","severity":"Critical|Important|Minor|Note","check":"memo-layout|hybrid-combiner|pure-after-sunset|size-budget|pq1-prefix|registry-format|registry-indexer|fingerprint-display|witness-quorum|prune-reattest|sunset-retirement|js-python-roundtrip|sndl-advisory","verdict":"PASS|FAIL|QUALIFIED|NOT_COVERED","evidence":"file:line","fix":"smallest concrete fix"}],
- "gate":"GO|GO_WITH_CONDITIONS|NO_GO","conditions":["..."],"not_covered":["transports not tested"]}
+ "findings":[{"id":"PM-01","severity":"Critical|Important|Minor|Note","check":"envelope|fail-closed|sender-read|activation|p2p-bidir|downgrade|registry|hello-order","verdict":"PASS|FAIL|QUALIFIED|NOT_COVERED","evidence":"file:line","fix":"smallest concrete fix"}],
+ "gate":"GO|GO_WITH_CONDITIONS|NO_GO","conditions":["..."],"not_covered":["paths not audited"]}
 ```
 
-Severity: `Critical` = hybrid combiner missing context binding, PQ1 format
-not consensus-neutral, registry not signed by active key, no fingerprint
-display, JS/Python memo round-trip fails, historical memo advisory missing.
-`Important` = witness-quorum option absent, prune/re-attest path not
-specified, size budget unverified. `Minor`/`Note` = doc deltas.
+Severity: `Critical` = fail-closed violated, classical fallback exists,
+sender cannot read own memo, hybrid path active before latch, single-
+direction KEM, hello_message breaks legacy peers. `Important` = registry
+not append-only, key ID mismatch across languages, downgrade not refused
+when pq_required=true. `Minor`/`Note` = doc deltas.
 
 ## Red Flags — STOP and verify
 
-- HKDF-SHA-384 context does not bind both public keys and both ciphertexts.
-- PQ1 magic prefix not detected by upgraded wallets.
-- Registry entry not signed by the account's active key.
-- No fingerprint display in wallet UI.
-- JS wallet and Python wallet cannot exchange a PQ1 memo.
-- Historical memos described as "protected" rather than "eventually public".
+- Encryption catches exception and continues with classical path.
+- Sender local copy missing or uses different key derivation.
+- PQ memo path selected before pq_serialization_active latch.
+- Only one ML-KEM encapsulation in handshake.
+- Shared secrets mixed in arrival order instead of lexicographic.
+- hello_message has PQ fields in the middle of reflected struct.
+- Registry allows key replacement without migration op.

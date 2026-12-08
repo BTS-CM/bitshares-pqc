@@ -1,123 +1,162 @@
-# Skill: legacy-coexistence-invariance-audit
+---
+name: legacy-coexistence-invariance-audit
+description: >
+  Use when auditing legacy wire format preservation (Plan Tasks 1.2-1.6):
+  zero-byte legacy emission from pq_gated fields, legacy bytes unchanged
+  with PQ data present, operation tag stability, format-keyed caches,
+  and historical block serving fidelity. Triggers: reviewing
+  fc/io/pq_format.hpp, protocol/authority.hpp, protocol/memo.hpp,
+  protocol/block.hpp, and the wire compatibility tests.
+version: 2.0.0
+license: MIT
+allowed-tools:
+  - read
+  - grep
+  - glob
+  - bash
+---
 
-Use when auditing AGENTS.md objective 5 as a CLAIM rather than an intention: **"`bit*`,
-`HONEST.*`, gateway UIAs coexist unchanged, permanently"** — no migration, no caps, no
-haircuts, no behavioral change. The final activation gate in
-`/workspace/build/ACTIVATION-CHECKLIST.md` is "Legacy invariant re-verified at merge", and
-this is the only skill that tests it directly.
+# Legacy Coexistence Invariance Audit (BTS-PQ-1-A3 Aligned)
 
-Vantage: this is the program's reputational and political insurance. The stated reason the
-work is a parallel class rather than a fork is that legacy holders are untouched. If a
-legacy holder's economics change at activation, the entire premise — and the coalition that
-would approve it — is broken. Provenance: AGENTS.md §4.1 (`debt_cap_A` growth-throttle was
-designed, then RETIRED for pure coexistence), §5, and the pilot's HONEST-branded pairs.
+## Overview
 
-Trees: H1 `feature/track-b-h1 @ 45a4666e`, H2 `feature/track-b-h2 @ efcfd0ce`,
-G1 `feature/track-g1-stealth @ 8de355a3` (round-18 repair tips; round-17 tips `a9c5dfa6`/`0e6ea947`/`5a580663`,
-specialist-audited tip `e7d978c3` and pre-repair `32285c5d`/`91e866a3`/`bb6a216f` valid as history), upstream `develop @ fe7000ca`.
+The central invariant: legacy bytes never change. Every genesis-era
+structure with added PQ fields must emit identically in legacy format
+whether PQ data is present or not. This is enforced by `fc::pq_gated<T>`
+(appends last, emits zero in legacy) and `pq_format` thread-local gate.
 
-## Checklist (in order, every item)
+This skill aligns with **Spec Sections 4.1, 4.2** and **Plan Tasks 1.2-1.6**.
+It covers acceptance gates **AX-R3, AX-R4, AX-R5**.
 
-1. **Diff shape.** `git diff --stat fe7000ca..<tip>` per tree. Produce the list of PRE-EXISTING
-   files modified (not added), per tree. The interesting set: `asset_evaluator.cpp`,
-   `asset_object.cpp`, `db_update.cpp`, `db_notify.cpp`, `db_init.cpp`, `db_block.cpp`,
-   `db_maint.cpp`, `db_market.cpp`, `confidential_evaluator.cpp`, `confidential_object.hpp`,
-   `htlc_evaluator.cpp`, `liquidity_pool_evaluator.cpp`, `small_objects.cpp`,
-   `proposal_evaluator.cpp`, `hardfork_visitor.hpp`, `chain_parameters.{hpp,cpp}`,
-   `asset_ops.{hpp,cpp}`, `libraries/app/*`, `libraries/wallet/*`, `tests/common/*`.
-2. **Behavioral-change census.** For EVERY modified pre-existing file, list each hunk with
-   file:line and classify it as: (a) purely additive/gated — unreachable for legacy state;
-   (b) **legacy-reachable** — changes behavior for an asset or account that exists today;
-   (c) legacy-capability REMOVAL. Do not accept "gated" without reading the gate condition.
-3. **The known exposures — verify or refute each.**
-   - G1 `db_market.cpp:2593` (`database::pay_market_fees`; the `:2687-2696` range is inside it and
-     still resolves): diverts a share of the fee increment to
-     the per-asset parity pool — but **ONLY for assets that opted in**. Routing is gated by
-     `parity_fee_share_opted_in` (`stealth_evaluator.cpp:94-98`, called at `:1269`), which
-     reads `parity_fee_share_enabled`, an `fc::optional<bool>` that is ABSENT by default
-     (`asset_ops.hpp:55`). `db_market.cpp:2691-2693` states it outright: "non-opted-in assets
-     are no-ops inside (increment untouched, so legacy assets credit 100% to accumulated_fees
-     by construction)". Legacy coexistence is by CONSTRUCTION, not by convention. This was
-     fixed by `f4de376e` (round-6 Critical GP-01/02/03). **The pre-`f4de376e` claim — "for
-     EVERY asset, no exception… 5%… fee revenue shrinks by 5%" — is REFUTED; do not repeat it,
-     and treat any document still asserting it as a finding.** The residual exposure is the
-     opt-in itself: quantify what a LEGACY asset would lose IF it opted in
-     (`GRAPHENE_STEALTH_PARITY_FEE_SHARE_BPS = 500`, `stealth.hpp:131` = 5% of the fee
-     increment, post-`HARDFORK_STEALTH`), and confirm no code path can set the flag on a
-     legacy asset without an explicit opt-in operation. Call sites of `pay_market_fees`
-     include `liquidity_pool_evaluator.cpp:454-456`, `db_market.cpp:1799`, `:2026`, and
-     `asset_evaluator.cpp:1226,1300,1366` (force-settlement; the `:1501,1554` cited previously
-     is stale — those were CALL SITES, not the
-     definition, which is at `db_market.cpp:2593`.
-   - G1 `confidential_evaluator.cpp` (5 evaluators, ops 39/40/41 + the blind path):
-     blind transfers of ANY asset, including legacy UIAs, gain the halt gate, the
-     sound-range-proof gate, the float-to-cost floor, and the subsidy path. Confirm whether
-     any pre-existing non-blind transfer path is altered, and whether legacy UIA confidential
-     balances are grandfathered.
-   - H2 `htlc_evaluator.cpp:93-100`: new sha1-HTLC creates are REFUSED post-
-     `HARDFORK_H2_BONDS`. This is a chain-wide REMOVAL of a legacy capability with no
-     migration path. Enumerate: which existing HTLC types, whether in-flight sha1 HTLCs can
-     still be redeemed, whether redeem paths are gated too or only create, and whether any
-     exchange or wallet depends on sha1 HTLC. Classify as legacy-capability removal and rate
-     it.
-   - H2 `liquidity_pool_evaluator.cpp:486-491`: `h2_observe_pool_exchange` samples every
-     pool exchange post-fork. Confirm it is observation-only (no state written on the legacy
-     path) and cannot alter pool accounting.
-   - H2/G1 `db_maint.cpp` insertions: confirm they are no-ops pre-fork and appended after the
-     legacy block, with `process_budget` still last (H2 `db_maint.cpp:1595-1635`, G1
-     `:1593-1609`).
-4. **The legacy feed path.** H1 `db_update.cpp:281` (`update_bitasset_current_feed`;
-   the `:302-390` cited previously is stale): confirm the untouched legacy feed path is reached
-   byte-identically when no new binding and no `price_oracle_id` are set, and that
-   `asset_object.cpp` (`update_feed_from_oracle`, a NEW method) is only invoked for bound assets.
-   **CORRECTION 2026-10-07: there is NO `price_feed_producer` symbol — 0 hits in H1 and 0 hits
-   in upstream `develop @ fe7000ca`. It was a PHANTOM carried in this skill; do not grep for it
-   and do not cite it in a finding.** Check the tests that pin this:
-   `oracle_tests.cpp:3215` (`t8e_legacy_feed_path_is_untouched`), `:3484`
-   (`t9d_legacy_pairs_ignore_expiry`) — both were previously mis-pinned at `:3198`/`:3467`.
-   Verify those tests would FAIL if the legacy branch were altered (i.e. that they are not
-   vacuous).
-5. **"New pairs only" — structural or explicit?** There is no `creation_block` /
-   `is_new_pair` flag. The restriction is structural: new optionals are absent on existing
-   objects and `check_bitasset_options_hf_oracle` (`asset_evaluator.cpp:133-145`) only fires
-   when the field is present. Assess: does any legacy asset have a way to ACQUIRE a new
-   binding (`asset_update`, `asset_update_bitasset`) and thereby pull itself into the H1/H2
-   machinery? Is that a governance decision (someone must pay to bind) or an automatic
-   capture? Classify: if the only path is an explicit signed op by the asset's issuer, the
-   invariant holds; say so with the file:line.
-6. **The expiry dodge, restated against the invariant.** H1 leaves the LEGACY
-   `price_oracle_id` path without expiry (`asset_evaluator.cpp:875-893`, test-pinned). This
-   means a legacy-priced pair keeps an unbonded, non-expiring feed forever — while the
-   program markets bonded oracles as the improvement. Frame this for the repair agent as a
-   coexistence question, not just an H1 bug: the fix (REPAIR-02, latch/sunset) touches the
-   legacy path by definition, which the coexistence rule forbids. Name the smallest change
-   that closes the dodge without altering behavior for pairs that never bound a Track A
-   oracle.
-7. **Pool/graph touchpoints.** Legacy pools whose shares include the new classes; BTS used as
-   bond/collateral/fee asset by the new legs; legacy margin engine sharing BTS collateral.
-   Confirm the new classes never become collateral or fee assets in a legacy market in a way
-   that moves legacy asset prices or collateral requirements. Cite file:line or state ABSENT.
-8. **Pilot-specific check.** The pilot pair is HONEST-scale. Confirm (a) a pilot pair can be
-   created without binding any legacy pair, (b) the pilot can run entirely on new assets with
-   `develop` behavior unchanged, and (c) no legacy asset is required as a bond, fee, or
-   collateral asset by any new op. Any new op that REQUIRES BTS (`hybrid_mint` requires a BTS
-   deposit, `vault_bond_lock`, `oracle_bond_lock`) is a shared-resource dependency on a legacy
-   asset's supply, not on its behavior — state the distinction explicitly so the repair agent
-   does not over- or under-report it.
-9. **Verdict discipline.** Separate three claims: (i) no legacy ASSET STATE is mutated —
-   the strong claim; (ii) no legacy FEE/INCENTIVE stream is diverted — the one G1's
-   `pay_market_fees` routing appears to violate; (iii) no legacy CAPABILITY is removed —
-   the one H2's sha1-HTLC sunset violates. Report each separately with a verdict. Do not let
-   a PASS on (i) paper over a FAIL on (ii) or (iii).
+## When to Use
 
-## Output (JSON, required)
+- Verifying `pq_gated<T>` emits zero bytes in legacy format
+- Checking legacy bytes unchanged with PQ data present
+- Auditing operation tag stability (0-77 frozen)
+- Validating format-keyed identifier caches
+- Checking historical blocks serve in recorded format
+
+Do NOT use for: PQ crypto primitives (pqc-crypto-primitive-audit),
+protocol variant types (pqc-protocol-variant-audit), hardfork safety
+(hardfork-upgrade-safety-audit).
+
+## Rules (no exceptions)
+
+1. **Zero-byte legacy emission.** `fc::pq_gated<T>` in legacy format:
+   `pack_size == 0`, `pack` writes nothing, `unpack` leaves default.
+   Test: `legacy_emits_zero_bytes` passes.
+
+2. **Legacy bytes unchanged.** For every gated structure:
+   `pack_legacy(obj_with_pq_data) == pack_legacy(obj_without_pq_data)`
+   byte for byte. Test: `*legacy_bytes_unchanged*` passes.
+
+3. **PQ fields append last.** In struct definition and FC_REFLECT,
+   gated field is last. Never inserted mid-struct.
+
+4. **Operation tags 0-77 frozen.** tooling/check_operation_tags.py
+   passes. New ops at 78, 79 only.
+
+5. **Format-keyed caches.** transaction::id(), block::id(), signee()
+   cache keyed by serialization format. Different formats = different
+   cached ids. Test: `transaction_id_is_keyed_by_format` passes.
+
+6. **Historical blocks serve in recorded format.** Pre-activation blocks
+   served in legacy format even when node is in current format.
+   `database::serialization_format_for_block()` reads activation block
+   from chain state. Test: `pre_activation_block_serves_legacy_bytes`
+   passes.
+
+7. **hello_message field order restored.** Upstream order: user_agent,
+   core_protocol_version, inbound_address, inbound_port, outbound_port,
+   node_public_key, signed_shared_secret, chain_id, user_data. PQ data
+   in user_data only.
+
+## Checklist (every item, in order)
+
+### Format Gate
+
+1. **pq_format thread-local.** `fc::raw::pq_format` enum {legacy, current}.
+   `scoped_pq_format` RAII guard. `get_pq_format()`/`set_pq_format()`.
+   Test: `scope_restores_the_prior_format` passes.
+   **Plan Task 1.2**
+
+2. **Zero-byte legacy.** `pq_gated<uint32_t>` in legacy: pack_size=0.
+   In current: pack_size=4. Test: `legacy_emits_zero_bytes`,
+   `current_emits_the_value` pass.
+   **Plan Task 1.2**
+
+3. **Overlong varint rejected in current.** `unpack_canonical_unsigned_int`
+   rejects 0x80 0x00 in current; accepts in legacy for replay.
+   Test: `overlong_varint_rejected_in_current_format` passes.
+   **Plan Task 1.2**
+
+### Wire Compatibility
+
+4. **Authority legacy bytes unchanged.** `authority` with PQ keys in
+   `pq_key_auths` packs identically to without in legacy format.
+   Test: `authority_legacy_bytes_unchanged_with_pq_keys_present` passes.
+   **Plan Task 1.6**
+
+5. **Memo legacy bytes unchanged.** `memo_data` with `pq_ciphertext`
+   packs identically to without in legacy format.
+   Test: `memo_data_legacy_bytes_unchanged` passes.
+   **Plan Task 1.6**
+
+6. **Block header legacy bytes unchanged.** `signed_block_header` with
+   `witness_pq_signature` packs identically to without in legacy.
+   Test: `signed_block_header_legacy_bytes_unchanged` passes.
+   **Plan Task 1.6**
+
+7. **Witness ops legacy bytes unchanged.** `witness_create_operation`
+   and `witness_update_operation` with `new_pq_signing_key` pack
+   identically in legacy.
+   Test: `witness_operations_legacy_bytes_unchanged` passes.
+   **Plan Task 1.6**
+
+8. **hello_message legacy prefix stable.** First N bytes (up to
+   user_data) identical to upstream. PQ data only in user_data.
+   Test: `hello_message_legacy_prefix_is_stable` passes.
+   **Plan Task 1.6**
+
+### Tag and Cache Stability
+
+9. **Operation tags 0-77 frozen.** tooling/check_operation_tags.py
+   passes against upstream baseline (commit 28b4bd51).
+   **Plan Task 1.5**
+
+10. **Format-keyed id caches.** `transaction_id_is_keyed_by_format`
+    and block id cache tests pass.
+    **Plan Task 1.8**
+
+11. **Historical blocks serve legacy.** `pre_activation_block_serves_legacy_bytes`
+    passes. Block recorded pre-activation served in legacy format
+    even when serving node is current.
+    **Plan Task 1.9**
+
+12. **Activation latch cannot be cleared.** `committee_cannot_clear_the_latch`
+    and `unset_parameter_before_the_floor_stays_legacy` pass.
+    **Plan Task 1.10**
+
+## Output
 
 ```json
-{"skill":"legacy-coexistence-invariance-audit","auditor_model":"<exact model string — mandatory, AGENTS.md §11>","branch":"h1+h2+g1 vs develop","tip":"45a4666e+efcfd0ce+8de355a3",
-"findings":[{"id":"LEG-01","severity":"Critical|Important|Minor|Note","check":"legacy-reachable|legacy-removal|legacy-diversion","verdict":"PASS|FAIL|QUALIFIED","evidence":"file:line","fix":"smallest concrete fix"}],
-"gate":"GO|GO_WITH_CONDITIONS|NO_GO","conditions":["..."]}
+{"skill":"legacy-coexistence-invariance-audit","auditor_model":"<exact model string — mandatory, AGENTS.md §11>","branch":"<branch>","tip":"<commit>",
+ "findings":[{"id":"LC-01","severity":"Critical|Important|Minor|Note","check":"pq-format|zero-byte|legacy-bytes|tags-frozen|format-caches|serve-fidelity|hello-order|latch","verdict":"PASS|FAIL|QUALIFIED|NOT_COVERED","evidence":"file:line","fix":"smallest concrete fix"}],
+ "gate":"GO|GO_WITH_CONDITIONS|NO_GO","conditions":["..."],"not_covered":["structures not checked"]}
 ```
 
-Report this one with unusual bluntness. If the honest answer is "legacy assets keep working,
-but their fee revenue shrinks by 5% and one legacy HTLC variant is switched off", then say
-that in those words, because that is what the committee will be asked to approve.
+Severity: `Critical` = legacy bytes change with PQ data, tag moved,
+format cache not keyed, historical block serves wrong format, latch
+clearable, hello_message breaks legacy peers. `Important` = overlong
+varint not rejected in current, hello prefix not stable. `Minor`/`Note`
+= doc deltas.
+
+## Red Flags — STOP and verify
+
+- pq_gated field not last in struct/FC_REFLECT.
+- Legacy test fails by exactly 1 byte (PQ tag leaked).
+- tooling/check_operation_tags.py fails.
+- transaction_id_is_keyed_by_format fails.
+- pre_activation_block_serves_legacy_bytes fails.
+- hello_message has PQ fields in reflected struct (not user_data).
+- committee_cannot_clear_the_latch fails.

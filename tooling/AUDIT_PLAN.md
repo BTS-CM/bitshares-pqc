@@ -1,21 +1,13 @@
-# BTS-PQ-1 Audit Plan — Complete Specification Compliance Review
+# BTS-PQ-1-A3 Audit Plan — Complete Specification Compliance Review
 
-This document is the master audit plan for the BitShares PQC hard fork build. It
-maps every skill in `skills/` to the work packages in `BitShares_PQC_Build_Specification.md`
-and tracks completion status. Every audit produces machine-readable JSON in
-`build/audit-round-N/` per AGENTS.md §11.
+This document is the master audit plan for the BitShares PQC hard fork build. It maps every skill in `skills/` to the work packages, acceptance gates (AX-R*), and defects (D*) in `docs/BTS-PQ-1-A3-Repair-Specification.md` and tracks completion status. Every audit produces machine-readable JSON in `build/audit-round-N/` per AGENTS.md §11.
 
 ## How to Use
 
-1. **Work through skills in order.** Process skills come first (set the approach),
-   then implementation skills (carry it out).
-2. **Each skill gets its own audit round.** Run the skill checklist against the
-   code, emit JSON to `build/audit-round-<N>/<skill-name>.json`, record the
-   `auditor_model` field exactly.
-3. **Record baselines before, diffs after.** `git rev-parse HEAD` before and after
-   every round to verify auditors never committed.
-4. **Close Critical/Important findings before ship gates.** No branch merges with
-   unresolved Critical/Important findings.
+1. **Work through skills in order.** Process skills come first (set the approach), then implementation skills (carry it out).
+2. **Each skill gets its own audit round.** Run the skill checklist against the code, emit JSON to `build/audit-round-<N>/<skill-name>.json`, record the `auditor_model` field exactly.
+3. **Record baselines before, diffs after.** `git rev-parse HEAD` before and after every round to verify auditors never committed.
+4. **Close Critical/Important findings before ship gates.** No branch merges with unresolved Critical/Important findings.
 5. **Mark checklist items off as verified.** Do not delete unresolved items.
 
 ## Skill Inventory (52 skills)
@@ -31,12 +23,12 @@ and tracks completion status. Every audit produces machine-readable JSON in
 | 5 | `replay-soak-audit` | Mainnet snapshot replay at pq3 | ⬜ |
 | 6 | `side-channel-timing-audit` | Constant-time PQ paths, dudect/ctgrind | ⬜ |
 | 7 | `attack-tree-redteam-audit` | PQC threat model, priced attacks | ⬜ |
-| 8 | `bsip-readiness-review` | BSIP-137..144 package review | ⬜ |
+| 8 | `bsip-readiness-review` | BSIP-137..153 package review | ⬜ |
 | 9 | `compile-matrix-gate` | Toolchain/build matrix gating | ⬜ |
 | 10 | `build-feasibility-audit` | Ubuntu 20.04→24.04 feasibility | ⬜ |
 | 11 | `cross-branch-merge-audit` | Variant-type merge invariants | ⬜ |
 
-### PQC-Specific Skills (the 12 new ones)
+### PQC-Specific Skills (12 new skills for BTS-PQ-1-A3)
 
 | # | Skill | Scope | Status |
 |---|-------|-------|--------|
@@ -78,101 +70,140 @@ and tracks completion status. Every audit produces machine-readable JSON in
 
 ---
 
-## Audit Order by Dependency
+## Audit Order by Dependency (BTS-PQ-1-A3 Phase Gates)
 
-The audit follows the build topology from Appendix B: process/governance first,
-then core crypto, then protocol, then client libraries, then cross-cutting.
+The audit follows the build topology from the spec and plan: process/governance first, then core crypto (Phase 0-1), then protocol (Phase 1-2), then client libraries (Phase 4), then cross-cutting (Phase 3), then threat model (Phase 5), then final gate.
 
-### Round 1: Process & Governance (Week 1 equivalent)
+### Round 0: Preflight & Build Baseline (Phase 0: Tasks 0.0-0.1)
 
-These skills establish the audit framework and verify foundational compliance.
+| Order | Skill | What it checks | Plan Tasks | Spec Gates |
+|-------|-------|---------------|------------|------------|
+| 0.1 | `compile-matrix-gate` | Toolchain builds on Ubuntu 24.04, Boost 1.83+, OpenSSL 3.5 | 0.0, 0.1 | AX-R0, AX-R1 |
+| 0.2 | `build-feasibility-audit` | Toolchain feasibility (was the blocker) | 0.0 | AX-R0 |
 
-| Order | Skill | What it checks | WP covered |
+**Gate 0 exit:** `witness_node` builds; `chain_test` compiles (ambiguity errors qualified); preflight recorded.
+
+### Round 1: FC Core Crypto & Constant-Time (Phase 0: Tasks 0.2, 1.1)
+
+| Order | Skill | What it checks | Plan Tasks | Spec Gates |
+|-------|-------|---------------|------------|------------|
+| 1.1 | `pqc-crypto-primitive-audit` | ML-DSA-87, ML-KEM-1024, SLH-DSA, SP 800-56C, AES-256-GCM, Argon2id | 0.2, 1.1 | AX-R0, AX-R2 |
+| 1.2 | `side-channel-timing-audit` | Constant-time ECDH (D11), PQ paths, dudect/ctgrind | 0.2, 1.1 | AX-R0 |
+| 1.3 | `pqc-protocol-variant-audit` | Exact-size codecs, no length prefix, tag stability | 1.1, 1.3, 1.4 | AX-R2, AX-R3 |
+
+**Gate 1 exit:** fc PQ crypto module compiles; KATs pass on all backends; exact-size codecs emit zero length prefix; constant-time ECDH verified.
+
+### Round 2: Wire Integrity & Format Gating (Phase 1: Tasks 1.2-1.6)
+
+| Order | Skill | What it checks | Plan Tasks | Spec Gates |
+|-------|-------|---------------|------------|------------|
+| 2.1 | `legacy-coexistence-invariance-audit` | Legacy bytes unchanged with PQ data; format gate zero-byte emission | 1.2, 1.3, 1.4, 1.5, 1.6 | AX-R3 |
+| 2.2 | `cross-branch-merge-audit` | Variant-type merge invariants, no repo mixing | 1.5, 1.6 | AX-R3 |
+| 2.3 | `hardfork-upgrade-safety-audit` | Fork safety pq0→pq3, ML-DSA signing, state hash at HF | 1.6, 1.9, 1.10 | AX-R3, AX-R4, AX-R5, AX-R6 |
+
+**Gate 2 exit:** All genesis-era structures emit zero legacy bytes; operation tags 0-79 frozen; format-keyed id caches work; activation latch cannot be cleared.
+
+### Round 3: PQ Authority & Witness (Phase 2: Tasks 2.1-2.7)
+
+| Order | Skill | What it checks | Plan Tasks | Spec Gates |
+|-------|-------|---------------|------------|------------|
+| 3.1 | `pqc-crypto-primitive-audit` (re-run) | Dual verifier with disagreement telemetry | 2.1 | AX-R7 |
+| 3.2 | `pqc-protocol-variant-audit` (re-run) | Signature store, digest binding, budget checks | 2.2 | AX-R8 |
+| 3.3 | `consensus-determinism-audit` | Authority checking over pq_key_auths | 2.3 | AX-R8, AX-R9 |
+| 3.4 | `pqc-protocol-variant-audit` (re-run) | PQ witness signing and block validation | 2.4 | AX-R9 |
+| 3.5 | `crypto-agility-audit` | Authority classification (4 classes) and Gate G2 metric | 2.5 | AX-R9 |
+| 3.6 | `pqc-key-backup-recovery-audit` | Address authority refusal and migration | 2.6 | AX-R12 |
+| 3.7 | `api-surface-audit` | API arity preserved, PQ-aware discovery | 2.7 | AX-R13 |
+
+**Gate 3 exit:** PQ-only account transfers with zero classical signatures; classically signed block from PQ witness rejected; migration dashboard sums to total value; API arity preserved.
+
+### Round 4: Data Paths, Memo, P2P, Anchor, Governance (Phase 3: Tasks 3.1-3.7)
+
+| Order | Skill | What it checks | Plan Tasks | Spec Gates |
+|-------|-------|---------------|------------|------------|
+| 4.1 | `pqc-memo-registry-audit` | PQ memo envelope, fail-closed, sender-read asymmetry | 3.1 | AX-R11 |
+| 4.2 | `pqc-p2p-transport-audit` | Bidirectional ML-KEM KEM, downgrade refusal | 3.2 | AX-R11 |
+| 4.2 | `pqc-memo-registry-audit` (re-run) | Canonical state hash and history anchor | 3.3 | AX-R10 |
+| 4.4 | `crypto-agility-audit` (re-run) | Governance invariants in committee evaluator | 3.4 | AX-R14 |
+| 4.5 | `pqc-crypto-primitive-audit` (re-run) | ECDSA canary and emergency flag | 3.5 | AX-R17 |
+| 4.6 | `side-channel-timing-audit` (re-run) | Hash-family separation | 3.6 | AX-R22 |
+| 4.7 | `pqc-wallet-v2-audit` | Argon2id tiers, account-bound salts, entropy floor | 3.7 | AX-R21 |
+
+**Gate 4 exit:** PQ memo cannot be read with classical key; encryption failure never falls back; both P2P peers derive same key; state hash agreed by two serializers; governance floors enforced; canary reproduced; Argon2id tiers cross-language.
+
+### Round 5: Client Fidelity & Replay (Phase 4: Tasks 4.1-4.4)
+
+| Order | Skill | What it checks | Plan Tasks | Spec Gates |
+|-------|-------|---------------|------------|------------|
+| 5.1 | `pqc-js-sdk-audit` | bitshares-js fee schedule, governance, envelope, weight, status | 4.1 | AX-RJ |
+| 5.2 | `pqc-python-sdk-audit` | python-bitshares same five surfaces | 4.2 | AX-RP |
+| 5.3 | `replay-soak-audit` | Recorded mainnet log replays to expected head | 4.3 | AX-R23 |
+| 5.4 | `bsip-readiness-review` | BSIPs 137-153 carry merged positions, vectors, criteria | 4.4 | AX-RD |
+
+**Gate 5 exit:** Both SDKs reproduce corpus byte-for-byte; replay green with coverage statement; BSIP package complete.
+
+### Round 6: Threat Model & Formal Verification (Phase 5 + continuous)
+
+| Order | Skill | What it checks | Plan Tasks | Spec Gates |
+|-------|-------|---------------|------------|------------|
+| 6.1 | `formal-verification-audit` | Python BFS and TLC authority model cross-check | 0.5 | AX-R18 |
+| 6.2 | `attack-tree-redteam-audit` | PQC threat model, priced attacks | continuous | AX-R19 |
+| 6.3 | `side-channel-timing-audit` (final) | Constant-time on all PQ consensus paths | continuous | AX-R19 |
+| 6.4 | `pqc-release-supply-chain` | LMS+ML-DSA signing, SBOM/CBOM, reproducible builds | continuous | AX-R19, AX-R20 |
+| 6.5 | `pqc-cbom-inventory` | CycloneDX CBOM per repo | continuous | AX-R20 |
+
+**Gate 6 exit:** Formal model cross-check passes; threat model priced; nightly assurance green 7 days; supply chain integrity verified.
+
+### Round 7: Final Gate (Section 10 / Gate G1)
+
+| Order | Skill | What it checks | Spec Gates |
 |-------|-------|---------------|------------|
-| 1.1 | `audit-director` | Coordinates rounds, aggregates JSON, verifies baselines/diffs | All |
-| 1.2 | `compile-matrix-gate` | Toolchain builds on Ubuntu 24.04, Boost 1.83+, OpenSSL 3.5 | WP-C0 |
-| 1.3 | `build-feasibility-audit` | Toolchain feasibility (was the blocker) | WP-C0 |
-| 1.4 | `cross-branch-merge-audit` | Variant-type merge invariants, no repo mixing | All |
-| 1.5 | `hardfork-upgrade-safety-audit` | Fork safety pq0→pq3, ML-DSA signing | WP-C2/C3 |
-
-**Gate 1.0 exit:** All process skills pass with zero Critical findings.
-
-### Round 2: FC Core Crypto (Week 2 equivalent)
-
-| Order | Skill | What it checks | WP covered |
-|-------|-------|---------------|------------|
-| 2.1 | `pqc-crypto-primitive-audit` | ML-DSA-87, ML-KEM-1024, SLH-DSA, SP 800-56C, AES-256-GCM, Argon2id | WP-C1 |
-| 2.2 | `pqc-protocol-variant-audit` | static_variant key/sig types S-1/S-2 | WP-C2 |
-
-**Gate 2.0 exit:** fc PQ crypto module compiles, KATs pass, variant types correct.
-
-### Round 3: Client Libraries (Week 3-4 equivalent)
-
-| Order | Skill | What it checks | WP covered |
-|-------|-------|---------------|------------|
-| 3.1 | `pqc-js-sdk-audit` | bitshares-js PQ path (WP-J0..J5) | WP-J0..J5 |
-| 3.2 | `pqc-python-sdk-audit` | python-bitshares PQ path (WP-P0..P4) | WP-P0..P4 |
-| 3.3 | `pqc-wallet-v2-audit` | wallet v2 Argon2id/AES-256-GCM | WP-P1/WP-J3 |
-
-**Gate 3.0 exit:** Both SDKs ship PQ-capable, interop matrix green.
-
-### Round 4: Cross-Cutting (Week 4+ equivalent)
-
-| Order | Skill | What it checks | WP covered |
-|-------|-------|---------------|------------|
-| 4.1 | `pqc-memo-registry-audit` | PQ1 memo format + registry | WP-C8/WP-J3/WP-P2 |
-| 4.2 | `pqc-p2p-transport-audit` | P2P Noise handshake, hybrid KEM | WP-C4 |
-| 4.3 | `pqc-interop-matrix` | Cross-repo byte-identical serialization | WP-X3 |
-| 4.4 | `pqc-cbom-inventory` | CycloneDX CBOM per repo | WP-X1 |
-| 4.5 | `pqc-release-supply-chain` | LMS+ML-DSA signing, SBOM/CBOM | WP-C7 |
-| 4.6 | `pqc-brainkey-derivation` | HKDF-SHA-384 brainkey derivation | Section 3.3 |
-| 4.7 | `pqc-fee-economics` | Fee schedule & state bloat | Section 4/BSIP-142 |
-| 4.8 | `pqc-key-backup-recovery-audit` | Key backup/recovery | Section 3.3 |
-
-**Gate 4.0 exit:** All cross-cutting concerns verified.
-
-### Round 5: Threat Model & Consensus (Week 5+ equivalent)
-
-| Order | Skill | What it checks | WP covered |
-|-------|-------|---------------|------------|
-| 5.1 | `consensus-determinism-audit` | Hybrid signature determinism | WP-C2/C3 |
-| 5.2 | `replay-soak-audit` | Mainnet snapshot replay at pq3 | WP-C3 |
-| 5.3 | `side-channel-timing-audit` | Constant-time PQ paths, dudect/ctgrind | WP-C1/C2 |
-| 5.4 | `attack-tree-redteam-audit` | PQC threat model, priced attacks | All |
-| 5.5 | `crypto-agility-audit` | PQC agility slots, CNSA 2.0 anchors | Section 3 |
-| 5.6 | `bsip-readiness-review` | BSIP-137..144 package review | WP-X2 |
-
-**Gate 5.0 exit:** Consensus-critical paths verified, threat model priced.
-
-### Round 6: Final Gate (Section 10 / Gate G1)
-
-| Order | Skill | What it checks | WP covered |
-|-------|-------|---------------|------------|
-| 6.1 | `verification-before-completion` | Verify all claims before declaring complete | All |
-| 6.2 | `production-readiness-gate` | Gate G1 readiness: core RC replay, JS/Python released, 80% witnesses | All |
-| 6.3 | `requesting-code-review` | Final review before merge | All |
+| 7.1 | `verification-before-completion` | Verify all claims before declaring complete | All |
+| 7.2 | `production-readiness-gate` | Gate G1: core RC replay, JS/Python released, 80% witnesses, 2 explorers, exchange conformance, rollback rehearsed | All |
+| 7.3 | `requesting-code-review` | Final review before merge | All |
 
 ---
 
-## Mapping: Work Packages to Skills
+## Mapping: Work Packages to Skills to Spec Gates
 
-| WP | Branch | Skills that cover it |
-|----|--------|---------------------|
-| WP-C0 | core/pq0-toolchain | `compile-matrix-gate`, `build-feasibility-audit`, `audit-director` |
-| WP-C1 | core/pq1-fc-crypto | `pqc-crypto-primitive-audit`, `side-channel-timing-audit`, `pqc-brainkey-derivation` |
-| WP-C2 | core/pq2-protocol | `pqc-protocol-variant-audit`, `hardfork-upgrade-safety-audit`, `consensus-determinism-audit` |
-| WP-C3 | core/pq3-consensus | `hardfork-upgrade-safety-audit`, `replay-soak-audit`, `side-channel-timing-audit` |
-| WP-C4 | core/pq4-net-p2p | `pqc-p2p-transport-audit`, `side-channel-timing-audit` |
-| WP-C5 | core/pq5-deprecations | `attack-tree-redteam-audit`, `bsip-readiness-review` |
-| WP-C6 | core/pq6-api-plugins | `audit-director` (coordination) |
-| WP-C7 | core/pq7-release | `pqc-release-supply-chain`, `pqc-cbom-inventory` |
-| WP-C8 | core/pq8-registry | `pqc-memo-registry-audit` |
-| WP-J0..J5 | js/pq* | `pqc-js-sdk-audit`, `pqc-wallet-v2-audit` |
-| WP-P0..P4 | py/pq* | `pqc-python-sdk-audit`, `pqc-wallet-v2-audit`, `pqc-brainkey-derivation` |
-| WP-X1 | x/cbom | `pqc-cbom-inventory` |
-| WP-X2 | x/bsips | `bsip-readiness-review` |
-| WP-X3 | x/interop | `pqc-interop-matrix` |
-| WP-X4 | x/testnet | `replay-soak-audit` |
+| WP | Branch | Plan Tasks | Skills that cover it | Spec Gates |
+|----|--------|------------|---------------------|------------|
+| WP-C0 | core/pq0-toolchain | 0.0, 0.1 | `compile-matrix-gate`, `build-feasibility-audit` | AX-R0, AX-R1 |
+| WP-C1 | core/pq1-fc-crypto | 0.2, 1.1 | `pqc-crypto-primitive-audit`, `side-channel-timing-audit`, `pqc-brainkey-derivation` | AX-R0, AX-R2 |
+| WP-C2 | core/pq2-protocol | 1.2-1.6 | `legacy-coexistence-invariance-audit`, `cross-branch-merge-audit`, `hardfork-upgrade-safety-audit`, `pqc-protocol-variant-audit` | AX-R3, AX-R4, AX-R5, AX-R6 |
+| WP-C3 | core/pq3-consensus | 2.1-2.7 | `pqc-crypto-primitive-audit`, `consensus-determinism-audit`, `pqc-protocol-variant-audit`, `crypto-agility-audit`, `pqc-key-backup-recovery-audit`, `api-surface-audit` | AX-R7, AX-R8, AX-R9, AX-R12, AX-R13 |
+| WP-C4 | core/pq4-net-p2p | 3.2 | `pqc-p2p-transport-audit`, `side-channel-timing-audit` | AX-R11 |
+| WP-C5 | core/pq5-deprecations | 3.4 | `attack-tree-redteam-audit`, `bsip-readiness-review` | AX-R14 |
+| WP-C6 | core/pq6-api-plugins | 2.7 | `api-surface-audit` | AX-R13 |
+| WP-C7 | core/pq7-release | 4.5, 5.4 | `pqc-release-supply-chain`, `pqc-cbom-inventory` | AX-R19, AX-R20 |
+| WP-C8 | core/pq8-registry | 3.1 | `pqc-memo-registry-audit` | AX-R11 |
+| WP-J0..J5 | js/pq* | 4.1 | `pqc-js-sdk-audit`, `pqc-wallet-v2-audit` | AX-RJ |
+| WP-P0..P4 | py/pq* | 4.2 | `pqc-python-sdk-audit`, `pqc-wallet-v2-audit`, `pqc-brainkey-derivation` | AX-RP |
+| WP-X1 | x/cbom | 4.5 | `pqc-cbom-inventory` | AX-R20 |
+| WP-X2 | x/bsips | 4.4, 5.4 | `bsip-readiness-review` | AX-RD |
+| WP-X3 | x/interop | 1.7, 4.1, 4.2 | `pqc-interop-matrix` | AX-R3, AX-RJ, AX-RP |
+| WP-X4 | x/testnet | 4.3 | `replay-soak-audit` | AX-R23 |
+
+---
+
+## Defects to Audit Coverage (from Spec Section 3)
+
+| Defect | Description | Audit Skill | Plan Task |
+|--------|-------------|-------------|-----------|
+| D0 | Operation tag 42 shift + fee-parameter corruption | `legacy-coexistence-invariance-audit`, `cross-branch-merge-audit` | 1.5 |
+| D1 | `public_key_type` became variant (tag + varint) | `pqc-protocol-variant-audit`, `legacy-coexistence-invariance-audit` | 1.3 |
+| D2 | `signature_type` became variant (tag + length) | `pqc-protocol-variant-audit`, `legacy-coexistence-invariance-audit` | 1.4 |
+| D3 | PQ key ordering, address, JSON broken; stale tag comment | `pqc-protocol-variant-audit`, `pqc-interop-matrix` | 1.3, 2.3 |
+| D4 | PQ signature verification absent | `consensus-determinism-audit`, `pqc-protocol-variant-audit` | 2.2, 2.3 |
+| D5 | PQ witness signing absent | `pqc-protocol-variant-audit` | 2.4 |
+| D6 | PQ memo path absent | `pqc-memo-registry-audit` | 3.1 |
+| D7 | Attacker-controlled allocation on decode | `pqc-crypto-primitive-audit`, `legacy-coexistence-invariance-audit` | 1.1 |
+| D8 | `account_migrate_pq` drops address authorities | `pqc-key-backup-recovery-audit` | 2.6 |
+| D9 | Test suite does not build | `compile-matrix-gate`, `pqc-protocol-variant-audit` | 0.1, 1.3 |
+| D10 | Argon2id single tier and OpenSSL throw | `pqc-wallet-v2-audit` | 3.7 |
+| D11 | Variable-time ECDH | `side-channel-timing-audit` | 0.2 |
+| D12 | Classical-only P2P handshake + hello_message field order | `pqc-p2p-transport-audit`, `legacy-coexistence-invariance-audit` | 1.6, 3.2 |
+| D13 | Missing anchor, canary, model, dual verifier, governance floor, security target | `pqc-crypto-primitive-audit`, `formal-verification-audit`, `crypto-agility-audit`, `pqc-memo-registry-audit` | 0.4, 0.5, 0.7, 2.1, 3.3, 3.4, 3.5 |
 
 ---
 
@@ -203,11 +234,13 @@ Every skill output JSON must include (per AGENTS.md §11):
 }
 ```
 
-## Current State of the Build
+---
+
+## Current State of the Build (as of BTS-PQ-1-A3 Revision 1.2)
 
 ### What is complete and verified:
 
-**WP-C0 (core/pq0-toolchain):** Complete. Toolchain on Ubuntu 24.04, Boost 1.83, OpenSSL 3.5, C++20, CMake 3.31.6, FC_PQ_IMPL switch. `witness_node` builds.
+**WP-C0 (core/pq0-toolchain):** Complete. Toolchain on Ubuntu 24.04, Boost 1.83, OpenSSL 3.5, C++20, CMake 3.16+, FC_PQ_IMPL switch. `witness_node` builds.
 
 **WP-C1 (core/pq1-fc-crypto):** Complete. All 7 PQ crypto source files written (mldsa, mlkem, slhdsa, hybrid, aes_gcm, argon2id, pq_types), CMake registration, KAT tests. Compiles and links. ML-DSA-87 KATs pass via OpenSSL EVP_DigestSign/Verify. ML-KEM/SLH-DSA/Argon2id skip gracefully (OpenSSL 3.5 lacks them — documented limitation, not a bug).
 
@@ -221,17 +254,20 @@ Every skill output JSON must include (per AGENTS.md §11):
 
 **WP-X1..X4:** Complete. CBOMs committed to all 4 repos. BSIPs 137-144 drafted. Interop matrix CI job specified. Testnet rehearsal procedures written.
 
-### What remains:
+### What remains (aligned with spec defects and plan tasks):
 
-**WP-C3 AX-3:** Replay of mainnet snapshot block range, testnet hard-fork rehearsal, sunset guard drill. Requires live network.
-
-**WP-J5 ship gate:** Independent audit (subagent quota exhausted until Dec 13 2026 22:54 UTC), resolve/accept findings.
-
-**WP-P3..P4:** custodian reference implementation, deposit/withdraw parsers, exchange conformance, PyPI trusted publishing.
-
-**WP-C4..C8:** P2P transport, confidential ops deprecation, API plugins, release signing, registry core indexer.
-
-**WP-X3 interop matrix:** Shared vector corpus not yet available (depends on WP-C1 core fixtures).
+| Defect/Task | Status | Blocker |
+|-------------|--------|---------|
+| D0/D1/D2/D3/D7/D9 | Phase 1 tasks 1.1-1.6 | Exact-size codecs, format gate, legacy type restoration, tag table |
+| D4/D5 | Phase 2 tasks 2.1-2.4 | Dual verifier, signature store, authority checking, witness signing |
+| D6/D12 | Phase 3 tasks 3.1-3.2 | PQ memo, bidirectional P2P |
+| D10/D13 | Phase 3 tasks 3.5-3.7 | Argon2id tiers, security target, canary |
+| AX-R18 | Task 0.5 | Formal model cross-check |
+| AX-R19 | Task 0.6 | Nightly assurance workflow |
+| AX-R20 | Task 0.4, 0.7 | Citation ledger, security target |
+| WP-J5 | Task 4.1 | Independent JS audit (subagent quota until Dec 13) |
+| WP-P3..P4 | Tasks 4.2, 4.4 | Custodian reference, PyPI publishing |
+| WP-C4..C8 | Phase 3-5 | P2P, deprecation, API plugins, release signing, registry |
 
 ---
 
@@ -239,9 +275,10 @@ Every skill output JSON must include (per AGENTS.md §11):
 
 The `witness_node` build is compiling in the background. When it completes:
 
-1. **Run the `pqc-crypto-primitive-audit` skill** against the fc PQ crypto module (Round 2.1)
-2. **Run the `pqc-protocol-variant-audit` skill** against core protocol types (Round 2.2)
-3. **Run `pqc-js-sdk-audit`** subagent to unblock WP-J5 (Round 3.1)
-4. **Run `pqc-python-sdk-audit`** against python-bitshares (Round 3.2)
+1. **Run the `pqc-crypto-primitive-audit` skill** against the fc PQ crypto module (Round 1.1)
+2. **Run the `side-channel-timing-audit` skill** for ECDH constant-time (Round 1.2)
+3. **Run the `pqc-protocol-variant-audit` skill** against core protocol types (Round 1.3)
+4. **Run `pqc-js-sdk-audit`** subagent to unblock WP-J5 (Round 5.1)
+5. **Run `pqc-python-sdk-audit`** against python-bitshares (Round 5.2)
 
 Each audit emits JSON to `build/audit-round-N/<skill-name>.json` with the exact `auditor_model` string.

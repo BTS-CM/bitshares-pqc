@@ -1,11 +1,12 @@
 ---
 name: replay-soak-audit
 description: >
-  Use when designing, executing, or auditing the PRG-02 replay and PRG-03
-  multi-hour soak activation gates. Triggers: preparing replay evidence,
-  writing soak scenarios, validating soak outcomes, or closing the
-  replay/soak checklist items in ACTIVATION-CHECKLIST.md.
-version: 1.0.0
+  Use when auditing mainnet snapshot replay at pq3 (WP-X4, Plan Task 4.3):
+  recorded block log replays to expected head, state hash matches
+  reference, and coverage limits are stated. Triggers: reviewing
+  tooling/replay_mainnet_log.py, docs/evidence/replay-scope.md, and
+  the replay CI workflow.
+version: 2.0.0
 license: MIT
 allowed-tools:
   - read
@@ -14,137 +15,106 @@ allowed-tools:
   - bash
 ---
 
-# Replay-Soak Audit
+# Replay Soak Audit (BTS-PQ-1-A3 Aligned)
 
 ## Overview
 
-PRG-02 (replay) and PRG-03 (soak) are the only activation gates that
-produce **fresh empirical evidence** of consensus correctness on live
-state. Running the tool is not the audit. The audit is: did the replay
-cover the right range, did the soak fire the right failure modes, and
-are the invariants machine-checked at every step?
+Replay is the only test that reads real historical bytes. A 35,000-block
+log with stated coverage limits is evidence. A claim that "the suite
+passes" is not. This audit verifies: recorded log replays to expected
+head, state hash matches independent reference, and every uncovered
+operation is documented.
+
+This skill aligns with **Spec Sections 6, 10** and **Plan Task 4.3**.
+It covers acceptance gate **AX-R23**.
 
 ## When to Use
 
-- Preparing the evidence package for `ACTIVATION-CHECKLIST.md` PRG-02/PRG-03
-- Writing the soak scenario harness
-- Auditing a completed replay/soak run before gate closure
-- Reviewing whether a "replay passed" claim actually proves consensus safety
+- Running tooling/replay_mainnet_log.py against recorded block log
+- Verifying state hash matches tooling/state_hash_reference.py
+- Checking docs/evidence/replay-scope.md states coverage limits
+- Validating .github/workflows/replay.yml CI job
 
-Do NOT use for: unit/integration test design (`test-vacuity-audit`),
-fuzzing methodology (separate concern), or benchmark design
-(`production-readiness-gate`).
+Do NOT use for: unit tests (other skills), formal verification
+(formal-verification-audit).
 
 ## Rules (no exceptions)
 
-1. **Full chain or documented scope.** A replay that does not cover
-   genesis-to-head must have a **written scope document** naming: start
-   block, end block, which hardforks are included, which consensus
-   rules are NOT re-verified, and why the skip is acceptable. "Time
-   pressure" is not a reason — it is a finding.
+1. **Real block log required.** Replay uses a recorded mainnet block log
+   (not generated). Log must contain at least: one witness operation,
+   one memo, one authority update, one operation above tag 42.
 
-2. **Soak = scripted adversarial scenarios, not uptime.** A soak that
-   merely runs the node for N hours with no injected failures is a
-   decoration. Every soak run must have a **scenario manifest** listing
-   each failure mode to be triggered, the trigger transaction, the
-   expected consensus outcome, and the invariant that proves it.
+2. **Head id must match.** Replay produces exact expected head block id.
+   No "close enough".
 
-3. **Invariants are machine-checked, not human-read.** Every soak
-   scenario and every replay block window must run the invariant checks
-   (supply conservation, blind supply, vault solvency, oracle bonds,
-   tranche accounting, pool invariant, nullifier monotonicity, HF
-   gating) as **automated assertions** in the harness, not post-hoc
-   inspection.
+3. **State hash matches reference.** C++ state hash at replay head matches
+   tooling/state_hash_reference.py (Python independent implementation).
 
-4. **Three binaries, three evidence trees.** H1, H2, and G1 tip
-   binaries are **separate consensus rulesets**. A replay/soak on one
-   does not cover another. Evidence must be produced per binary and
-   cross-referenced.
+4. **Coverage limits stated.** docs/evidence/replay-scope.md names:
+   block range, node version, build hash, every operation NOT covered.
 
-5. **Evidence package is the deliverable, not the log.** A `chain_test`
-   log or `witness_node` stdout does not close the gate. The gate
-   closes on: `summary.json`, `invariant-checks.json`, `scenario-log.json`,
-   `GATE-CLOSE.md` signed by the human partner.
+5. **Failures reported, not filtered.** A block that fails to replay is
+   reported with block number and offset. Not filtered out.
 
-6. **Pilot funds ≠ reduced rigor.** The ≤$20k pilot cap limits blast
-   radius, not audit scope. A soak on pilot funds must fire the same
-   scenarios as a full soak; it just uses smaller amounts.
-
-**Violating the letter of these rules is violating the spirit of the rules.**
+6. **Format serving verified.** Pre-activation blocks served in legacy
+   format during replay. Test: pre_activation_block_serves_legacy_bytes.
 
 ## Checklist (every item, in order)
 
-### Replay (PRG-02)
+### Replay Execution
 
-1. **Scope document.** Written before replay starts: `build/evidence/replay-scope-<tip>.md` with:
-   - Mainnet block log source (URL, height range, sha256 of log file)
-   - Start block (must be pre-all-hardforks or justify why not)
-   - End block (head at replay start or justify stop height)
-   - Tip binary commit hash + build checksum
-   - Which hardforks fall in range (ORACLE, H2_BONDS, H2_GATEWAY, H2_PRICE, STEALTH)
-   - Explicit list of consensus rules NOT re-verified (with justification)
-2. **Execution.** `witness_node --replay-blockchain --blocks-dir <log> --stop-at-block <end>` per binary. Capture: exit code, duration, final head block/hash/timestamp, any crash/assert.
-3. **State root verification.** Final state root must match a reference node (separate clean sync to same height) — or document why reference is unavailable.
-4. **Invariant checks.** Automated checks every 100 blocks (configurable): supply conservation, blind supply, vault solvency, oracle bonds, tranche accounting, pool invariant, nullifier monotonicity, HF gating. Output: `invariant-checks.json`.
-5. **Targeted test suite.** Post-replay `chain_test --run_test='h2_*,oracle_*,stealth_*'` on the replayed state. Output captured.
-6. **Object count diff.** Account, asset, pool, order, HTLC, vault, oracle, stealth output counts vs reference node. Output: `object-counts.diff`.
+1. **Recorded log exists.** Mainnet block log with required operations
+   (witness op, memo, authority update, op > tag 42). Evidence:
+   tooling/replay_mainnet_log.py --log <path> finds them.
+   **Plan Task 4.3**
 
-### Soak (PRG-03)
+2. **Replay to expected head.** python3 tooling/replay_mainnet_log.py
+   --log <path> --expect-head <id> exits 0. Evidence: replay log.
+   **Plan Task 4.3**
 
-7. **Scenario manifest.** Written before soak: `build/evidence/soak-manifest-<tip>.md` listing each scenario:
-   - Name (e.g., `freeze_blind`, `coverage_halt`, `tripwire_ladder`, `challenge_expiry`, `coincident_atomicity`)
-   - Trigger: exact transaction construction (which op, fields, values)
-   - Expected consensus outcome (accept/reject, state transitions)
-   - Invariant that proves the outcome (from invariant set above)
-   - Injection cadence (blocks between triggers)
-8. **Harness.** Scripted transaction submission (not manual). Logs: tx ID, block height, before/after state diff, invariant check result. Output: `scenario-log.json`.
-9. **Resource monitoring.** RAM/CPU/disk per hour. Alert on growth >10%/hr. Output: `resource-usage.csv`.
-10. **Continuous invariants.** Same invariant checks as replay, running every block during soak. Any FAIL = soak FAIL, immediate halt and investigation.
-11. **Pilot funds tracking (if mainnet).** Deposits, withdrawals, fees, P&L per asset. Output: `pilot-funds-tracking.json`.
+3. **State hash matches.** C++ database::compute_state_hash() at replay
+   head == tooling/state_hash_reference.py output. Evidence: state hash
+   comparison log.
+   **Plan Task 4.3**
 
-### Gate Closure
+### Coverage and Evidence
 
-12. **Evidence package.** Per binary: `build/evidence/replay-<tip>-<date>/` + `build/evidence/soak-<tip>-<date>/` with all JSON artifacts.
-13. **GATE-CLOSE.md** signed by human partner: "PRG-02/PRG-03 satisfied for <tip> — evidence reviewed, all invariants green, no undocumented skips."
-14. **Checklist update.** `ACTIVATION-CHECKLIST.md` PRG-02/PRG-03 items marked `DONE` with evidence paths.
+4. **Coverage scope documented.** docs/evidence/replay-scope.md states:
+   block range (e.g., "blocks 35,000,000 to 35,035,003"), node version
+   (commit hash), build hash (toolchain), every operation NOT covered
+   (e.g., "samet_fund ops not in log", "credit_deal ops not in log").
+   **Plan Task 4.3**
+
+5. **No filtered failures.** Any block that fails replay is reported
+   with block number and offset in the replay log. Not silently skipped.
+   **Plan Task 4.3**
+
+6. **Format serving test passes.** pre_activation_block_serves_legacy_bytes
+   passes during replay (pre-activation blocks served legacy).
+   **Plan Task 1.9**
+
+7. **CI job exists.** .github/workflows/replay.yml runs replay on push
+   to main. Evidence: workflow file.
+   **Plan Task 4.3**
 
 ## Output
 
 ```json
-{"skill":"replay-soak-audit","auditor_model":"<exact model string — mandatory, AGENTS.md §11>","tip":"<commit>","phase":"replay|soak|closure",
- "replay":{"scope_doc":"build/evidence/replay-scope-<tip>.md","binaries":["H1","H2","G1"],
-  "invariant_checks":"build/evidence/replay-<tip>/invariant-checks.json",
-  "state_root_match":true,"object_counts":"build/evidence/replay-<tip>/object-counts.diff",
-  "targeted_suite":"build/evidence/replay-<tip>/chain_test.log"},
- "soak":{"manifest":"build/evidence/soak-manifest-<tip>.md",
-  "scenario_log":"build/evidence/soak-<tip>/scenario-log.json",
-  "invariants":"build/evidence/soak-<tip>/invariant-checks.json",
-  "resource_usage":"build/evidence/soak-<tip>/resource-usage.csv",
-  "pilot_funds":"build/evidence/soak-<tip>/pilot-funds-tracking.json"},
- "gate":"GO|GO_WITH_CONDITIONS|NO_GO","conditions":["..."],
- "not_covered":["hardforks/consensus-rules not in replay scope","scenarios not in soak manifest"]}
+{"skill":"replay-soak-audit","auditor_model":"<exact model string — mandatory, AGENTS.md §11>","branch":"<branch>","tip":"<commit>",
+ "findings":[{"id":"RS-01","severity":"Critical|Important|Minor|Note","check":"log-exists|head-match|state-hash-match|coverage-documented|no-filtered-failures|format-serving|ci-job","verdict":"PASS|FAIL|QUALIFIED|NOT_COVERED","evidence":"file:line","fix":"smallest concrete fix"}],
+ "gate":"GO|GO_WITH_CONDITIONS|NO_GO","conditions":["..."],"not_covered":["blocks not replayed"]}
 ```
 
-Severity: `Critical` = replay scope undocumented, soak has no manifest, invariants not machine-checked, or gate closed without `GATE-CLOSE.md`. `Important` = scenario missing from manifest, invariant check gap, resource monitoring absent. `Minor`/`Note` = doc deltas.
+Severity: `Critical` = head id mismatch, state hash mismatch, coverage
+not documented, failures filtered. `Important` = log missing required
+ops, CI job missing. `Minor`/`Note` = doc deltas.
 
-## Rationalizations (from RED baseline 2026-10-12)
+## Red Flags — STOP and verify
 
-| Excuse | Reality |
-|---|---|
-| "The tool exists, just run it" | The tool produces a log. The audit produces evidence. A log without invariant checks proves uptime, not consensus correctness. |
-| "100k blocks is enough, full chain takes 72h" | A scope document saying "100k blocks, HFs X/Y/Z covered, rules A/B/C skipped because..." is the audit. No document = NO_GO. |
-| "Testnet soak with scripted txs is equivalent to mainnet" | Pilot cap limits blast radius, not scenario scope. The manifest must include the same failure modes; only the amounts differ. |
-| "Node stayed up for 4 hours, soak passed" | Uptime ≠ consensus validation. A soak without `freeze_blind`, `coverage_halt`, `tripwire_ladder`, `challenge_expiry`, `coincident_atomicity` scenarios is a decoration. |
-| "We'll check invariants after" | Invariants must be checked **during** the run. A post-hoc check cannot catch a transient violation that self-healed. |
-| "Three binaries, but H1/H2/G1 are similar" | They have DIFFERENT op sets, DIFFERENT hardforks, DIFFERENT consensus rules. One replay does not cover three. |
-
-## Red Flags — STOP and document
-
-- Running replay without a written scope document.
-- Running soak without a written scenario manifest.
-- Any invariant check that is not automated (human reads logs and says "looks good").
-- Closing PRG-02 or PRG-03 without `GATE-CLOSE.md` signed by the human partner.
-- A soak that runs but never triggers `freeze_blind`, `coverage_halt`, `tripwire_ladder`, `challenge_expiry`, or `coincident_atomicity`.
-- Evidence package missing any of: `summary.json`, `invariant-checks.json`, `scenario-log.json`, `GATE-CLOSE.md`.
-
-**All of these mean: the gate is NOT closed. Document the gap and re-run.**
+- Replay uses generated blocks, not recorded mainnet log.
+- Head id doesn't match expected.
+- State hash differs from Python reference.
+- Coverage scope not documented (or "100% covered" without proof).
+- Failed blocks silently skipped.
+- Format serving not tested during replay.
+- No CI replay job.

@@ -1,18 +1,12 @@
 ---
 name: pqc-js-sdk-audit
 description: >
-  Use when auditing the bitshares-js PQ path (WP-J0..J5, fork
-  bitshares/pqc): revival/modernization (Node 20/22 CI, @noble/secp256k1
-  replacing ecurve/bigi), variant serialization mirroring S-1/S-2 with
-  varbytes, base58 BTSMLD/BTSKEM prefixes + SHA-384-truncated checksums,
-  TransactionBuilder PQ paths and account_migrate_pq, @noble/post-quantum
-  integration (verification-tier per Section 7.3 policy), WASM liboqs
-  signing backend, hybrid memo encode/decode (S-5), PQ1 interim format,
-  brainkey PQ derivation, wallet v2 (AES-256-GCM + Argon2id over
-  IndexedDB), registry client, @bitshares/pqc-ui-kit, and the 3.x-PQ ship
-  gate (independent audit as release gate). Triggers: reviewing lib/
-  chain/ecc/serialization/memo, package.json, and the JS fork branches.
-version: 1.0.0
+  Use when auditing bitshares-js PQ path (WP-J0..J5, Plan Task 4.1): PQ
+  signing, PQ memos, wallet v2 (Argon2id + AES-256-GCM), brainkey PQ
+  derivation, fee schedule/governance fidelity, and independent audit.
+  Triggers: reviewing lib/serializer/src/operations.js, lib/ecc/, lib/chain/,
+  and the PQ modules.
+version: 2.0.0
 license: MIT
 allowed-tools:
   - read
@@ -21,148 +15,132 @@ allowed-tools:
   - bash
 ---
 
-# PQC JS SDK Audit
+# PQC JS SDK Audit (BTS-PQ-1-A3 Aligned)
 
 ## Overview
 
-bitshares-js is dormant (last meaningful commit January 2022) and uses
-ecurve/bigi pure JavaScript (not constant-time), bs58, crypto-js AES-CBC.
-WP-J0 revives it before features. The JS PQ path must mirror core's variant
-types byte-for-byte (AX-J1: byte-identical serialization to core fixtures
-for 100% of cases). Per Section 7.3 policy, @noble/post-quantum is
-acceptable for signature VERIFICATION and low-value hot wallets with a
-displayed caveat; high-value browser signing MUST use a WASM build of
-liboqs (or AWS-LC via WASM) or delegate to a native companion. An
-independent audit (Cure53, NCC Group, or Trail of Bits class) of the JS PQ
-path is a release gate for bitshares-js 3.x stable.
+bitshares-js 3.x-PQ must be byte-identical to core on all wire formats.
+This includes: variant key/signature serialization (Types.pq_public_key,
+Types.pq_signature), TransactionBuilder PQ paths, fee schedule serialization,
+governance proposal encoding, envelope handling, weight accumulation with
+BigInt above 2^53, and the new status/getPqStatus surfaces.
+
+This skill aligns with **Spec Sections 4.14, 11** and **Plan Tasks 1.7, 4.1**.
+It covers acceptance gates **AX-R3, AX-RJ**.
 
 ## When to Use
 
-- Auditing WP-J0 revival: CI on Node 20/22, dependency audit/pinning,
-  ecurve/bigi -> @noble/secp256k1, npm provenance, TypeScript surface
-- Reviewing WP-J1 variant serialization + base58 BTSMLD/BTSKEM prefixes
-- Auditing WP-J2 @noble/post-quantum integration + WASM liboqs backend +
-  hybrid memo + PQ1 + brainkey derivation
-- Checking WP-J3 registry client + wallet v2 (IndexedDB, Argon2id)
-- Reviewing WP-J4 ws-tls + @bitshares/pqc-ui-kit
-- Verifying WP-J5 3.x-PQ ship gate: audit complete, provenance, interop
-  matrix green
+- Verifying Types.pq_public_key and Types.pq_signature mirror core codecs
+- Checking TransactionBuilder.addPqSignature and getRequiredSignaturesPq
+- Auditing serializeFeeSchedule (byte-identical to core including tags 78, 79)
+- Verifying buildProposalCreate with PQ ops inside
+- Checking weight accumulator uses Number ≤ 2^53, BigInt above
+- Validating getPqStatus returns { class, activation, latch, deadline, schemes }
 
 Do NOT use for: fc crypto primitives (pqc-crypto-primitive-audit), core
-protocol variants (pqc-protocol-variant-audit), python SDK
-(pqc-python-sdk-audit), or wallet v2 crypto design
-(pqc-wallet-v2-audit covers the shared spec; this skill audits the JS
-implementation).
+protocol (pqc-protocol-variant-audit), Python SDK (pqc-python-sdk-audit).
 
 ## Rules (no exceptions)
 
-1. **Revival before features.** WP-J0 must land with full existing test
-   suite green on the modernized stack; bundle-size budget enforced in CI.
-2. **Byte-identical serialization to core.** AX-J1: 100% of cases match
-   core-generated golden fixtures; varbytes serialization for variant
-   types.
-3. **New base58 prefixes.** BTSMLD for ML-DSA keys, BTSKEM for ML-KEM
-   encapsulation keys, SHA-384-truncated checksums replacing RIPEMD-160.
-4. **JS PQ path policy.** @noble/post-quantum for verification-tier usage
-   and low-value hot wallets only; high-value browser signing requires
-   WASM liboqs / AWS-LC-WASM or native delegation; policy blocks noble on
-   high-value tiers unless explicitly overridden.
-5. **Independent audit as release gate.** bitshares-js 3.x stable ships only
-   after an independent audit of the JS PQ path; findings resolved or
-   formally accepted.
-6. **npm provenance attestations.** Packages ship provenance; 3.x-PQ
-   changelog is semver-major.
-7. **Interop matrix green.** PQ memo round-trips with Python; KATs pass;
-   any implementation drift blocks ship gates (WP-X3).
+1. **Regenerate, don't hand-edit.** operations.js is auto-generated from
+   core's js_operation_serializer. Hand edits violate the build chain.
+
+2. **Byte-identical to corpus.** Every C++, JS, and Python encoder must
+   reproduce tests/fixtures/wire/cases.json exactly.
+
+3. **Types.pq_public_key / Types.pq_signature.** Exact core codec match.
+   Tag + exact bytes, no varint length.
+
+4. **Weight accumulator.** Number up to 2^53, BigInt above. Test with
+   65536 and 2^53+1.
+
+5. **Envelope validation client-side.** Wrong-length signature rejected
+   before broadcast.
+
+6. **Fee schedule includes new ops.** Tags 78, 79 serialized in correct
+   position per operation order.
+
+7. **Governance path end-to-end.** Build, sign, submit, approve, execute
+   committee parameter change on private chain.
+
+8. **Status surface.** getPqStatus() renders three new surfaces against
+   fixture API responses.
 
 ## Checklist (every item, in order)
 
-### WP-J0 js/pq0-modernize (P0-Blocking, weeks 1-2)
+### Variant Serialization (WP-J1)
 
-1. **CI on Node 20/22.** Lint and test gates pass; modern toolchain.
-2. **Dependency audit and pinning.** Dead deps removed; lockfile committed.
-3. **ecurve/bigi -> @noble/secp256k1.** Constant-time, maintained replacement
-   for legacy paths.
-4. **npm provenance setup.** Provenance attestations configured.
-5. **TypeScript type surface.** Public API typed; strict mode where feasible.
-6. **AX-J0.** Full existing test suite green on modernized stack; bundle-size
-   budget enforced.
+1. **Types.pq_public_key codec.** Tag 0=ML-DSA-87 (2592 B), 1=ML-DSA-65
+   (1952 B, reject), 2=SLH-DSA (32/64 B), 3=SHA-256 commitment (32 B).
+   Base58 BTSMLD prefix, SHA-384 checksum. Test: `fee-schedule.test.js`
+   corpus match.
+   **Plan Task 1.7, 4.1**
 
-### WP-J1 js/pq1-serialize (P0-Blocking, weeks 3-4)
+2. **Types.pq_signature codec.** Tag 0=ML-DSA-87 (4627 B), 1=ML-DSA-65
+   (3309 B, reject), 2=SLH-DSA (per param), 3=Hybrid (4692 B).
+   Key reference (32 B) + tag + signature. Test: `envelope.test.js`
+   wrong-length rejected.
+   **Plan Task 1.7, 4.1**
 
-7. **Variant key/signature types.** Mirror S-1/S-2 with varbytes
-   serialization; FC_REFlect-equivalent in JS.
-8. **Base58 encoders.** BTSMLD / BTSKEM prefixes; SHA-384-truncated
-   checksums.
-9. **TransactionBuilder paths.** Variant signatures and account_migrate_pq
-   operation construction.
-10. **Golden fixture tests.** Against core-generated vectors.
-11. **AX-J1.** Byte-identical serialization to core fixtures for 100% of
-    cases.
+### Transaction Building (WP-J2, J3)
 
-### WP-J2 js/pq2-crypto (P0-Blocking, weeks 4-6)
+3. **TransactionBuilder.addPqSignature.** Appends envelope to
+   pq_signatures array. Test: envelope.test.js.
+   **Plan Task 4.1**
 
-12. **@noble/post-quantum integration.** ML-DSA-87 verify and ML-KEM-1024
-    encaps; verification-tier usage per Section 7.3 policy.
-13. **WASM liboqs signing backend.** Fallback policy wiring; high-value
-    signing routed to WASM/native.
-14. **Hybrid memo encode/decode.** Per S-5; HKDF-SHA-384 combiner with
-    context binding.
-15. **PQ1 interim format.** Magic prefix + versioned payload inside
-    memo.message.
-16. **Brainkey PQ derivation.** HKDF-SHA-384(brainkey, BTS-PQ-v1 ||
-    account_index || role) per Section 3.3 / BSIP-138.
-17. **AX-J2.** KATs pass; PQ memo round-trips with Python implementation;
-    signing-path policy blocks noble on high-value tiers unless overridden.
+4. **getRequiredSignaturesPq.** Returns { classical, pq } key sets.
+   Test: governance.test.js end-to-end.
+   **Plan Task 4.1**
 
-### WP-J3 js/pq3-registry-client (P0-Parallel, weeks 4-6)
+5. **buildProposalCreate with PQ ops.** Serializes PQ operation inside
+   proposal. Test: governance.test.js.
+   **Plan Task 4.1**
 
-18. **Registry read/write.** Against WP-C8 API; account -> PQ memo key +
-    fingerprint resolution.
-19. **Fingerprint display.** Out-of-band verification UI.
-20. **Wallet v2.** AES-256-GCM + Argon2id over IndexedDB; legacy v1 import.
-21. **AX-J3.** Registry round-trip on testnet; wallet v2 upgrade path from
-    v1 fixtures; Argon2id parameters enforce documented floor (64 MiB, t=3,
-    p=1, ~0.5 s).
+### Fee Schedule and Governance (WP-J4, J5)
 
-### WP-J4 js/pq4-ws-tls and pqc-ui-kit (P1, weeks 6-8)
+6. **serializeFeeSchedule byte-identical.** Includes tags 78, 79 in
+   correct position. Test: fee-schedule.test.js against shared corpus.
+   **Plan Task 4.1**
 
-22. **bitsharesjs-ws.** Tolerates/requires RFC 10024 groups; PQ node feature
-    negotiation; exposes negotiated TLS group and node PQ features.
-23. **@bitshares/pqc-ui-kit.** Headless React/Preact components: key-type
-    badges, migration wizard flow, PQ memo composer, fee estimator, sunset
-    countdown.
-24. **Component tests.** Render against fixture API responses.
-25. **AX-J4.** ui-kit components render; ws library connects to RFC 10024
-    endpoint.
+7. **Governance path end-to-end.** Build, sign, submit, approve, execute
+   committee parameter change on private chain. Test: governance.test.js.
+   **Plan Task 4.1**
 
-### WP-J5 js/release/3.x-PQ (ship gate)
+### Weight and Status
 
-26. **All WP-J0..J4 merged.** Independent audit complete (Section 7.3 gate);
-    provenance attestations; migration guide; semver-major changelog.
-27. **AX-J5.** Independent audit findings resolved or formally accepted;
-    interop matrix green.
+8. **Weight accumulator.** Number ≤ 2^53, BigInt above. Test:
+   weight.test.js covers 65536 and 2^53+1.
+   **Plan Task 4.1**
+
+9. **getPqStatus surface.** Returns { class, activation, latch, deadline,
+   schemes }. Test: status.test.js against fixture API responses.
+   **Plan Task 4.1**
+
+### Cross-Language Fidelity
+
+10. **Corpus match.** Every case in tests/fixtures/wire/cases.json
+    reproduced byte-for-byte. tooling/check_wire_fixtures.py passes.
+    **Plan Task 1.7, 4.1**
 
 ## Output
 
 ```json
 {"skill":"pqc-js-sdk-audit","auditor_model":"<exact model string — mandatory, AGENTS.md §11>","branch":"<branch>","tip":"<commit>",
- "findings":[{"id":"JS-01","severity":"Critical|Important|Minor|Note","check":"revival-ci|byte-identical-serialization|base58-prefixes|js-pq-policy|wasm-liboqs|independent-audit|npm-provenance|interop-matrix|wallet-v2|pq1-format|brainkey-derivation","verdict":"PASS|FAIL|QUALIFIED|NOT_COVERED","evidence":"file:line","fix":"smallest concrete fix"}],
- "gate":"GO|GO_WITH_CONDITIONS|NO_GO","conditions":["..."],"not_covered":["packages not tested"]}
+ "findings":[{"id":"JS-01","severity":"Critical|Important|Minor|Note","check":"variant-types|tx-builder|fee-schedule|governance|weight|status|corpus-match","verdict":"PASS|FAIL|QUALIFIED|NOT_COVERED","evidence":"file:line","fix":"smallest concrete fix"}],
+ "gate":"GO|GO_WITH_CONDITIONS|NO_GO","conditions":["..."],"not_covered":["surfaces not tested"]}
 ```
 
-Severity: `Critical` = serialization not byte-identical to core fixtures,
-high-value signing via @noble/post-quantum without WASM/native or audit,
-no independent audit before 3.x stable, wallet v2 without Argon2id,
-PQ memo round-trip with Python fails. `Important` = CI not on Node 20/22,
-bundle-size budget missing, npm provenance not configured, ui-kit
-components untested. `Minor`/`Note` = doc deltas.
+Severity: `Critical` = hand-edited operations.js, corpus mismatch,
+envelope wrong-length accepted, fee schedule tag order wrong, weight wraps
+at 65535. `Important` = BigInt not used above 2^53, governance path
+incomplete, status surface missing. `Minor`/`Note` = doc deltas.
 
 ## Red Flags — STOP and verify
 
-- @noble/post-quantum used for high-value browser signing without WASM
-  liboqs or native delegation and without an audit.
-- Serialization differs from core golden fixtures on any case.
-- No independent audit of the JS PQ path before 3.x-PQ ship gate.
-- Wallet v2 KDF below Argon2id floor (64 MiB, t=3, p=1).
-- JS and Python cannot round-trip a PQ memo.
+- operations.js hand-edited instead of regenerated from js_operation_serializer.
+- Types.pq_public_key or Types.pq_signature differ from core codec.
+- serializeFeeSchedule missing tags 78, 79 or wrong order.
+- Weight accumulator uses Number for > 2^53.
+- Envelope validation not done client-side.
+- getPqStatus surface missing or wrong shape.
+- test/fixtures/wire/cases.json not reproduced.

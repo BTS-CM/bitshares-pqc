@@ -1,19 +1,12 @@
 ---
 name: pqc-release-supply-chain
 description: >
-  Use when auditing release signing and supply chain (Section 8.2, WP-C7):
-  dual LMS SHA-256/192 (SP 800-208, HSM-backed one-time key state) plus
-  ML-DSA-87 signing of node/wallet binaries, Docker images, and source
-  tags; expired GPG key rotation; Gitian reproducible builds extended to
-  PQ signatures; SBOM + CycloneDX CBOM per release; npm provenance and
-  PyPI trusted publishing with attestations; vendor PQC readiness against
-  ASD/CISA/NSA vendor questions. Also covers transport security
-  (Section 8.1): TLS 1.3 only, RFC 10024 hybrid groups
-  (X25519MLKEM768 default, SecP384r1MLKEM1024 for .gov-aligned), P-384
-  interim certs, private ML-DSA pinning, Let's Encrypt MTC migration.
-  Triggers: reviewing release signing pipeline, Gitian descriptors, SBOM
-  generation, and TLS endpoint configuration.
-version: 1.0.0
+  Use when auditing release supply chain (WP-C7, Plan Tasks 0.6, 5.4):
+  dual LMS + ML-DSA-87 release signing, SBOM + CycloneDX CBOM per repo,
+  npm provenance and PyPI trusted publishing, reproducible builds.
+  Triggers: reviewing .github/workflows/release.yml, tooling/sign_release.py,
+  and the CBOM generators.
+version: 2.0.0
 license: MIT
 allowed-tools:
   - read
@@ -22,131 +15,129 @@ allowed-tools:
   - bash
 ---
 
-# PQC Release and Supply Chain Audit
+# PQC Release Supply Chain Audit (BTS-PQ-1-A3 Aligned)
 
 ## Overview
 
-Node and wallet binaries, Docker images, and source tags are dual-signed
-with LMS SHA-256/192 (SP 800-208, HSM-backed one-time key state) plus
-ML-DSA-87. Expired GPG keys are rotated out of the release process and the
-key-transition document is published. Gitian reproducible builds are
-retained and extended to produce the PQ signatures reproducibly. Every
-release publishes an SBOM plus the repo CBOM (CycloneDX with the
-cryptographic components enumerated). npm packages ship provenance
-attestations; Python packages ship PyPI attestations via trusted
-publishing. Vendor PQC readiness is assessed against the published
-ASD/CISA/NSA vendor questions and recorded in the CBOM notes.
+Supply chain integrity is a consensus requirement. Every release artifact
+is signed with dual signatures: LMS (stateful hash-based, for long-term
+verification) and ML-DSA-87 (CNSA 2.0). SBOM (Software Bill of Materials)
+and CBOM (Cryptographic Bill of Materials) are generated per repo.
+npm provenance and PyPI trusted publishing are enforced.
 
-Transport security (Section 8.1): all node RPC, WebSocket, seed-node,
-faucet, and explorer endpoints move to TLS 1.3 only, terminated by
-OpenSSL 3.5 / AWS-LC s2n-tls / nginx builds that negotiate RFC 10024
-hybrid groups: X25519MLKEM768 (default) and SecP384r1MLKEM1024
-(.gov-aligned). TLS 1.0/1.1 and non-PQ groups are disabled. Interim
-certificate posture: classical P-384 ECDSA certificates from the existing
-Web PKI with hybrid KEX for confidentiality now; ML-DSA or composite
-ML-DSA certificates pinned for private/known-party RPC endpoints
-immediately; migration to Merkle Tree Certificate (MTC) profiles when
-Let's Encrypt makes them generally available (early Feb 2027 target), a
-configuration change, not a code change, by design.
-
-FIPS posture (Section 8.3): FIPS-aligned builds use AWS-LC (FIPS 3.1
-CMVP-validated with ML-KEM; FIPS 4.x adds ML-DSA); OpenSSL 3.5 is the
-default backend for general builds with native ML-KEM/ML-DSA/SLH-DSA;
-liboqs is behind a CMake flag for agility and interop testing only, never
-shipped as a production validation claim. ACVP vectors exercised in CI.
+This skill aligns with **Spec Section 8.2** and **Plan Tasks 0.6, 5.4**.
+It covers acceptance gates **AX-R19, AX-R20**.
 
 ## When to Use
 
-- Auditing the dual LMS + ML-DSA-87 release signing pipeline
-- Reviewing Gitian descriptor updates for reproducible PQ signatures
-- Checking SBOM/CBOM generation into release artifacts
-- Verifying GPG key rotation and the key-transition document
-- Auditing npm provenance and PyPI trusted publishing with attestations
-- Reviewing TLS 1.3 + RFC 10024 hybrid group configuration on endpoints
-- Checking P-384 interim certs and private ML-DSA pinning
-- Verifying FIPS backend selection (AWS-LC vs OpenSSL 3.5 vs liboqs flag)
-- Confirming ACVP vectors exercised in CI
+- Verifying dual LMS + ML-DSA-87 release signing
+- Checking SBOM (CycloneDX) and CBOM per repo
+- Auditing npm provenance (GitHub OIDC) and PyPI trusted publishing
+- Validating reproducible builds
 
-Do NOT use for: fc crypto primitives (pqc-crypto-primitive-audit), P2P
-handshake (pqc-p2p-transport-audit), or wallet v2 (pqc-wallet-v2-audit).
+Do NOT use for: implementation audits (other skills), BSIP review.
 
 ## Rules (no exceptions)
 
-1. **Dual signing on every release.** LMS SHA-256/192 (HSM-backed one-time
-   key state) plus ML-DSA-87 over binaries, Docker images, and source tags.
-   Single-signature releases are not shipped.
-2. **Expired GPG keys rotated.** Expired keys removed from the release
-   process; key-transition document published.
-3. **Gitian reproducible builds.** PQ signatures produced reproducibly;
-   reproducible build of the PQ release matches across two environments
-   (AX-C7).
-4. **SBOM + CBOM per release.** Every release publishes an SBOM plus the
-   CycloneDX CBOM with cryptographic components enumerated.
-5. **Provenance attestations.** npm packages ship provenance; Python
-   packages ship PyPI attestations via trusted publishing.
-6. **TLS 1.3 only.** TLS 1.0/1.1 and non-PQ groups disabled on all RPC,
-   WebSocket, seed-node, faucet, and explorer endpoints.
-7. **RFC 10024 hybrid groups.** X25519MLKEM768 default; SecP384r1MLKEM1024
-   for .gov-aligned clients.
-8. **P-384 interim certs.** Classical P-384 ECDSA from existing Web PKI
-   with hybrid KEX now; ML-DSA/composite pinned for private endpoints;
-   MTC migration when Let's Encrypt GA (config change only).
-9. **liboqs is agility-only.** Behind a CMake flag for agility/interop
-   testing; never shipped as a production validation claim.
-10. **ACVP vectors in CI.** AWS-LC and OpenSSL 3.5 backends exercised
-    against ACVP vectors in CI.
+1. **Dual signature mandatory.** Every release artifact (tarball, docker
+   image, npm package, PyPI wheel) carries both LMS and ML-DSA-87
+   signatures. LMS key is HSM-backed, one-time use. ML-DSA-87 key is
+   the project's long-term PQ signing key.
+
+2. **SBOM + CBOM per repo.** Four repos (bitshares-core, bitshares-fc,
+   bitshares-js, python-bitshares) each produce:
+   - SBOM: CycloneDX with all dependencies, licenses, hashes
+   - CBOM: CycloneDX with algorithm pins, backend versions, KAT status
+
+3. **npm provenance.** GitHub OIDC token used for npm publish. No
+   long-lived npm tokens. Provenance attestation verifiable.
+
+4. **PyPI trusted publishing.** GitHub OIDC trusted publisher configured.
+   No password or API token in CI.
+
+5. **Reproducible builds.** Given same source commit and toolchain,
+   build output is byte-identical. Build info recorded in CBOM.
+
+6. **CBOM records algorithm pins.** Exact algorithm versions, backend
+   versions (OpenSSL 3.5.0, AWS-LC 2024-XX-XX, liboqs 0.11.0), KAT
+   pass/fail status per backend.
 
 ## Checklist (every item, in order)
 
-1. **Dual signing implemented.** Release pipeline signs binaries, Docker
-   images, and source tags with both LMS and ML-DSA-87; verifier script
-   checks dual signatures end-to-end (AX-C7).
-2. **LMS key/state management.** HSM-backed tooling for LMS one-time key
-   state; no key state reuse.
-3. **GPG key rotation.** Expired keys removed; key-transition document
-   published.
-4. **Gitian descriptors updated.** Reproducible PQ release build matches
-   across two environments.
-5. **SBOM + CBOM in release artifact.** SBOM plus CycloneDX CBOM published
-   with every release.
-6. **npm provenance.** Provenance attestations configured for npm packages.
-7. **PyPI trusted publishing.** Python packages ship attestations via
-   trusted publishing.
-8. **TLS 1.3 only on endpoints.** TLS 1.0/1.1 disabled; non-PQ groups
-   disabled; verified on RPC/WS/seed/faucet/explorer.
-9. **RFC 10024 hybrid groups negotiated.** X25519MLKEM768 default;
-   SecP384r1MLKEM1024 for .gov-aligned; test connection to hybrid endpoint.
-10. **P-384 interim certs deployed.** P-384 ECDSA certs with hybrid KEX;
-    ML-DSA/composite pinned for private RPC endpoints.
-11. **MTC migration path documented.** Let's Encrypt MTC target noted as
-    configuration change, not code change.
-12. **FIPS backend documented.** AWS-LC for FIPS-aligned builds; OpenSSL
-    3.5 default; liboqs behind CMake flag (agility/interop only).
-13. **ACVP vectors in CI.** CI runs ACVP vectors for ML-KEM/ML-DSA on the
-    selected backends.
-14. **Vendor PQC readiness.** ASD/CISA/NSA vendor questions assessed and
-    recorded in CBOM notes.
+### Dual Signing
+
+1. **LMS signing key.** HSM-backed, one-time state. State stored in
+   HSM, not on disk. Release script signs with LMS first, then ML-DSA-87.
+   Evidence: tooling/sign_release.py.
+   **Plan Task 5.4**
+
+2. **ML-DSA-87 signing key.** Project long-term PQ key. Stored in HSM
+   or secure enclave. Evidence: tooling/sign_release.py.
+   **Plan Task 5.4**
+
+3. **Both signatures on every artifact.** Tarball, docker, npm, PyPI.
+   Verification script checks both. Evidence: tooling/verify_release.py.
+   **Plan Task 5.4**
+
+### SBOM and CBOM
+
+4. **CycloneDX SBOM per repo.** bitshares-core, bitshares-fc, bitshares-js,
+   python-bitshares. Includes all deps, licenses, hashes. Evidence:
+   tooling/generate_cbom.py, tooling/generate_sbom.py.
+   **Plan Task 5.4**
+
+5. **CycloneDX CBOM per repo.** Includes: algorithm names (ML-DSA-87,
+   ML-KEM-1024, SLH-DSA-128s, SLH-DSA-256s, AES-256-GCM, Argon2id,
+   HKDF-SHA-384), backend versions (OpenSSL, AWS-LC, liboqs), KAT
+   status per backend (PASS/FAIL/SKIP), key sizes, signature sizes.
+   Evidence: tooling/generate_cbom.py.
+   **Plan Task 5.4**
+
+6. **CBOM in release artifacts.** SBOM and CBOM bundled with release
+   tarball and docker image. Evidence: release.yml.
+   **Plan Task 5.4**
+
+### Publishing
+
+7. **npm provenance.** GitHub OIDC token, no long-lived token.
+   Provenance attestation published. Evidence: .github/workflows/release.yml
+   for bitshares-js.
+   **Plan Task 5.4**
+
+8. **PyPI trusted publishing.** GitHub OIDC trusted publisher configured.
+   No password/API token. Evidence: .github/workflows/release.yml
+   for python-bitshares.
+   **Plan Task 5.4**
+
+### Reproducible Builds
+
+9. **Reproducible build verification.** Two independent builds from same
+   commit + toolchain produce byte-identical outputs. Evidence:
+   tooling/verify_reproducible.py.
+   **Plan Task 5.4**
+
+10. **Build info in CBOM.** Compiler version, flags, dependency versions,
+    timestamps (if any). Evidence: CBOM buildInfo section.
+    **Plan Task 5.4**
 
 ## Output
 
 ```json
 {"skill":"pqc-release-supply-chain","auditor_model":"<exact model string — mandatory, AGENTS.md §11>","branch":"<branch>","tip":"<commit>",
- "findings":[{"id":"RS-01","severity":"Critical|Important|Minor|Note","check":"dual-signing|lms-key-mgmt|gpg-rotation|gitian-reproducible|sbom-cbom|npm-provenance|pypi-attestations|tls13-only|rfc10024-hybrids|p384-interim-certs|mtc-path|fips-backend|liboqs-agility-only|acvp-ci|vendor-readiness","verdict":"PASS|FAIL|QUALIFIED|NOT_COVERED","evidence":"file:line","fix":"smallest concrete fix"}],
- "gate":"GO|GO_WITH_CONDITIONS|NO_GO","conditions":["..."],"not_covered":["endpoints not tested"]}
+ "findings":[{"id":"RS-01","severity":"Critical|Important|Minor|Note","check":"lms-sign|mldsa-sign|both-sigs|sbom|cbom|npm-provenance|pypi-trusted|reproducible|build-info","verdict":"PASS|FAIL|QUALIFIED|NOT_COVERED","evidence":"file:line","fix":"smallest concrete fix"}],
+ "gate":"GO|GO_WITH_CONDITIONS|NO_GO","conditions":["..."],"not_covered":["artifacts not verified"]}
 ```
 
-Severity: `Critical` = single-signature release shipped, expired GPG keys
-still in use, liboqs shipped as production validation claim, TLS 1.0/1.1
-enabled, no SBOM/CBOM with release. `Important` = Gitian build not
-reproducible across two environments, ACVP vectors not in CI, P-384 interim
-certs not deployed, MTC migration path undocumented. `Minor`/`Note` =
-doc deltas.
+Severity: `Critical` = single signature, missing SBOM/CBOM, long-lived npm
+token, PyPI password in CI, non-reproducible build. `Important` = CBOM
+missing algorithm pins, KAT status not recorded. `Minor`/`Note` = doc deltas.
 
 ## Red Flags — STOP and verify
 
-- Release signed with only one algorithm (LMS or ML-DSA, not both).
-- Expired GPG keys still in the release process.
-- liboqs presented as a production FIPS validation claim.
-- TLS 1.0/1.1 or non-PQ groups enabled on any endpoint.
-- No SBOM or CBOM published with a release.
-- ACVP vectors not exercised in CI for the selected backends.
+- Only one signature (LMS or ML-DSA-87) on release artifact.
+- LMS key state not HSM-backed or reused.
+- SBOM or CBOM missing for any of the 4 repos.
+- npm publish uses long-lived token.
+- PyPI publish uses password or API token.
+- Two builds from same commit produce different output.
+- CBOM doesn't list exact backend versions and KAT status.

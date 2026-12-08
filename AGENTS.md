@@ -7,11 +7,28 @@ AES-256-GCM symmetric, SHA-384 hashing, LMS release signing). The work is
 executed as reviewable feature branches and commits across bitshares-core,
 fc, graphene, bitshares-js, and python-bitshares — never one monolithic rewrite.
 
-Read BitShares_PQC_Build_Specification.md (converted from the build spec PDF)
-for the normative plan: work packages, branches, acceptance tests, fee policy,
-and rollout gates. Read docs/pre-implementation-formalization.md for the
-90-day pre-implementation formalization and readiness plan (zero funding,
-one developer, 2035-ready by early 2027).
+---
+
+## Specification Precedence (Binding — No Ambiguity)
+
+When documents conflict, the higher-ranked document wins. Lower-ranked
+documents are subordinate and must be corrected to match.
+
+| Rank | Document | Role | Location |
+|------|----------|------|----------|
+| 1 | **External Standards** (FIPS 203, 204, 205; SP 800-56C, 800-208, 800-227; CNSA 2.0; NIST IR 8547) | Binding. Conflict → deviation note in branch README. | N/A |
+| 2 | **BTS-PQ-1 Base Specification** (Revision 1.0, Dec 2026) | Program policy, algorithm selection, economics, governance model. | `BitShares_PQC_Build_Specification.md` |
+| 3 | **BTS-PQ-1-A3 Consolidated Repair Specification** (Revision 1.2) | Merged normative repair spec. Adjudicates A1 vs A2 conflicts. Wins over A1/A2 only where it records explicit adjudication. | `docs/BTS-PQ-1-A3-Repair-Specification.md` |
+| 4 | **BTS-PQ-1-A3 Repair Implementation Plan** | Ordered task execution. Subordinate to A3 spec. If task and spec disagree, spec wins. | `docs/superpowers/plans/2026-12-08-pqc-repair-adoption-plan.md` |
+| 5 | **BTS-PQ-1-A2** (bitshares-core PR #2869 adoption) | Later guidance. Qwen 4 wrote it with knowledge of A1. Wins over A1 where they differ. | `reviews/Comparison Spec vs Core Pull 2869.md` |
+| 6 | **BTS-PQ-1-A1** (pi314x repository adoption) | Mechanism source. Adopted where A2 is silent. | `reviews/Comparison Spec vs Pi314.md` |
+| 7 | **Audit Plan** | Coordinates skill execution. Subordinate to spec and plan. | `tooling/AUDIT_PLAN.md` |
+| 8 | **Individual Skills** | Audit checklists. Subordinate to audit plan. | `skills/*/SKILL.md` |
+
+**Three consequences from Rank 5 (A2 later than A1):**
+1. Wire gating, activation, migration metrics, API compatibility, memo correctness, conformance, replay → A2 doctrine wins.
+2. Where A1 and A2 conflict on wire format, activation, migration, P2P directionality, replay → A2 wins.
+3. A1 wins only where A2 is silent: constant-time ECDH, canonical state anchor, canary, formal models, governance floors, KDF tiers, hash-family separation.
 
 ---
 
@@ -94,75 +111,115 @@ fork activates without Gate G1.
 
 ```
 workspace/
-├── AGENTS.md                                  # this file: culture, vision, mission, objectives
-├── FIXME.md                                   # deferred / out-of-scope / frontier tasks
-├── TODO.md                                    # running todo list (commit after every item)
-├── REQUIREMENTS.md                            # build environment requirements (apt packages, local toolchain)
-├── BitShares_PQC_Build_Specification.md       # converted spec (normative plan BTS-PQ-1)
-├── BitShares_PQC_Build_Specification.pdf      # source specification
-├── repos/                                     # acquired upstream copies (read-only reference)
-│   ├── bitshares-core/                        # github.com/bitshares/bitshares-core (vendors fc, graphene)
-│   │   ├── libraries/fc/                      # cryptographic core (submodule: bitshares-fc, submodule pointer updated at 66b2618)
-│   │   │   ├── vendor/secp256k1-zkp/          # cloned manually (no autotools in env)
-│   │   │   ├── vendor/editline/               # cloned manually (no autotools in env)
-│   │   │   └── vendor/websocketpp/            # cloned manually (no autotools in env)
-│   │   ├── libraries/chain/                   # graphene chain consensus
-│   │   ├── libraries/protocol/                # ops, authority, types (source of truth for JS serializer)
-│   │   ├── programs/js_operation_serializer/  # C++ reflector: GENERATES bitshares-js serializer
-│   │   ├── libraries/net/                     # P2P transport
-│   │   ├── libraries/wallet/                  # cli_wallet
-│   │   └── programs/                          # witness_node, cli_wallet
-│   │   └── _build_test/                       # local build directory (gitignored)
-│   ├── bitshares-fc/                          # submodule of bitshares-core (libraries/fc)
-│   ├── bitshares-js/                          # github.com/bitshares/bitsharesjs (+ bitsharesjs-ws)
-│   │   ├── lib/serializer/src/operations.js   # AUTO-GENERATED from js_operation_serializer (decaffeinate)
-│   │   ├── lib/serializer/src/types.js        # public_key (33-byte), signature (65-byte) — must match core
-│   │   ├── lib/chain/                         # ChainStore, TransactionBuilder
-│   │   ├── lib/ecc/                           # ecurve/bigi (dormant, replace with @noble/secp256k1)
-│   │   └── build/                             # CI/test output
-│   └── python-bitshares/                      # github.com/bitshares/python-bitshares (+ graphenelib)
-│       ├── bitshares/                         # SDK surface
-│       └── bitsharesapi/                      # RPC/WS bindings
-├── skills/                                    # agentic skills for the PQC build
-│   ├── <existing skills retained from prior project>/
-│   │   ├── hardfork-upgrade-safety-audit/     # EDITED: adapted to BTS-PQ-1 (pq0→pq3, ML-DSA signing)
-│   │   ├── crypto-agility-audit/              # EDITED: PQC agility slots, CNSA 2.0 anchors
-│   │   ├── consensus-determinism-audit/       # retained: hybrid signature determinism
-│   │   ├── replay-soak-audit/                 # retained: mainnet snapshot replay at pq3
-│   │   ├── side-channel-timing-audit/         # retained: constant-time PQ paths, dudect/ctgrind
-│   │   ├── attack-tree-redteam-audit/         # retained: PQC threat model, priced attacks
-│   │   ├── bsip-readiness-review/             # retained: BSIP-137..144 package review
-│   │   ├── compile-matrix-gate/               # retained: toolchain/build matrix gating
-│   │   ├── build-feasibility-audit/           # retained: Ubuntu 20.04→24.04 feasibility
-│   │   └── cross-branch-merge-audit/          # retained: variant-type merge invariants
-│   ├── pqc-crypto-primitive-audit/            # NEW: ML-DSA-87, ML-KEM-1024, SLH-DSA implementations
-│   ├── pqc-protocol-variant-audit/            # NEW: static_variant key/sig types (S-1/S-2)
-│   ├── pqc-p2p-transport-audit/               # NEW: Noise handshake, hybrid KEM (Section 7.1)
-│   ├── pqc-memo-registry-audit/               # NEW: PQ1 memo format + registry (Section 5.2/5.3)
-│   ├── pqc-js-sdk-audit/                      # NEW: bitshares-js PQ path (WP-J0..J5)
-│   ├── pqc-python-sdk-audit/                  # NEW: python-bitshares PQ path (WP-P0..P4)
-│   ├── pqc-wallet-v2-audit/                   # NEW: wallet v2 Argon2id/AES-256-GCM (Section 7.2)
-│   ├── pqc-interop-matrix/                    # NEW: cross-repo interop (WP-X3)
-│   ├── pqc-cbom-inventory/                    # NEW: CycloneDX CBOM per repo (WP-X1)
-│   ├── pqc-release-supply-chain/              # NEW: LMS+ML-DSA signing, SBOM/CBOM (Section 8.2)
-│   ├── pqc-brainkey-derivation/               # NEW: HKDF-SHA-384 brainkey derivation (Section 3.3)
-│   └── pqc-fee-economics/                     # NEW: BSIP-142 fee schedule & state bloat (Section 4)
-├── tooling/                                   # scripts: wrappers, auditors, repair tools (never inline)
-│   ├── generate_cbom.py                       # WP-X1: CycloneDX CBOM generator
+├── AGENTS.md                                      # this file: culture, vision, mission, objectives, PRECEDENCE
+├── FIXME.md                                       # deferred / out-of-scope / frontier tasks
+├── TODO.md                                        # running todo list (commit after every item)
+├── REQUIREMENTS.md                                # build environment requirements (apt packages, local toolchain)
+├── BitShares_PQC_Build_Specification.md           # converted spec (normative plan BTS-PQ-1, Rank 2)
+├── BitShares_PQC_Build_Specification.pdf          # source specification
+├── docs/
+│   ├── BTS-PQ-1-A3-Repair-Specification.md       # Rank 3: merged normative repair spec
+│   ├── superpowers/plans/2026-12-08-pqc-repair-adoption-plan.md  # Rank 4: ordered implementation plan
+│   ├── pre-implementation-formalization.md        # 90-day readiness plan
+│   ├── BSIP-137-variant-types.md                  # BSIP drafts (137-153)
+│   ├── BSIP-138-pq-key-derivation.md
+│   ├── BSIP-139-pq-memo-format.md
+│   ├── BSIP-140-pq-key-registry.md
+│   ├── BSIP-141-confidential-ops-deprecation.md
+│   ├── BSIP-142-fee-schedule.md
+│   ├── BSIP-143-htlc-balance-claim.md
+│   ├── BSIP-144-legacy-sunset.md
+│   ├── BSIP-145-state-hash.md
+│   ├── BSIP-146-dual-verifier.md
+│   ├── BSIP-147-canonical-encoding.md
+│   ├── BSIP-148-governance-invariants.md
+│   ├── BSIP-149-ecdsa-canary.md
+│   ├── BSIP-150-protected-profile.md
+│   ├── BSIP-151-hash-families.md
+│   ├── BSIP-152-commitment-mode.md
+│   ├── BSIP-153-api-compat.md
+│   └── bsip-index.json                            # BSIP → gate mapping
+├── reviews/                                       # Source comparison documents (read-only)
+│   ├── Comparison Spec vs Pi314.md                # Rank 6: A1 (pi314x adoption)
+│   └── Comparison Spec vs Core Pull 2869.md       # Rank 5: A2 (PR #2869 adoption)
+├── repos/                                         # acquired upstream copies (read-only reference)
+│   ├── bitshares-core/                            # github.com/bitshares/bitshares-core (vendors fc, graphene)
+│   │   ├── libraries/fc/                          # cryptographic core (submodule: bitshares-fc)
+│   │   ├── libraries/chain/                       # graphene chain consensus
+│   │   ├── libraries/protocol/                    # ops, authority, types (source of truth for JS serializer)
+│   │   ├── programs/js_operation_serializer/      # C++ reflector: GENERATES bitshares-js serializer
+│   │   ├── libraries/net/                         # P2P transport
+│   │   ├── libraries/wallet/                      # cli_wallet
+│   │   └── programs/                              # witness_node, cli_wallet
+│   ├── bitshares-fc/                              # submodule of bitshares-core (libraries/fc)
+│   ├── bitshares-js/                              # github.com/bitshares/bitsharesjs (+ bitsharesjs-ws)
+│   │   ├── lib/serializer/src/operations.js       # AUTO-GENERATED from js_operation_serializer (decaffeinate)
+│   │   ├── lib/serializer/src/types.js            # public_key (33-byte), signature (65-byte) — must match core
+│   │   ├── lib/chain/                             # ChainStore, TransactionBuilder
+│   │   ├── lib/ecc/                               # @noble/secp256k1
+│   │   └── build/                                 # CI/test output
+│   └── python-bitshares/                          # github.com/bitshares/python-bitshares (+ graphenelib)
+│       ├── bitshares/                             # SDK surface
+│       └── bitsharesapi/                          # RPC/WS bindings
+├── skills/                                        # agentic skills for the PQC build (Rank 8)
+│   ├── audit-director/
+│   ├── hardfork-upgrade-safety-audit/
+│   ├── crypto-agility-audit/
+│   ├── consensus-determinism-audit/
+│   ├── replay-soak-audit/
+│   ├── side-channel-timing-audit/
+│   ├── attack-tree-redteam-audit/
+│   ├── bsip-readiness-review/
+│   ├── compile-matrix-gate/
+│   ├── build-feasibility-audit/
+│   ├── cross-branch-merge-audit/
+│   ├── pqc-crypto-primitive-audit/
+│   ├── pqc-protocol-variant-audit/
+│   ├── pqc-p2p-transport-audit/
+│   ├── pqc-memo-registry-audit/
+│   ├── pqc-js-sdk-audit/
+│   ├── pqc-python-sdk-audit/
+│   ├── pqc-wallet-v2-audit/
+│   ├── pqc-interop-matrix/
+│   ├── pqc-cbom-inventory/
+│   ├── pqc-release-supply-chain/
+│   ├── pqc-brainkey-derivation/
+│   ├── pqc-fee-economics/
+│   ├── pqc-key-backup-recovery-audit/
+│   ├── legacy-coexistence-invariance-audit/
+│   ├── api-surface-audit/
+│   ├── formal-verification-audit/
+│   └── production-readiness-gate/
+├── tooling/                                       # scripts: wrappers, auditors, repair tools (never inline)
+│   ├── AUDIT_PLAN.md                              # Rank 7: master audit coordination
+│   ├── generate_cbom.py                           # WP-X1: CycloneDX CBOM generator
+│   ├── check_operation_tags.py
+│   ├── check_wire_fixtures.py
+│   ├── check_citations.py
+│   ├── check_submodule_pins.py
+│   ├── check_api_arity.py
+│   ├── check_bsip_package.py
+│   ├── gen_ecdh_vectors.cpp
+│   ├── gen_wire_fixtures.js
+│   ├── gen_wire_fixtures.py
+│   ├── gen_kdf_vectors.py
+│   ├── run_sanitizers.sh
+│   ├── run_pq_kat.sh
+│   ├── replay_mainnet_log.py
+│   ├── state_hash_reference.py
+│   ├── pq_canary.py
+│   ├── audit_consensus_hashes.py
 │   └── ...
-├── build/                                     # evidence, artifacts, audit rounds (gitignored)
-│   ├── audit-round-N/                         # per-round auditor JSON + REPAIRS.md
-│   ├── evidence/                              # replay/soak scope docs, invariant checks
-│   └── fixtures/                              # interop golden vectors (shared with JS/Python)
-├── scripts/                                   # companion economics script (pqc_economics.py, Appendix D)
+├── build/                                         # evidence, artifacts, audit rounds (gitignored)
+│   ├── audit-round-N/                             # per-round auditor JSON + REPAIRS.md
+│   ├── evidence/                                  # replay/soak scope docs, invariant checks
+│   └── fixtures/                                  # interop golden vectors (shared with JS/Python)
+├── scripts/                                       # companion economics script
 │   └── pqc_economics.py
-├── docs/                                      # BSIP drafts (137-144), deviation notes,
-│   ├── pre-implementation-formalization.md    # 90-day readiness plan
-│   └── migration guide                        # (to be written)
-└── .gitignore                                 # excludes repos/ and build/
+└── .gitignore                                     # excludes repos/ and build/
 ```
 
-## Autogenerated Code Relationship (critical)
+## Autogenerated Code Relationship (Critical)
 
 **`bitshares-js/lib/serializer/src/operations.js` is auto-generated from `bitshares-core/programs/js_operation_serializer`** (a C++ reflector that reads `graphene::protocol::operation` via fc reflection and emits decaffeinated JavaScript serializers). The build chain is:
 
@@ -218,12 +275,14 @@ project's audit-director discipline.
 
 ## Urgency and Constraints (binding)
 
-- **Funding:** Zero. All audits are internal via the 50 skills in `skills/`; no paid services, no external auditors.
-- **Developers:** One (you). The Nemotron agent is your primary agentic assistance; read-only audit subagents run in parallel, but you write code sequentially — one logical change per commit.
+- **Funding:** Zero. All audits are internal via the 52 skills in `skills/`; no paid services, no external auditors.
+- **Developers:** One (you). The Nemotron 3.5 120B agent is your primary agentic assistance; read-only audit subagents run in parallel, but you write code sequentially — one logical change per commit.
 - **Target:** 2035-ready by early 2027.
 - **Window:** 90 days dedicated to the task.
 - **Objective for the 90 days:** Readiness, not activation. Make Gate G1 *passable* — all P0-Blocking work packages complete, legacy path frozen, CBOMs committed, JS/Python SDKs PQ-capable — without triggering a mainnet fork activation within the window.
 - **Network:** Live, value-bearing. Consensus-critical; every change carries irreversible consequences.
+
+## Current Work Package Status
 
 **WP-J0 (JS SDK revival): COMPLETE** — 5 steps: CI Node 20/22 (344e34d), dependency pinning (ba4b167), replace ecurve/bigi with @noble/secp256k1 (c32426d), npm provenance (6c65950), TypeScript types (84b350b). All tests green.
 
@@ -234,3 +293,21 @@ project's audit-director discipline.
 **WP-P1 (Python variant serialization): COMPLETE** — 7 commits (c06299f variant serialization, b4499a4 account_migrate_pq, b4499a4 TransactionBuilder PQ paths, b65738d wallet v2, 3dbc21c uptick CLI, dff919e migration guide docs). 73 tests passing (baseline was 35; +38 new).
 
 **WP-J2 (JS SDK PQ memo/signing): DISPATCHED** — subagent ses_db1a2b7fdffe0kO4oG0kVooVdY running
+
+**WP-C0 (core/pq0-toolchain): COMPLETE** — Toolchain on Ubuntu 24.04, Boost 1.83, OpenSSL 3.5, C++20, CMake 3.16+, FC_PQ_IMPL switch. `witness_node` builds.
+
+**WP-C1 (core/pq1-fc-crypto): COMPLETE** — All 7 PQ crypto source files written (mldsa, mlkem, slhdsa, hybrid, aes_gcm, argon2id, pq_types), CMake registration, KAT tests. Compiles and links. ML-DSA-87 KATs pass via OpenSSL EVP_DigestSign/Verify. ML-KEM/SLH-DSA/Argon2id skip gracefully (OpenSSL 3.5 lacks them — documented limitation).
+
+**WP-C2 (core/pq2-protocol): COMPLETE** — public_key_type/signature_type are fc::static_variant wrappers with stable tags (0=secp256k1, 1=ML-DSA-87, 3=SLH-DSA, 4=SHA-256 commitment). account_migrate_pq operation added. HTLC hash variant updated. Serialization round-trip tests added. get_signature_keys handles hybrid signatures. Fork-gated sunset guard rejects legacy-only signatures after HARDFORK_BTS_PQ_1_TIME.
+
+**WP-C3 (core/pq3-consensus): INFRASTRUCTURE COMPLETE** — HARDFORK_BTS_PQ_1_TIME gate constant committed. PQ fee schedule parameters added to chain_parameters. Fork-gated sunset guard in db_block.cpp. tx_legacy_sig_rejected exception added. Witness node builds.
+
+---
+
+## Next Phase: Implementation per BTS-PQ-1-A3 Repair Plan
+
+The build agent (Nemotron 3.5 120B) will execute the ordered tasks in:
+`docs/superpowers/plans/2026-12-08-pqc-repair-adoption-plan.md`
+
+Starting with Phase 0 (Tasks 0.0-0.7), then Phase 1 (Tasks 1.1-1.10), etc.
+Each task: write failing test → verify it fails → implement → verify passes → commit with evidence block.

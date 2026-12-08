@@ -1,0 +1,98 @@
+# BSIP-149: ECDSA Canary and Emergency Sunset Path
+
+**Author:** BTS-PQ-1 Build Agent  
+**Status:** Draft  
+**Type:** Consensus  
+**Created:** 2026-12-08  
+**Replaces:** None (new)  
+**Spec Section:** 4.11, 4.15  
+**Acceptance Gate:** AX-R17  
+
+## Abstract
+
+This BSIP defines a reproducible ECDSA canary that serves as public evidence of a classical curve break, and an emergency sunset path that advances the legacy sunset deadline to the next maintenance interval. The canary is verifiable by anyone from a published seed; the emergency flag is one-way.
+
+## Motivation
+
+If secp256k1 is broken, the network needs a fast, auditable path to disable legacy signatures. A governance vote alone looks like a political decision. A reproducible canary signature — generated from a published seed that produces a known public key and signature — provides cryptographic evidence that the curve is broken, justifying the emergency path.
+
+## Specification
+
+### Canary Definition
+
+The canary is a secp256k1 signature over a fixed message, generated from a fixed seed:
+
+```cpp
+// Published in this BSIP at creation time
+constexpr char CANARY_SEED[] = "BTS-PQ-1 Canary Seed: 2026-12-08";
+constexpr char CANARY_MESSAGE[] = "BTS-PQ-1 ECDSA Canary: The classical curve is broken";
+```
+
+**Derivation:**
+1. `seed_hash = SHA-256(CANARY_SEED)`
+2. `private_key = regenerate(seed_hash)` (deterministic secp256k1 keygen)
+3. `public_key = private_key.get_public_key()`
+4. `signature = private_key.sign(CANARY_MESSAGE)` (compact 65-byte)
+
+**Published values (to be filled at BSIP ratification):**
+- `CANARY_PUBLIC_KEY = "<base58 with BTS prefix>"`
+- `CANARY_SIGNATURE = "<base64 or hex compact signature>"`
+
+### Canary Verification
+
+Anyone can verify the canary independently:
+
+```python
+# Python reference
+from hashlib import sha256
+# seed_hash = sha256(b"BTS-PQ-1 Canary Seed: 2026-12-08").digest()
+# private_key = regenerate_deterministic(seed_hash)
+# assert private_key.get_public_key() == CANARY_PUBLIC_KEY
+# assert private_key.sign(b"BTS-PQ-1 ECDSA Canary: The classical curve is broken") == CANARY_SIGNATURE
+```
+
+The canary is reproduced in C++, JS, and Python. AX-R17 requires independent reproduction in all three languages.
+
+### Emergency Sunset Flag
+
+`chain_parameters::ext` gains a new field (appended last):
+
+```cpp
+optional<bool> pq_emergency_sunset; // one-way, appended last
+```
+
+**Behavior:**
+- When set to `true` by committee vote, the legacy sunset deadline advances to the **next maintenance interval**
+- The flag **cannot be cleared** — any attempt to set it to `false` is rejected with `pq_emergency_sunset_irreversible`
+- Once set, all legacy-only transactions are rejected immediately (no waiting for original deadline T)
+
+### Emergency Path Trigger
+
+1. **Canary triggered:** A party publishes a valid secp256k1 private key that produces the canary public key, or a valid signature on the canary message under the canary public key, using a method that proves the curve is broken (e.g., quantum computer output, mathematical break)
+2. **Governance vote:** Witnesses vote to set `pq_emergency_sunset = true`
+3. **Automatic advancement:** At the next maintenance interval, `database::get_pq_sunset_deadline()` returns the maintenance interval timestamp instead of the original deadline T
+4. **Immediate effect:** Transfer evaluator rejects classical-only signatures from that block forward
+
+### Irreversibility
+
+- `pq_emergency_sunset` once true → never false
+- `pq_serialization_active` once true → never false (BSIP-147)
+- Both are one-way latches; the emergency path accelerates the existing latch
+
+## Backward Compatibility
+
+- Pre-emergency: all existing behavior unchanged
+- Post-emergency: legacy-only transactions rejected; PQ-only and hybrid paths required
+- Historical blocks still verify against secp256k1 (replay unchanged)
+
+## Test Vectors
+
+AX-R17 passes when:
+1. Canary signature reproduced independently in C++, JS, Python from published seed
+2. `testnet` claim triggers emergency path (simulated)
+3. Sunset drill executes end-to-end on testnet
+4. Emergency flag cannot be cleared after being set
+
+## Copyright
+
+This document is licensed under the MIT license.

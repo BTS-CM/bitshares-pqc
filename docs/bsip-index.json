@@ -1,0 +1,141 @@
+{
+  "version": "2026-12-08",
+  "bsips": {
+    "137": {
+      "title": "Variant public key and signature types",
+      "owning_package": "WP-C2",
+      "acceptance_gates": ["AX-R2", "AX-R3"],
+      "status": "draft",
+      "spec_sections": ["3.2 (S-1, S-2)", "4.3"],
+      "file": "BSIP-137-variant-types.md"
+    },
+    "138": {
+      "title": "PQ key derivation from brainkeys",
+      "owning_package": "WP-C1, WP-P1",
+      "acceptance_gates": ["AX-R0", "AX-R21"],
+      "status": "draft",
+      "spec_sections": ["3.3", "4.8", "7.2"],
+      "file": "BSIP-138-pq-key-derivation.md"
+    },
+    "139": {
+      "title": "PQ memo format",
+      "owning_package": "WP-C8",
+      "acceptance_gates": ["AX-R11"],
+      "status": "draft",
+      "spec_sections": ["4.6", "5.2", "5.3", "7.1"],
+      "file": "BSIP-139-pq-memo-format.md"
+    },
+    "140": {
+      "title": "No-fork PQ key registry",
+      "owning_package": "WP-C8",
+      "acceptance_gates": ["AX-R11"],
+      "status": "draft",
+      "spec_sections": ["5.2", "5.3"],
+      "file": "BSIP-140-pq-key-registry.md"
+    },
+    "141": {
+      "title": "Confidential operations deprecation",
+      "owning_package": "WP-C5",
+      "acceptance_gates": ["AX-R15"],
+      "status": "draft",
+      "spec_sections": ["4.11"],
+      "file": "BSIP-141-confidential-ops-deprecation.md"
+    },
+    "142": {
+      "title": "Fee schedule, size limits, signature-byte budget",
+      "owning_package": "WP-C6",
+      "acceptance_gates": ["AX-R13"],
+      "status": "draft",
+      "spec_sections": ["4"],
+      "file": "BSIP-142-fee-schedule.md"
+    },
+    "143": {
+      "title": "HTLC hash set and balance_claim sunset",
+      "owning_package": "WP-C5",
+      "acceptance_gates": ["AX-R15"],
+      "status": "draft",
+      "spec_sections": ["4.11"],
+      "file": "BSIP-143-htlc-balance-claim.md"
+    },
+    "144": {
+      "title": "Legacy sunset, freeze and recovery",
+      "owning_package": "WP-C3, C5",
+      "acceptance_gates": ["AX-R9", "AX-R15"],
+      "status": "draft",
+      "spec_sections": ["3.4", "10.2"],
+      "file": "BSIP-144-legacy-sunset.md"
+    },
+    "145": {
+      "title": "Canonical state hash and post-quantum history anchor",
+      "owning_package": "WP-C3",
+      "acceptance_gates": ["AX-R10"],
+      "status": "draft",
+      "spec_sections": ["4.9", "4.10"],
+      "file": "BSIP-145-state-hash.md"
+    },
+    "146": {
+      "title": "Dual-implementation consensus verification and disagreement telemetry",
+      "owning_package": "WP-C1",
+      "acceptance_gates": ["AX-R7"],
+      "status": "draft",
+      "spec_sections": ["4.3", "8.3"],
+      "file": "BSIP-146-dual-verifier.md"
+    },
+    "147": {
+      "title": "Canonical PQ encoding rules and hybrid no-downgrade rule",
+      "owning_package": "WP-C2",
+      "acceptance_gates": ["AX-R2", "AX-R3"],
+      "status": "draft",
+      "spec_sections": ["4.1", "4.2"],
+      "file": "BSIP-147-canonical-encoding.md"
+    },
+    "148": {
+      "title": "Governance-bounded crypto-agility and consensus invariants",
+      "owning_package": "WP-C5",
+      "acceptance_gates": ["AX-R14"],
+      "status": "draft",
+      "spec_sections": ["4.12", "4.14"],
+      "file": "BSIP-148-governance-invariants.md"
+    },
+    "149": {
+      "title": "ECDSA canary and emergency sunset path",
+      "owning_package": "WP-C3",
+      "acceptance_gates": ["AX-R17"],
+      "status": "draft",
+      "spec_sections": ["4.11", "4.15"],
+      "file": "BSIP-149-ecdsa-canary.md"
+    },
+    "150": {
+      "title": "Protected account profile: delays, recovery, contest, guardians, vaults, light profile",
+      "owning_package": "WP-C6",
+      "acceptance_gates": ["AX-R16"],
+      "status": "draft",
+      "spec_sections": ["4.13", "10.2"],
+      "file": "BSIP-150-protected-profile.md"
+    },
+    "151": {
+      "title": "Hash-family separation and new-era identifier floor",
+      "owning_package": "WP-C1, C3",
+      "acceptance_gates": ["AX-R22"],
+      "status": "draft",
+      "spec_sections": ["4.9", "4.15"],
+      "file": "BSIP-151-hash-families.md"
+    },
+    "152": {
+      "title": "Commitment-mode reveal window",
+      "owning_package": "WP-C8",
+      "acceptance_gates": ["AX-R11"],
+      "status": "draft",
+      "spec_sections": ["4.8", "5.3"],
+      "file": "BSIP-152-commitment-mode.md"
+    },
+    "153": {
+      "title": "API compatibility and PQ-aware discovery",
+      "owning_package": "WP-C6",
+      "acceptance_gates": ["AX-R13", "AX-RD"],
+      "status": "draft",
+      "spec_sections": ["4.13", "4.14"],
+      "file": "BSIP-153-api-compat.md"
+    }
+  }
+}

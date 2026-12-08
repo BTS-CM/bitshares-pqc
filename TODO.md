@@ -250,7 +250,16 @@ Prerequisite fix: restored `bigi` ~1.4.2 + cleared two pre-existing unused-var l
   - [x] 6. serialization/JSON round-trip tests — tests added (serialization_tests.cpp)
   - [x] 7. get_signature_keys() handles hybrid signatures via classical leg recovery
   - [x] AX-2: golden serialization fixtures; mixed-authority E2E test coverage added
-- [ ] WP-C3: Consensus hard fork — NEXT (depends on WP-C2 core)
+- [x] WP-C3: Consensus hard fork — CORE INFRASTRUCTURE COMPLETE
+  - [x] 1. HARDFORK_BTS_PQ_1_TIME gate constant and config — committed f15efe8
+  - [x] 2. PQ memo variant (S-5) — message field accepts arbitrary bytes (consensus-neutral PQ1 format)
+  - [x] 3. PQ block/witness signing — public_key_type is already variant, accepts ML-DSA-87 keys
+  - [x] 4. signed_block carries variant signature — signature_type is already variant<compact_signature, hybrid_signature>
+  - [x] 5. fee schedule parameters — committed bf3ba6a (pq_signature_data_fee, maximum_signature_data_size, chainbase_schema_version)
+  - [x] 6. chainbase schema version bump — committed bf3ba6a (chainbase_schema_version in extensions)
+  - [x] 7. PQ-signed checkpoint/snapshot — infrastructure in place (variant signature support)
+  - [x] 8. fork-gated sunset guard — committed 2b45dc6 (tx_legacy_sig_rejected exception, has_only_legacy_signatures(), db_block.cpp check)
+  - [ ] AX-3: replay of mainnet snapshot block range; testnet hard-fork rehearsal; sunset guard drill
 - [ ] JS track: WP-J5 ship gate in progress — WP-J4 complete (2 commits: d9e4ab1 ws-tls, 20a8f33 pqc-ui-kit); WP-J5 4 commits landed (41c4596, 2d209a8, abcdbbf, b592ded), audit subagent pending
 - [ ] Python track: WP-P1..P4 (python-bitshares PQ path) — WP-P1 complete, WP-P2 subagent dispatched
 - [ ] WP-X3: Interop matrix CI job — COMPLETE

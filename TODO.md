@@ -260,7 +260,7 @@ Prerequisite fix: restored `bigi` ~1.4.2 + cleared two pre-existing unused-var l
   - [x] 7. PQ-signed checkpoint/snapshot — infrastructure in place (variant signature support)
   - [x] 8. fork-gated sunset guard — committed 2b45dc6 (tx_legacy_sig_rejected exception, has_only_legacy_signatures(), db_block.cpp check)
   - [ ] AX-3: replay of mainnet snapshot block range; testnet hard-fork rehearsal; sunset guard drill
-- [ ] JS track: WP-J5 ship gate in progress — WP-J4 complete (2 commits: d9e4ab1 ws-tls, 20a8f33 pqc-ui-kit); WP-J5 4 commits landed (41c4596, 2d209a8, abcdbbf, b592ded), audit subagent pending
+- [ ] JS track: WP-J5 ship gate — WP-J4 complete (2 commits: d9e4ab1 ws-tls, 20a8f33 pqc-ui-kit); WP-J4 4 commits landed (41c4596, 2d209a8, abcdbbf, b592ded); WP-J5 audit subagent NOT DISPATCHED — free model allowance exhausted until 13 Dec 2026 22:54 UTC; external audit (Cure53/NCC/Trail of Bits) deferred for zero funding (documented in RELEASE.md)
 - [ ] Python track: WP-P1..P4 (python-bitshares PQ path) — WP-P1 complete, WP-P2 complete
   - [x] 1. Registry client — registry_client.py with encode/decode, custom_op data builder — committed
   - [x] 2. Cross-interop tests with JS (shared vector corpus) — test_pq_registry_client.py — committed

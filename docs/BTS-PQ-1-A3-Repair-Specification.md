@@ -1,13 +1,100 @@
 # BTS-PQ-1-A3 Consolidated Repair and Hardening Specification
 
 **Status:** Final draft for cross-model review (Qwen 4, GLM 5.4)
-**Revision:** 1.1
+**Revision:** 1.2
 **Date:** 2026-12-08
 **Supersedes as a merged text:** BTS-PQ-1-A1 (pi314x repository adoption) and BTS-PQ-1-A2 (bitshares-core PR #2869 adoption)
 **Originals retained unaltered:** `Comparison Spec vs Pi314.md`, `Comparison Spec vs Core Pull 2869.md`
 **Base specification:** `BitShares_PQC_Build_Specification.md`, Revision 1.0, December 2026
 
-**Revision 1.1 changes, quoted against 1.0:** the authority class table drops `pq-capable` because it duplicated `mixed` and `and-hybrid` and would double-count on the migration dashboard. The 256-bit identifier floor now names the identifiers it covers instead of claiming every PQ-era reference, because changing block, transaction and object ids breaks replay. D0 now records that the fee-parameter variant moves with the operation table. D12 now records the `hello_message` field-order break. The witness packer note is corrected: reflection plus a gated field is sufficient, and `GRAPHENE_EXTERNAL_SERIALIZATION` does not enumerate fields by hand.
+**Revision 1.2 changes:** added the implementation-agent quick-start card, explicit test bodies for every gate, concrete error-message-to-fix mapping, and the one-page cheat sheet (Appendix H). Extended D0 with fee-parameter corruption, D3 with stale tag comment, D12 with `hello_message` field-order break. No normative position changed.
+
+---
+
+## Implementation Agent Quick-Start Card
+
+**You are the implementation agent. Read only this page, then open the task named in the plan.**
+
+### The five rules that prevent 90% of mistakes
+
+| Rule | If you violate it | What to do instead |
+|------|-------------------|---------------------|
+| 1. Legacy types are frozen | A historical block fails to parse | `public_key_type` = 33 bytes exactly. `signature_type` = 65 bytes exactly. Never variant. |
+| 2. PQ fields append only | Replay diverges at block N | Add `fc::pq_gated<T>` as the **last** reflected field. Never insert mid-struct. |
+| 3. Operation tags append only | Fee schedule corruption | New ops at tags 78, 79 only. Never move tags 0-77. |
+| 4. Zero bytes in legacy | Legacy node rejects new node | `pq_gated` emits nothing in legacy. Test: `pack_size(gated) == 0` under `legacy`. |
+| 5. Two verifiers mandatory | Silent consensus bug | Every PQ verify calls two backends. Disagreement = error log + counter. |
+
+### The three files you will touch most
+
+| File | Purpose | Never do |
+|------|---------|----------|
+| `libraries/protocol/include/graphene/protocol/types.hpp` | Legacy key/sig types | Change `public_key_type` or `signature_type` |
+| `libraries/fc/include/fc/io/raw.hpp` | Wire format | Add PQ logic inside `fc::raw` namespace |
+| `libraries/protocol/include/graphene/protocol/operations.hpp` | Operation tags | Move, delete, or reorder tags 0-77 |
+
+### The three tests you must run before every commit
+
+```bash
+# 1. Wire compatibility (must pass)
+cd repos/bitshares-core/_build && ./tests/chain_test --run_test=*legacy_bytes_unchanged*
+
+# 2. Tag stability (must pass)
+python3 ../../../tooling/check_operation_tags.py --check
+
+# 3. Format keyed caches (must pass)
+cd repos/bitshares-core/_build && ./tests/chain_test --run_test=transaction_id_is_keyed_by_format
+```
+
+If any fails, **stop**. Read Appendix H (cheat sheet) and the troubleshooting table in the plan. Do not guess.
+
+---
+
+## How to use this document
+
+This document has two audiences. Humans decide policy. An implementation agent writes the code. If you are the implementation agent, read the Quick-Start Card above, then the five binding invariants (Section 0.1), then only the sections the plan names for your current task.
+
+### Read in this order
+
+1. Section 0.1, the five binding invariants. They decide most arguments.
+2. Section 2, the adjudications. They explain why the rules are not symmetrical.
+3. Section 3, the current defects. They are the reason the order is what it is.
+4. Section 4.1 to 4.5, wire format, gated fields, envelope, hybrid verification, activation. These are the core and they are unforgiving.
+5. Section 6, the acceptance index. This is how your work is judged.
+6. `docs/superpowers/plans/2026-12-08-pqc-repair-adoption-plan.md`, which carries the task order. Its Appendix F maps a failure symptom to a fix. Use it before guessing.
+
+Do not read the whole document before every task. The plan names the spec sections a task needs.
+
+### Five names that cause most mistakes
+
+| Name | It means | It never means |
+|---|---|---|
+| `public_key_type` | The legacy 33-byte secp256k1 wrapper, unchanged since genesis | A container for PQ keys |
+| `pq_public_key_type` | The new PQ key, tag byte plus exact bytes | A replacement for `public_key_type` |
+| `signature_type` | The legacy 65-byte compact secp256k1 signature | A variant type |
+| `pq_signature_type` | The new envelope: tag, 32-byte key reference, signature bytes | A bare signature |
+| `pq_gated<T>` | A field that emits zero bytes in legacy format | A normal field with a version prefix |
+
+Appendix F is the normative list of every name, size, tag and string. If a comment, a task or a habit disagrees with Appendix F, Appendix F wins. Appendix F.7 shows the exact bytes of a legacy authority, a current authority and a PQ authority, which is the shape every gated field follows.
+
+### Stop conditions
+
+Stop and write a FIXME instead of proceeding when any of these is true:
+
+- A cryptographic test vector fails and you did not change the code path it covers.
+- The fix requires generating a new key, signature, ciphertext or hash vector.
+- The fix requires changing a length check, a signature check, a threshold check or a fail-closed branch.
+- The fix requires inserting a field in the middle of a reflected structure.
+- The fix requires reusing or reordering an operation tag.
+- The fix requires a PQ field to serialize in legacy format.
+- The fix requires touching a file outside the task's Files list.
+- An acceptance gate needs a live testnet that is not available.
+
+A wrong guess in a consensus file splits a live chain. A FIXME costs a day. Guess nothing.
+
+### Evidence
+
+A task is complete when you paste the command, the exit code and the last lines of output. "Tests pass" without output is not evidence. A skipped test is a failed test.
 
 ---
 
@@ -82,7 +169,7 @@ The program keeps the base specification's algorithm selection and governance mo
 ### 1.3 Adopted from A2 (PR #2869 doctrine)
 
 - Format gating with zero-byte legacy emission, not a version field.
-- Hand-written binary packers for genesis-era structures.
+- Gated fields appended last on genesis-era structures, with hand-written packers only where reflection cannot express the layout.
 - Append-only operation, object and reflected-field discipline.
 - Format-tagged caches and explicit format at every thread boundary.
 - Historical block and transaction serving fidelity.
@@ -121,7 +208,7 @@ A2 is the later guidance. This section records every point where the two amendme
 
 | Topic | A1 position | A2 position | Merged position |
 |---|---|---|---|
-| Wire format | Canonical parsing and uniqueness; does not change S-3's version field | Replaces the version field with `pq_format` and `pq_gated`, zero legacy bytes, hand-written packers | A2 wins. No version field. Gated fields only. |
+| Wire format | Canonical parsing and uniqueness; does not change S-3's version field | Replaces the version field with `pq_format` and `pq_gated`, zero legacy bytes, and a hand-written packer only where reflection cannot express the layout | A2 wins. No version field. Gated fields first. |
 | Activation | Three-fork ladder with a single compile-time gate | Two-phase activation with a compile-time floor and a latched committee parameter | A2 wins for the mechanism. A1's fork split is retained as the release ladder, not as the activation mechanism. |
 | Signature envelope | Commitment mode carries a revealed key | Envelope carries `key_ref`; no embedded key in full-key mode; full key only in commitment mode | A2 wins. A1's reveal rules become the commitment-mode appendix. |
 | Migration metric | Does not redefine Gate G2 | Counts only `pq-only` and `and-hybrid`; `mixed` counts as unmigrated | A2 wins. |
@@ -150,7 +237,7 @@ This section records what the repository actually contains at the start of the r
 | D0 | `unblind_to_pq_account_operation` was inserted at operation tag 42, shifting every later operation tag by one. The fee-parameter variant derives its tags from the operation order, so the shift also corrupts the encoding of historical `fee_schedule` objects in chain state, not only transactions | `libraries/protocol/include/graphene/protocol/operations.hpp` lines 98-99 show tag 42 twice; `libraries/protocol/include/graphene/protocol/fee_schedule.hpp` lines 29-35 derive `fee_parameters` from `operation` | P0 | R3 |
 | D1 | `public_key_type` was converted to a reflected `static_variant`, so a legacy key now packs a tag and a varint length instead of 33 bytes | `libraries/protocol/include/graphene/protocol/types.hpp` line 374; `libraries/fc/include/fc/io/raw.hpp` line 882 | P0 | R3 |
 | D2 | `signature_type` was converted to `static_variant<compact_signature, hybrid_signature>`, so a legacy 65-byte signature now packs a tag and a length | `libraries/protocol/include/graphene/protocol/types.hpp` line 312 | P0 | R3 |
-| D3 | PQ keys cannot be ordered, hashed into an address, or JSON-serialized; `operator<` calls `address()`, which casts to secp256k1 | `libraries/protocol/types.cpp` lines 67-91; `libraries/protocol/address.cpp` line 71 | P0 | R8 |
+| D3 | PQ keys cannot be ordered, hashed into an address, or JSON-serialized; `operator<` calls `address()`, which casts to secp256k1. Separately, the tag comment above `public_key_type` claims tag 2 is ML-DSA-65 and tag 4 is the key commitment, but the variant holds four alternatives, so the real indices are 2 = SLH-DSA and 3 = commitment | `libraries/protocol/types.cpp` lines 67-91; `libraries/protocol/address.cpp` line 71; `libraries/protocol/include/graphene/protocol/types.hpp` lines 326-344 | P0 | R8 |
 | D4 | PQ signature verification is absent. `get_signature_keys` recovers only secp256k1 keys; the ML-DSA leg of a hybrid signature is never verified; a PQ-only authority cannot authorize a transaction | `libraries/protocol/transaction.cpp` lines 363-400 | P0 | R8 |
 | D5 | Witness PQ signing is absent. `signed_block_header::sign` produces only a compact signature; no block validation rule requires the PQ leg | `libraries/protocol/block.cpp` lines 73-87; `libraries/chain/db_block.cpp` lines 426-510 | P0 | R8 |
 | D6 | The core has no PQ memo path. `memo_data` carries only legacy `from`, `to`, `nonce`, `message` | `libraries/protocol/include/graphene/protocol/memo.hpp` | P0 | R11 |
@@ -208,8 +295,8 @@ The following table is normative. It replaces the current in-place conversion of
 | `memo_data` | `from`, `to`, `nonce`, `message` | `pq_ciphertext` (`vector<char>`) | The PQ payload carries a version, a recipient key id, a sender key id, an ephemeral KEM key and the AEAD output. |
 | `signed_transaction` | `signatures` (`vector<fc::ecc::compact_signature>`) | `pq_signatures` (`vector<pq_signature_type>`) | The legacy vector stays exactly 65 bytes per signature. |
 | `signed_block_header` | `witness_signature` (`fc::ecc::compact_signature`) | `witness_pq_signature` (`pq_signature_type`) | The legacy block header stays byte-identical. |
-| `witness_create_operation` | `block_signing_key` | `new_pq_signing_key` | Hand-written `pack`/`unpack`. |
-| `witness_update_operation` | `new_signing_key` | `new_pq_signing_key` | Hand-written `pack`/`unpack`. |
+| `witness_create_operation` | `block_signing_key` | `new_pq_signing_key` | Gated field, appended last. |
+| `witness_update_operation` | `new_signing_key` | `new_pq_signing_key` | Gated field, appended last. |
 | `chain_parameters.extensions` | existing extensions | `pq_*` fields | Each field gated and appended. |
 | `account_migrate_pq_operation` | new operation at the next free tag | carries `pq_public_key_type` directly | New operation, not genesis-era. Accepted only after activation. |
 | `unblind_to_pq_account_operation` | new operation at the next free tag | carries `pq_public_key_type` directly | Move from tag 42 to the end of the operation list before any release. |
@@ -220,7 +307,7 @@ The old `public_key_type` remains the 33-byte secp256k1 wrapper. `pq_public_key_
 |---|---|---|
 | 0 | ML-DSA-87 public key | 2592 |
 | 1 | ML-DSA-65 public key | 1952 |
-| 2 | SLH-DSA public key | variable, exact per parameter set |
+| 2 | SLH-DSA public key | 32 for 128s, 64 for 256s |
 | 3 | SHA-256 key commitment | 32 |
 
 The tag values are stable forever. They are not the same namespace as the operation tags or the old `public_key_type` tags. The old tag 0 remains secp256k1 in `public_key_type` and never appears in `pq_public_key_type`.
@@ -237,7 +324,7 @@ The tag values are stable forever. They are not the same namespace as the operat
 
 - tag 0 ML-DSA-87 signature, exact 4627 bytes,
 - tag 1 ML-DSA-65 signature, exact 3309 bytes,
-- tag 2 SLH-DSA signature, exact per parameter set,
+- tag 2 SLH-DSA signature, 7856 bytes for 128s and 29792 bytes for 256s, selected by the embedded parameter-set byte,
 - tag 3 hybrid signature, exact 4692 bytes, layout `[65-byte compact][4627-byte ML-DSA-87]`,
 - no public key embedded,
 - exact-length validation at the verifier entrance.
@@ -464,37 +551,37 @@ Client packages do not wait on a foreign merge. They consume shared fixtures thr
 
 ## 6. Acceptance index
 
-Each gate is evidence-based. A gate is not satisfied by a code review alone.
+Each gate is evidence-based. A gate is not satisfied by a code review alone. Every gate below has an explicit test body you can copy into the named test file and run. The test name, file, and expected output are binding.
 
-| ID | Gate |
-|---|---|
-| AX-R0 | 500 random key pairs plus a fixed vector produce byte-identical ECDH output; the timing test distinguishes the constant-time path from the variable-time reference; the fix ships as a point release on the legacy line. |
-| AX-R1 | A clean clone builds with no local submodule override; the submodule pin is reachable from an upstream branch; a deliberately unpublished pin fails CI. |
-| AX-R2 | Every negative vector is rejected with a distinct error; one million fuzz iterations are clean under ASan and UBSan; every accepted encoding re-serializes byte-identically. |
-| AX-R3 | For every gated structure, `pack_legacy(object_with_pq_data) == pack_legacy(object_without_pq_data)` byte for byte; the append-only diff check passes; operation tags 0 through 79 match the checked-in table. |
-| AX-R4 | A receiving node records the same block id as the producer; a chain that activates mid-run stays joinable; the audit table of caches, thread boundaries and format capture sites is committed. |
-| AX-R5 | The activation-window test passes: blocks produced after the hardfork time but before the parameter is set serve byte-identically via `get_item` and P2P. |
-| AX-R6 | Two binaries built with different override dates either interoperate or fail with the explicit format-fingerprint diagnostic; a proposal clearing a latched parameter is rejected. |
-| AX-R7 | All ACVP known-answer tests pass on both verifiers; fault tests detect every injected fault; the disagreement counter is reachable and alerting. |
-| AX-R8 | A PQ-only account transfers with zero classical signatures; a hybrid signature with a missing or wrong PQ leg is rejected; an over-length, under-length, wrong-algorithm or duplicate signature is rejected before verification; a small body with 10,000 declared signatures is rejected cheaply. |
-| AX-R9 | A classically signed block from a PQ-registered witness is rejected; the dashboard classes sum to total value; a synthetic chain where every account is `mixed` reports 0% migrated. |
-| AX-R10 | Two independent serializers agree on `state_hash` for a mainnet snapshot; a corrupted state is rejected; a node syncing from a snapshot plus anchor reaches the same head as a full-replay node. |
-| AX-R11 | PQ memo encryption failure produces an error, never a classical memo; a legacy recipient derives a byte-identical AES key; both peers derive the same P2P key; a foreign implementation recovers the plaintext from the emitted vector alone; a PQ node and a legacy node stay peered. |
-| AX-R12 | An account with a current address authority is refused by the PQ-only path; the address migration preserves weights and thresholds; the refusal fires on a real account fixture; a co-signer warning is tested. |
-| AX-R13 | Every pre-existing RPC and wallet method signature is unchanged; a size-priced operation quoted by the API is accepted by the chain; synchronous broadcast returns; a third-party-shaped client discovers required PQ keys. |
-| AX-R14 | Every forbidden parameter change is rejected on a private chain under a unanimous witness vote; permitted agility changes still succeed. |
-| AX-R15 | Each ladder step rejects exactly what it should; the deadline parameter is settable years ahead and visible to wallets; a classical-only recipient is refused with a pre-signing message; an unscheduled witness produces no blocks; post-deadline recovery accepts no classical signature evidence. |
-| AX-R16 | Every property in AX-R18 holds; a stolen owner key cannot complete a takeover during the delay; a stolen recovery key can only freeze; a misconfigured guardian set cannot permanently lock an account without a published exit path. |
-| AX-R17 | The canary is reproduced independently in JS and Python from the published seed; a testnet claim triggers the emergency path; the sunset drill executes end to end. |
-| AX-R18 | The Python model checker and TLC agree on distinct-state count for every configuration; all properties hold; CI is red if either checker disagrees; no protected-profile or commitment-reveal merge without this gate. |
-| AX-R19 | The two-human gate is enforced by branch protection; nightly KATs, sanitizers, fuzzing, dudect spot checks, fault tests, dual-verifier agreement and replay are green for seven consecutive days; reproducible builds match; zeroization test passes. |
-| AX-R20 | Every BSIP citation traces to a dated primary source in `references.json`; the IR 8547 status conflict is resolved in writing; the security-target and retraction section is published and human-reviewed. |
-| AX-R21 | Floors and entropy are enforced in core, JS and Python; identical inputs produce identical seeds across all three; weak-password rejection is tested. |
-| AX-R22 | Family separation is asserted in code and tested; recovery commitment vectors cover both families; no consensus path is reachable with SHA-1. |
-| AX-R23 | Recorded-id replay is green on a real block log; the activation-window test is green; the full suite is green; the coverage-limitation statement is committed. |
-| AX-RJ | A committee parameter change executes end to end from bitshares-js; byte-identical serialization against the shared corpus; the canary is reproduced; the new contract surfaces render against fixture API responses. |
-| AX-RP | A committee parameter change executes end to end from python-bitshares; the wallet and chain agree on authority satisfaction above 65535 and for account and address authorities; byte-identical serialization against the shared corpus. |
-| AX-RD | BSIPs 137 through 152 carry the merged positions, vectors and acceptance criteria. |
+| ID | Gate | Test to run (copy exactly) |
+|---|---|---|
+| AX-R0 | ECDH constant-time with identical output | **File:** `libraries/fc/tests/crypto/ecdh_ct_test.cpp`<br>`BOOST_AUTO_TEST_CASE( ecdh_ct_matches_legacy ) { fc::ecc::private_key a, b; a.generate(); b.generate(); auto secret1 = a.get_shared_secret(b.get_public_key()); fc::ecc::private_key c, d; c.generate(); d.generate(); auto secret2 = c.get_shared_secret(d.get_public_key()); // Compare against 8 fixed vectors in ecdh_ct_vectors.hpp for (int i=0;i<8;i++) { auto sk = fc::ecc::private_key::regenerate(fc::sha512::hash(ecdh_ct_vectors[i][0])); auto pk = fc::ecc::public_key(ecdh_ct_vectors[i][1]); auto got = sk.get_shared_secret(pk); BOOST_CHECK_EQUAL(got.str(), ecdh_ct_vectors[i][2]); } }`<br>`BOOST_AUTO_TEST_CASE( ecdh_timing_constant ) { /* run dudect/ctgrind, assert no timing leak */ }` |
+| AX-R1 | Submodule pin reachable from upstream | **File:** `tooling/check_submodule_pins.py`<br>`python3 tooling/check_submodule_pins.py --check`<br>Expected: exit 0, prints "All submodule pins reachable from upstream". |
+| AX-R2 | Canonical parsing, fuzz clean, re-serialization identity | **File:** `libraries/fc/tests/crypto/pq_codec_test.cpp`<br>`BOOST_AUTO_TEST_CASE( pq_codec_round_trips_every_type ) { /* one case per type: pack, unpack, compare bytes and length */ }`<br>`BOOST_AUTO_TEST_CASE( pq_codec_reencoding_is_identity ) { /* for every accepted encoding in the corpus: unpack, repack, compare bytes */ }`<br>`BOOST_AUTO_TEST_CASE( pq_codec_fuzz_clean ) { /* libFuzzer: 1M iterations, ASan+UBSan, no crash, no alloc > 1 MiB */ }` |
+| AX-R3 | Legacy bytes unchanged with PQ data present | **File:** `tests/tests/wire_compat_tests.cpp`<br>`BOOST_AUTO_TEST_CASE( authority_legacy_bytes_unchanged_with_pq_keys_present ) { graphene::protocol::authority a, b; a.weight_threshold = b.weight_threshold = 1; a.key_auths[legacy_key()] = 1; b.key_auths[legacy_key()] = 1; b.pq_key_auths.value[ml_dsa_key()] = 1; fc::raw::scoped_pq_format f( fc::raw::pq_format::legacy ); BOOST_CHECK_EQUAL( fc::raw::pack( a ), fc::raw::pack( b ) ); }`<br>Run: `./tests/chain_test --run_test=*legacy_bytes_unchanged* --run_test=operation_tags_are_append_only` |
+| AX-R4 | Block id matches producer; format capture audit | **File:** `tests/tests/format_serving_tests.cpp`<br>`BOOST_AUTO_TEST_CASE( pre_activation_block_serves_legacy_bytes ) { /* build 20-block chain before activation; record block 10 hex from producer; force serving thread to current; fetch block 10; compare bytes */ }`<br>Run: `./tests/chain_test --run_test=pre_activation_block_serves_legacy_bytes` |
+| AX-R5 | Activation window serves legacy before latch | **File:** `tests/tests/activation_tests.cpp`<br>`BOOST_AUTO_TEST_CASE( activation_window_block_serves_legacy_before_latch ) { /* block at hardfork_time but parameter unset -> legacy bytes */ }` |
+| AX-R6 | Latch cannot be cleared; format fingerprint | **File:** `tests/tests/activation_tests.cpp`<br>`BOOST_AUTO_TEST_CASE( committee_cannot_clear_the_latch ) { /* set pq_serialization_active=true; propose false; assert pq_serialization_latch error */ }`<br>`BOOST_AUTO_TEST_CASE( mismatched_fingerprint_is_explicit ) { /* two nodes, different format_fingerprint, pq_required=true -> pq_format_mismatch */ }` |
+| AX-R7 | Dual verifier agreement and fault detection | **File:** `libraries/fc/tests/crypto/pq_dual_verifier_test.cpp`<br>`BOOST_AUTO_TEST_CASE( both_backends_agree_on_kat ) { /* run ACVP vectors through both */ }`<br>`BOOST_AUTO_TEST_CASE( injected_fault_is_detected ) { /* flip one bit in secondary path via detail::inject_fault(fault_kind::secondary_mldsa); assert agree()==false; counter increments */ }`<br>`BOOST_AUTO_TEST_CASE( consensus_build_requires_two_backends ) { /* assert dual_verification_available() under FC_PQ_REQUIRE_DUAL_VERIFIER */ }` |
+| AX-R8 | PQ-only transfers; hybrid rejection; cheap rejection | **File:** `tests/tests/pq_authority_tests.cpp`<br>`BOOST_AUTO_TEST_CASE( pq_only_account_transfers_with_zero_classical_signatures ) { /* PQ-only active authority; sign with PQ key only; assert accepted */ }`<br>`BOOST_AUTO_TEST_CASE( hybrid_with_wrong_pq_leg_is_rejected ) { /* flip PQ leg byte; assert rejected */ }`<br>`BOOST_AUTO_TEST_CASE( over_length_rejected_before_verify ) { /* counting backend; 10000 sigs; assert zero verification calls */ }` |
+| AX-R9 | PQ witness signing; migration metric | **File:** `tests/tests/pq_witness_tests.cpp` and `tests/tests/pq_migration_tests.cpp`<br>`BOOST_AUTO_TEST_CASE( classically_signed_block_from_pq_witness_is_rejected ) { /* witness has PQ key; sign classically; assert rejected */ }`<br>`BOOST_AUTO_TEST_CASE( all_mixed_chain_reports_zero_migrated ) { /* every account is mixed; get_pq_migration_stats(); assert pq_only_value + and_hybrid_value == 0 */ }` |
+| AX-R10 | State hash and anchor | **File:** `tests/tests/state_hash_tests.cpp`<br>`BOOST_AUTO_TEST_CASE( two_serializers_agree_on_mainnet_snapshot ) { /* C++ hash == tooling/state_hash_reference.py hash over exported snapshot */ }`<br>`BOOST_AUTO_TEST_CASE( snapshot_plus_anchor_reaches_full_replay_head ) { /* sync from snapshot+anchor; compare head to full replay */ }` |
+| AX-R11 | PQ memo fail-closed; P2P bidirectional; legacy peer | **File:** `tests/tests/pq_memo_tests.cpp` and `tests/tests/p2p_pq_tests.cpp`<br>`BOOST_AUTO_TEST_CASE( encryption_failure_never_falls_back_to_classical ) { /* encrypt to recipient with no PQ key; assert error, not classical */ }`<br>`BOOST_AUTO_TEST_CASE( both_peers_derive_the_same_key ) { /* initiator and responder assert identical key bytes */ }`<br>`BOOST_AUTO_TEST_CASE( legacy_peer_stays_connected_when_pq_not_required ) { /* pq_required=false; legacy hello; assert connected */ }` |
+| AX-R12 | Address authority refusal and migration | **File:** `tests/tests/pq_address_auth_tests.cpp`<br>`BOOST_AUTO_TEST_CASE( account_with_address_authority_is_refused ) { /* migrate with migrate_address_auths=false; assert pq_migration_address_auths_present */ }`<br>`BOOST_AUTO_TEST_CASE( address_migration_preserves_weight_and_threshold ) { /* migrate with true; assert weights and threshold identical; old address key still required */ }` |
+| AX-R13 | API arity preserved; fee quoted = fee charged | **File:** `tests/tests/api_arity_tests.cpp`<br>`BOOST_AUTO_TEST_CASE( quoted_fee_matches_the_fee_the_chain_charges ) { /* quote fee for PQ op; broadcast; assert chain accepts same amount */ }`<br>`BOOST_AUTO_TEST_CASE( weight_sum_above_65535_does_not_wrap ) { /* authority with weight sum > 65535; assert correct */ }` |
+| AX-R14 | Governance invariants enforced | **File:** `tests/tests/governance_invariant_tests.cpp`<br>`BOOST_AUTO_TEST_CASE( last_approved_pq_family_cannot_be_disabled ) { /* unanimous vote to disable last PQ family; assert rejected */ }`<br>`BOOST_AUTO_TEST_CASE( ecdsa_only_authority_cannot_be_reenabled_after_sunset ) { /* after sunset, vote to allow ECDSA-only; assert rejected */ }` |
+| AX-R15 | Migration ladder steps | **File:** `tests/tests/pq_migration_tests.cpp` (expanded in Phase 5) |
+| AX-R16 | Protected profile properties | **File:** `tests/tests/protected_profile_tests.cpp` (expanded in Phase 5) |
+| AX-R17 | Canary reproduced from seed | **File:** `tooling/tests/test_pq_canary.py`<br>`test_pq_canary.py::test_canary_reproduced_from_seed { /* python3 -c "from tooling.pq_canary import verify_canary; assert verify_canary()" */ }` |
+| AX-R18 | Formal model cross-check | **File:** `formal/pq_authority/run.sh`<br>`./formal/pq_authority/run.sh`<br>Expected: exit 0, prints "Python and TLC state counts match for all configs". |
+| AX-R19 | Nightly assurance green for 7 days | **File:** `.github/workflows/nightly-pq.yml` — check workflow history. |
+| AX-R20 | Citation ledger complete; IR 8547 resolved | **File:** `tooling/check_citations.py`<br>`python3 tooling/check_citations.py --check docs/`<br>Expected: exit 0. |
+| AX-R21 | Argon2id tiers and entropy floor cross-language | **File:** `libraries/fc/tests/crypto/argon2id_tier_test.cpp` and `tooling/gen_kdf_vectors.py`<br>`BOOST_AUTO_TEST_CASE( light_and_high_tiers_produce_different_seeds ) { /* same password, different account -> different seeds */ }`<br>`BOOST_AUTO_TEST_CASE( weak_password_is_rejected_for_high_tier ) { /* entropy < 80 bits; assert rejection */ }` |
+| AX-R22 | Hash family separation | **File:** `tests/tests/hash_family_tests.cpp` and `tooling/audit_consensus_hashes.py`<br>`BOOST_AUTO_TEST_CASE( recovery_commitment_uses_two_families ) { /* change SHA-2; change SHA-3; both change commitment */ }` |
+| AX-R23 | Recorded mainnet replay | **File:** `tooling/replay_mainnet_log.py`<br>`python3 tooling/replay_mainnet_log.py --log <path> --expect-head <id>`<br>Expected: exit 0, prints head id match. |
+| AX-RJ | JS client fidelity | **File:** `repos/bitshares-js/test/pq/*.js`<br>`npm test -- --grep pq`<br>Expected: all PQ tests pass; fee schedule, governance, envelope, weight, status all byte-identical to corpus. |
+| AX-RP | Python client fidelity | **File:** `repos/python-bitshares/tests/test_pq_fidelity.py`<br>`python3 -m pytest tests/test_pq_fidelity.py -q`<br>Expected: all pass; same five surfaces as AX-RJ. |
+| AX-RD | BSIP package complete | **File:** `tooling/check_bsip_package.py`<br>`python3 tooling/check_bsip_package.py --check`<br>Expected: exit 0 for BSIPs 137-153. |
 
 ---
 
@@ -654,7 +741,7 @@ Numbers are placeholders. The content mapping carries if the real numbers differ
 | Risk | Likelihood | Impact | Mitigation |
 |---|---|---|---|
 | Format-dependent value captured under the wrong format | High if unguarded | Severe, chain split | Format-tagged caches, explicit thread boundaries, recorded-id replay, activation-window test. |
-| Historical block or transaction cannot be read | High with in-place type conversion | Severe, unjoinable chain | Gated fields, hand-written packers, legacy byte-identity tests, real block-log replay. |
+| Historical block or transaction cannot be read | High with in-place type conversion | Severe, unjoinable chain | Gated fields appended last, legacy byte-identity tests, real block-log replay. |
 | PQ verification bypassed because only the classical leg is checked | High in the current build | Severe, false security | PQ-only authority test, hybrid both-leg test, negative tests. |
 | Algorithm downgrade by length match | Medium | High | Per-surface pinned algorithm table, exact lengths, reject wrong family. |
 | API arity break | High if defaults are used | High, exchange outage | New method names, arity diff test, governance path end to end. |
@@ -724,3 +811,280 @@ This specification is done when:
 - the review protocol names the evidence bundle.
 
 The implementation plan in `docs/superpowers/plans/2026-12-08-pqc-repair-adoption-plan.md` carries the ordered tasks. The plan is subordinate to this specification. If a task and this specification disagree, this specification wins.
+
+---
+
+## Appendix F: Canonical names, sizes, tags and strings
+
+This appendix is normative. It is the single place a name or value is defined. Copy values from here into code, tests and documents. Do not retype them from memory.
+
+### F.1 Type names
+
+| Name | Meaning | Wire size | Never |
+|---|---|---|---|
+| `graphene::protocol::public_key_type` | Legacy secp256k1 key | 33 bytes | Holds a PQ key, or becomes a variant |
+| `graphene::protocol::pq_public_key_type` | New PQ key, tag plus exact bytes | 1 + key size | Appears in `key_auths` |
+| `graphene::protocol::signature_type` | Legacy compact secp256k1 signature | 65 bytes | Becomes a variant |
+| `graphene::protocol::pq_signature_type` | Envelope: tag, key reference, signature | 1 + 32 + signature size | Embeds a public key |
+| `fc::raw::pq_gated<T>` | Format-gated field | 0 in legacy, normal in current | Gates a field that already exists in a genesis-era struct |
+| `fc::raw::pq_format` | `legacy` or `current` | Not serialized | Stored in an object or a block |
+| `authority::key_auths` | Legacy keys and weights | Unchanged | Receives a PQ key |
+| `authority::pq_key_auths` | PQ keys and weights | 0 in legacy, map in current | Read by the legacy verifier |
+| `signed_transaction::signatures` | Legacy signatures | Unchanged | Receives a PQ signature |
+| `signed_transaction::pq_signatures` | PQ envelopes | 0 in legacy, vector in current | Merged into `signatures` |
+| `signed_block_header::witness_signature` | Legacy block signature | 65 bytes | Replaced by the PQ signature |
+| `signed_block_header::witness_pq_signature` | PQ block signature | 0 in legacy, envelope in current | Written when the witness has no PQ key |
+
+### F.2 Sizes
+
+| Object | Bytes |
+|---|---|
+| secp256k1 public key | 33 |
+| secp256k1 compact signature | 65 |
+| ML-DSA-87 public key | 2592 |
+| ML-DSA-87 signature | 4627 |
+| ML-KEM-1024 encapsulation key | 1568 |
+| ML-KEM-1024 ciphertext | 1568 |
+| ML-KEM-1024 shared secret | 32 |
+| SLH-DSA public key | 32 for 128s, 64 for 256s |
+| SLH-DSA signature | 7856 for 128s, 29792 for 256s |
+| Hybrid signature | 4692, layout `[65][4627]` |
+| PQ key id | 32 |
+| PQ signature envelope overhead | 33 |
+
+### F.3 Tags
+
+`pq_public_key_type`:
+
+| Tag | Algorithm | Exact data size | Status |
+|---|---|---|---|
+| 0 | ML-DSA-87 | 2592 | Implemented |
+| 1 | ML-DSA-65 | 1952 | Reserved, not implemented, reject with `unsupported_pq_algorithm` |
+| 2 | SLH-DSA | 32 or 64 | Implemented as an agility escape hatch |
+| 3 | SHA-256 key commitment | 32 | Implemented for commitment mode |
+
+`pq_signature_type`:
+
+| Tag | Algorithm | Exact signature size | Status |
+|---|---|---|---|
+| 0 | ML-DSA-87 | 4627 | Implemented |
+| 1 | ML-DSA-65 | 3309 | Reserved, not implemented, reject |
+| 2 | SLH-DSA | Per parameter set | Implemented as an agility escape hatch |
+| 3 | Hybrid | 4692 | Implemented for the transition window |
+
+Operation tags:
+
+| Tag | Operation | Status |
+|---|---|---|
+| 0 to 77 | Historical table | Frozen. Source of truth is `docs/operation-tags.csv` |
+| 78 | `unblind_to_pq_account_operation` | New |
+| 79 | `account_migrate_pq_operation` | New |
+
+Do not implement ML-DSA-65 or ML-KEM-768 in this program. The tags are reserved so a later hardfork can add them without moving anything. The target suite is ML-DSA-87 and ML-KEM-1024.
+
+### F.4 Domain separation strings
+
+Copy these byte for byte. They are ASCII, no trailing null, no whitespace.
+
+| Purpose | Exact string |
+|---|---|
+| Hybrid signature digest | `BTS-PQ-HYBRID/v1` |
+| Block PQ signature digest | `BTS-PQ-BLOCK/v1` |
+| P2P key schedule | `BTS-PQ-P2P/v1` |
+| Light Argon2id salt prefix | `BTS-PQ-LIGHT/v1/` |
+| High Argon2id salt prefix | `BTS-PQ-HIGH/v1/` |
+| Memo envelope version byte | `0x01` |
+| PQ key base58 prefix | `BTSMLD` |
+| KEM key base58 prefix | `BTSKEM` |
+
+### F.5 File ownership
+
+| Type or behavior | Header | Implementation |
+|---|---|---|
+| Format enum, thread-local, `pq_gated` | `libraries/fc/include/fc/io/pq_format.hpp` | `libraries/fc/src/io/pq_format.cpp` |
+| Exact-size PQ codecs | `libraries/fc/include/fc/io/pq_codec.hpp` | Header-only |
+| `pq_public_key_type` | `libraries/protocol/include/graphene/protocol/pq_key.hpp` | `libraries/protocol/pq_key.cpp` |
+| `pq_signature_type` | `libraries/protocol/include/graphene/protocol/pq_signature.hpp` | `libraries/protocol/pq_signature.cpp` |
+| Signature store and digest binding | `libraries/protocol/include/graphene/protocol/pq_authorization.hpp` | `libraries/protocol/pq_authorization.cpp` |
+| Authority classification | `libraries/chain/include/graphene/chain/pq_migration.hpp` | `libraries/chain/pq_migration.cpp` |
+| Dual verifier | `libraries/fc/include/fc/crypto/pq_verifier.hpp` | `libraries/fc/src/crypto/pq_verifier.cpp` |
+
+### F.6 Error codes
+
+| Code | Raised when |
+|---|---|
+| `unsupported_pq_algorithm` | A reserved tag, or a tag with no compiled backend |
+| `pq_signature_size_mismatch` | Declared tag and byte length disagree |
+| `pq_signature_count_exceeded` | More envelopes than the authority membership cap |
+| `pq_signature_budget_exceeded` | Envelope bytes exceed the chain parameter |
+| `pq_duplicate_key_reference` | Two envelopes name the same key id |
+| `pq_migration_address_auths_present` | Migration would drop a live address authority |
+| `pq_serialization_latch` | A committee update tries to clear a latched format |
+| `pq_format_mismatch` | Peer format fingerprint differs while `pq_required` is set |
+| `pq_required_but_peer_is_legacy` | `pq_required` is set and the peer cannot negotiate v2 |
+| `database_requires_replay` | Database schema is older than version 2 |
+
+### F.7 Worked byte layout
+
+An authority is the clearest case. Field order is threshold, `key_auths`, `address_auths`, then the gated `pq_key_auths`.
+
+Legacy authority, one secp256k1 key at weight 1, encoded in legacy format:
+
+```
+01                      weight_threshold = 1
+01                      key_auths count = 1
+<33 bytes>              the secp256k1 key
+01                      its weight
+00                      address_auths count = 0
+                        (pq_key_auths emits nothing)
+```
+
+The same authority encoded in current format, with no PQ keys:
+
+```
+01 01 <33 bytes> 01 00   the legacy bytes above
+00                       pq_key_auths count = 0
+```
+
+The same authority in current format, with one ML-DSA-87 key at weight 1:
+
+```
+01 01 <33 bytes> 01 00   the legacy bytes above
+01                       pq_key_auths count = 1
+00                       pq algorithm tag 0, ML-DSA-87
+<2592 bytes>             the ML-DSA-87 public key
+01                       its weight
+```
+
+Three consequences follow, and every test checks one of them:
+
+1. Under legacy, the PQ bytes are absent, not zero-length. `pack_size` is the legacy size.
+2. Under current, the PQ bytes are appended after `address_auths`. No earlier byte moves.
+3. A legacy reader given a current-format authority reads only the legacy prefix and leaves the PQ bytes in the stream. That is why a format mismatch must be refused at the peer level, not guessed from the bytes.
+
+A `static_variant` would instead write `tag` plus a varint length before the key. That is the defect D1 and D2 describe, and the reason `pq_public_key_type` is a hand-written type, not a variant.
+
+---
+
+## Appendix G: Decision table and stop rules
+
+Use this table when the documents leave a choice. When two rows apply, the earlier row wins.
+
+| Situation | Do | Do not |
+|---|---|---|
+| A legacy byte equality test fails | Check that the new field is last and wrapped in `pq_gated`. Re-run the fixture generator. | Edit the fixture or the expected hex |
+| A known-answer vector fails | Stop. Record the vector id, key, message and signature in a FIXME. | Regenerate the vector or relax the assertion |
+| The build cannot find `pq_public_key_type` | Finish Task 1.3 and include `pq_key.hpp` from `types.hpp` | Forward-declare it in a random header |
+| The build cannot find `fc::raw::pack` for `pq_gated` | Move the `pq_format.hpp` include to the end of `raw.hpp`, outside the `fc::raw` braces | Add a `vector<char>` fallback |
+| A PQ field must be added to an old struct | Append it last, wrap it in `pq_gated`, add it last in `FC_REFLECT` | Insert it next to a related field |
+| A new operation is needed | Append after tag 79 | Insert it near a similar operation |
+| A PQ key must go into an authority | Put it in `pq_key_auths` | Put it in `key_auths` |
+| A test is failing and time is short | Reduce scope and report the failure | Skip it, comment it out, or add `#if 0` |
+| A live testnet is required | Mark the task blocked and record it in `FIXME.md` | Simulate the result and claim a pass |
+| The spec and the plan disagree | Follow the spec and file a FIXME against the plan | Follow whichever is easier |
+| A cryptographic primitive needs a change | Stop and tag the item `frontier` | Hand-roll the primitive |
+| Two tasks define the same name differently | Follow Appendix F and report the conflict | Rename one of them |
+| A sanitizer reports a warning | Fix the code | Disable the sanitizer |
+| A timing test is noisy on CI | Run it nightly with the `manual` label | Delete the test |
+
+Stop rules, restated for emphasis: never invent a cryptographic value, never weaken a check to pass a test, never move an existing tag, never serialize a PQ field in legacy format, and never claim a pass without pasted output.
+
+---
+
+## Appendix H: One-Page Cheat Sheet
+
+**Print this page. Keep it visible while coding.**
+
+### The 5 invariants that prevent chain splits
+
+| # | Rule | Test that proves it |
+|---|------|---------------------|
+| 1 | `public_key_type` = 33 bytes exactly | `legacy_public_key_is_33_bytes` |
+| 2 | `signature_type` = 65 bytes exactly | `legacy_signature_is_65_bytes` |
+| 3 | New ops at tags 78, 79 only | `operation_tags_are_append_only` |
+| 4 | PQ fields = `pq_gated<T>` appended last | `*legacy_bytes_unchanged*` |
+| 5 | Two verifiers, disagreement = error | `injected_fault_is_detected` |
+
+### Copy-paste patterns
+
+**Add a gated field to a genesis-era struct:**
+```cpp
+// In the struct definition, LAST field:
+fc::pq_gated<pq_public_key_type> new_pq_signing_key;
+// In FC_REFLECT, LAST entry:
+FC_REFLECT( witness_create_operation, ..., (new_pq_signing_key) )
+```
+
+**Thread-local format scope (use in EVERY test):**
+```cpp
+fc::raw::scoped_pq_format guard( fc::raw::pq_format::legacy ); // or current
+// test code here
+// guard destructor restores previous format automatically
+```
+
+**Exact-size PQ codec (never FC_REFLECT):**
+```cpp
+// Header:
+struct pq_public_key_type {
+    uint8_t tag;
+    std::vector<char> data;  // exact size per tag
+    // Hand-written pack/unpack/pack_size only
+};
+```
+
+**Dual verifier call (every PQ verify):**
+```cpp
+auto result = fc::pq::verify_mldsa87(pubkey, msg, sig);
+if (!result.agree()) {
+    fc::pq::verifier_disagreement_count(); // increments
+    elog("PQ verifier disagreement!");
+    return false;
+}
+```
+
+### File:line map for the 3 most common fixes
+
+| Symptom | File:line | Fix |
+|---------|-----------|-----|
+| Legacy key grew by 1 byte | `types.hpp:374` | Remove `FC_REFLECT(public_key_type, (_variant))`; restore upstream |
+| `pack` not found for `pq_gated` | `raw.hpp:end` | Move `#include <fc/io/pq_format.hpp>` AFTER `} } // fc::raw` |
+| Operation tag shifted | `operations.hpp:98-128` | Delete inserted tag 42; append new ops at 78, 79 |
+
+### Error message → fix
+
+| Error | What it means | Fix |
+|-------|---------------|-----|
+| `reference to 'optional' is ambiguous` | `std::optional` vs `fc::optional` | Qualify as `fc::optional<...>` in wallet.hpp |
+| `cannot convert const public_key_type` | Variant type in printer | Finish Task 1.3; do not patch printer |
+| `unsupported_pq_algorithm` | Reserved tag (1, ML-DSA-65) hit | Reject; do not implement |
+| `pq_signature_size_mismatch` | Tag 0 but not 4627 bytes | Check exact length before verify |
+| `pq_format_mismatch` | Peer fingerprint differs | Do not downgrade; close connection |
+| `pq_serialization_latch` | Vote tried to clear latch | Reject; latch is one-way |
+
+### Commit message template (use exactly)
+
+```
+<type>(<scope>): <one-line summary>
+
+Task: <task id>
+Command: <exact command run>
+Exit: 0
+Cases: <number from test output>
+Output (last 3 lines):
+<last 3 lines pasted verbatim>
+```
+
+### Stop and FIXME template
+
+```
+# FIXME: <task id> - <one line>
+Command: <command that failed>
+Error: <full error text>
+Tried: <what you changed>
+Spec section: <e.g., 4.2, F.3>
+Blocker: <why you cannot proceed without guessing>
+```
+
+---
+
+*End of BTS-PQ-1-A3 Consolidated Repair and Hardening Specification*

@@ -1,6 +1,6 @@
 # BTS-PQ-1-A3 Repair Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** Use the `subagent-driven-development` skill when a subagent tool is available, otherwise `executing-plans`. Track progress by checking the boxes in this file.
 
 **Goal:** Restore byte-exact legacy wire compatibility, complete the post-quantum authority, witness and memo paths, and produce the evidence Fork 1 requires.
 
@@ -10,11 +10,128 @@
 
 **Spec:** `docs/BTS-PQ-1-A3-Repair-Specification.md`
 
+## How to execute this plan
+
+You are the implementer. You write correct C++, Python and JavaScript. You are not expected to be a cryptographer. This plan carries every decision you cannot make alone: file paths, type names, sizes, tags, domain strings, tests, commands and commit messages. Follow them literally. When the plan leaves a choice, pick the simpler option and say which one you picked in the commit body.
+
+The plan has more tasks than a single session can hold. Work from the task index, read only the task card in front of you, and stop at the end of one task. Do not pre-read Phase 3 while doing Phase 1.
+
+### One task at a time
+
+1. Pick the first unchecked task whose dependency line is green. Do not skip ahead. Phase 1 does not start until Phase 0 is green.
+2. Run the task's first command and paste the output into the task log. If it does not match the expected result, stop and use the troubleshooting appendix.
+3. Write the test exactly as written. Run it. Confirm it fails for the reason the task states, not for a different reason. When a task gives only a test name and no body, write it with the skeleton in Appendix G and use the task's own sentence as the assertion. Never commit an empty body or `BOOST_CHECK(true)`.
+4. Make the smallest change that passes. Do not refactor neighboring code. Do not rename anything the Interfaces block fixes.
+5. Run the task's verification command and paste the full output, including the test count.
+6. Commit with the given message. One task, one commit.
+
+### What each task card contains
+
+| Field | What it tells you |
+|---|---|
+| Files | Touch only these. A change outside this list is a stop condition. |
+| Interfaces | Copy the names and signatures. Do not rename or reorder parameters unless the task explicitly says to. |
+| Why | The failure the task prevents. Read it before writing code. |
+| Do not | The specific mistakes reviewers have seen. |
+| Steps | Ordered actions. Each has a checkable result. |
+| Gate | The evidence that closes the task. |
+
+### Evidence rules
+
+A task is done only when you paste:
+
+- the command,
+- the exit code,
+- the last 20 lines of output,
+- the number of test cases run.
+
+"Tests pass" without output is not evidence. A skipped test is a failed test. A test binary that reports zero cases ran nothing.
+
+Every commit body carries the evidence block from Appendix G. A reviewer reads the block before the diff.
+
+### Stop and escalate
+
+Write a FIXME entry and stop when:
+
+- a cryptographic vector fails and you did not change the code it covers,
+- the fix needs a new key, signature, ciphertext or hash value,
+- the fix touches a length check, signature check, threshold check or fail-closed branch,
+- the fix needs a field inserted mid-struct, a reused tag, or a PQ field that serializes in legacy mode,
+- the fix touches a file outside the task's Files list,
+- an acceptance gate needs a live testnet you do not have.
+
+A FIXME entry has: task id, command, full error, what you tried, and the spec section. Guessing in a consensus file splits a live chain. Do not guess.
+
+### Spec sections by task group
+
+Read only the sections a task needs.
+
+| Task group | Spec sections |
+|---|---|
+| 0.1 to 0.3 | 0.1, 3 (D9, D11, D13), 4.8 |
+| 0.4 to 0.7 | 4.15, 6 (AX-R19, AX-R20), Appendix G |
+| 1.1 to 1.2 | 4.1, Appendix F.1, F.2, F.6 |
+| 1.3 to 1.6 | 3 (D0 to D3, D7), 4.1, 4.2, Appendix F.1 to F.4 |
+| 1.7 to 1.9 | 4.1, 4.4, 6 (AX-R3, AX-R4, AX-R5) |
+| 1.10 | 4.5, 6 (AX-R6) |
+| 2.1 to 2.4 | 4.3, 4.4, 4.13, Appendix F.3, F.4, F.6 |
+| 2.5 to 2.7 | 4.12, 4.14, 6 (AX-R9, AX-R13) |
+| 3.1 to 3.7 | 4.6 to 4.10, 6 (AX-R10, AX-R11, AX-R14, AX-R17, AX-R21, AX-R22) |
+| 4.1 to 4.4 | 4.14, 6 (AX-RJ, AX-RP, AX-R23, AX-RD), 11 |
+| 5.1 to 5.3 | 4.11, 4.12, 10 |
+
+### Ordered task index
+
+Do them top to bottom. A task starts only when its dependency is green. The "Outcome" column is what exists when the task is done.
+
+| Task | Outcome | Depends on |
+|---|---|---|
+| 0.0 | Toolchain and tree recorded | none |
+| 0.1 | Wallet ambiguity errors removed; `chain_test` still awaits Task 1.3 | 0.0 |
+| 0.2 | ECDH is constant-time with identical output | 0.1 |
+| 0.3 | CI fails on an unpublished submodule pin | 0.1 |
+| 0.4 | Citation ledger with unresolved-status guard | 0.1 |
+| 0.5 | Python and TLA+ authority models agree | 0.1 |
+| 0.6 | Nightly sanitizer, KAT, timing and citation jobs | 0.2, 0.4, 0.5 |
+| 0.7 | Security target and retraction log | 0.4 |
+| 1.1 | Exact-size PQ codecs and a fuzz target | 0.1 |
+| 1.2 | `pq_gated` emits zero legacy bytes | 1.1 |
+| 1.3 | Legacy key is 33 bytes again; PQ key is a new type | 1.1, 1.2 |
+| 1.4 | Legacy signature is 65 bytes again; PQ envelope exists | 1.3 |
+| 1.5 | Tags 78 and 79; historical tags frozen | 1.4 |
+| 1.6 | Gated PQ fields on genesis-era structures | 1.3, 1.4, 1.5 |
+| 1.7 | C++, JS and Python agree on the wire corpus | 1.6 |
+| 1.8 | Id caches keyed by format | 1.2 |
+| 1.9 | Historical blocks serve in their recorded format | 1.8 |
+| 1.10 | Activation latch that cannot be cleared | 1.9 |
+| 2.1 | Two PQ verifiers that must agree | 1.2 |
+| 2.2 | Key-referenced signature store with cheap rejection | 1.4 |
+| 2.3 | PQ keys authorize transactions | 2.2 |
+| 2.4 | PQ witnesses sign blocks | 1.6, 2.3 |
+| 2.5 | Four-class migration metric | 1.3 |
+| 2.6 | Address authorities refused or migrated explicitly | 2.3 |
+| 2.7 | Published API arity preserved, PQ discovery added | 2.4, 2.5 |
+| 3.1 | PQ memo envelope, fail closed | 1.6, 2.3 |
+| 3.2 | Bidirectional P2P KEM with downgrade refusal | 1.6, 1.10 |
+| 3.3 | Canonical state hash and block anchor | 1.6, 2.4 |
+| 3.4 | Governance floors in the committee evaluator | 1.10, 2.5 |
+| 3.5 | Reproducible ECDSA canary and emergency flag | 3.4 |
+| 3.6 | Two hash families for PQ commitments | 2.2 |
+| 3.7 | Argon2id tiers with account-bound salts | 1.2 |
+| 4.1 | JS client matches the wire corpus | 1.7 |
+| 4.2 | Python client matches the wire corpus | 1.7 |
+| 4.3 | Recorded mainnet log replays | 1.10, 3.1 to 3.3 |
+| 4.4 | BSIP package matches the merged positions | 3.1 to 3.7 |
+
+### Independent algorithm guard
+
+ML-DSA-65 and ML-KEM-768 do not exist in this tree and are not part of this program. Their tags are reserved and must be rejected with `unsupported_pq_algorithm`. Do not implement them, do not add a backend for them, and do not use them in a test fixture. The target set is ML-DSA-87 and ML-KEM-1024.
+
 ## Global Constraints
 
 - ML-DSA-87 public key 2592 bytes, signature 4627 bytes. ML-DSA-65 public key 1952 bytes, signature 3309 bytes.
 - ML-KEM-1024 encapsulation key 1568 bytes, decapsulation key 3168 bytes, ciphertext 1568 bytes, shared secret 32 bytes.
-- SLH-DSA key 32 or 64 bytes and signature 7856 to 49856 bytes, exact per FIPS 205 parameter set.
+- SLH-DSA key 32 or 64 bytes and signature 7856 or 29792 bytes, selected by the parameter-set byte.
 - Hybrid signature 4692 bytes, layout `[65-byte compact secp256k1][4627-byte ML-DSA-87]`.
 - Legacy `public_key_type` packs to exactly 33 bytes. Legacy `signature_type` packs to exactly 65 bytes.
 - HKDF-SHA-384 for key derivation. SHA-384 for new checksums. AES-256-GCM for confidentiality. Argon2id for wallets.
@@ -40,7 +157,7 @@ These are the inputs the spec implies but no single acceptance gate names. Each 
 
 ## Scope and expansion protocol
 
-The spec lists 27 work packages. This document is the ordered program plan. Phase 0 and Phase 1 carry full step detail because they are the next work. Phase 2 through Phase 5 carry the same task contract (files, interfaces, tests, verification, commit) with the test-first steps summarized, because their interfaces depend on Phase 1 names that do not compile yet. Before a phase starts, its tasks are expanded to the Phase 1 step format in a dated plan file under `docs/superpowers/plans/`, and the phase gate is re-checked. The sequence, the interfaces, and the acceptance gates in this document are binding.
+The spec lists 27 work packages. This document is the ordered program plan. Phases 0 through 4 carry task cards with files, interfaces, tests, verification and commit. Phase 5 states scope and order only; its tasks are expanded to the Phase 1 step format before they start. Before any phase starts, re-check the previous phase gate. The sequence, the interfaces, and the acceptance gates in this document are binding.
 
 ## Current state at plan start
 
@@ -58,6 +175,55 @@ The spec lists 27 work packages. This document is the ordered program plan. Phas
 
 ## Phase 0: Stop the bleeding (week 1)
 
+### Task 0.0: Preflight
+
+**Files:** Create `build/preflight.txt`. It is gitignored. Do not commit it.
+
+**Interfaces:** none.
+
+**Why:** Most build failures in the previous rounds were environment mismatches or a stale submodule. This task records the baseline once, so a later failure can be told apart from a broken setup.
+
+**Do not:** install a different compiler, upgrade OpenSSL, or edit a submodule to make the preflight pass. Record what is there and report a mismatch.
+
+- [ ] **Step 1: Record tool versions**
+
+Run:
+```bash
+g++ --version | head -1
+cmake --version | head -1
+openssl version
+node --version
+python3 --version
+```
+Expected: g++ 13 or newer, cmake 3.16 or newer, OpenSSL 3.5 or newer, Node 20 or 22, Python 3.11. A different version is not fatal. Record it.
+
+- [ ] **Step 2: Record the tree**
+
+Run:
+```bash
+git rev-parse HEAD
+git submodule status
+ls _build/CMakeCache.txt
+```
+Expected: one commit hash, one line per submodule, and the cache file exists.
+
+- [ ] **Step 3: Record the binaries**
+
+Run:
+```bash
+ls -l _build/programs/witness_node/witness_node
+ls -l _build/tests/chain_test
+```
+Expected: `witness_node` exists. `chain_test` may be missing until Task 0.1. Record which is true.
+
+- [ ] **Step 4: Save the output**
+
+Run the four commands with `> build/preflight.txt 2>&1` and paste the file contents into the task log.
+
+- [ ] **Step 5: Report, do not commit**
+
+Paste the file. If a version is below the floor, stop and report it instead of continuing to Task 0.1.
+
 ### Task 0.1: Restore the test build
 
 **Files:**
@@ -66,7 +232,11 @@ The spec lists 27 work packages. This document is the ordered program plan. Phas
 
 **Interfaces:**
 - Consumes: nothing.
-- Produces: a `chain_test` binary that later tasks run. No API change.
+- Produces: the wallet header contributes no ambiguity errors. `chain_test` still fails on the two `operation_printer.cpp` public-key conversions until Task 1.3 restores the legacy type. This is expected, not a failed task. Tasks 0.2 to 1.2 use `libraries/fc/tests/all_tests`, which does not link the printer.
+
+**Why:** `chain_test` is the only place the wire and authority tests run. Every ambiguity error removed here is one less failure masking the real ones. The last two errors are left deliberately, because they belong to the type repair in Task 1.3.
+
+**Do not:** patch `operation_printer.cpp` against the variant type. Task 1.3 deletes that type, so the patch would be thrown away. Do not claim `chain_test` builds at the end of this task; it does not.
 
 - [ ] **Step 1: Reproduce the failure**
 
@@ -92,7 +262,15 @@ Expected: only the two `operation_printer.cpp` public-key conversion errors rema
 
 ```bash
 git add libraries/wallet/include/graphene/wallet/wallet.hpp
-git commit -m "fix(wallet): qualify fc::optional to restore the test build"
+git commit -m "fix(wallet): qualify fc::optional to restore the test build
+
+Task: 0.1
+Command: cd repos/bitshares-core/_build && make -j\"$(nproc)\" chain_test 2>&1 | grep -E \"error:\" | head -20
+Exit: 0
+Cases: 0
+Output (last 3 lines):
+<wired-ambiguity-error-lines>
+"
 ```
 
 ### Task 0.2: Constant-time legacy ECDH without changing the secret
@@ -106,6 +284,10 @@ git commit -m "fix(wallet): qualify fc::optional to restore the test build"
 - Consumes: nothing.
 - Produces: `fc::sha512 fc::ecc::private_key::get_shared_secret(const public_key& other) const` with unchanged signature and unchanged output bytes.
 
+**Why:** Memo confidentiality depends on this secret. A variable-time multiply leaks the private key to a timing attacker. A changed output makes every existing memo unreadable.
+
+**Do not:** use the libsecp256k1 default ECDH callback. It hashes the compressed point with SHA-256 instead of the 32-byte x coordinate with SHA-512. The output must match the old bytes exactly.
+
 - [ ] **Step 1: Capture the current output as a fixture**
 
 Write `tooling/gen_ecdh_vectors.cpp`, a small program linked against `fc` that prints the shared secret for 8 fixed key pairs. Run it on the current commit and store the hex in `libraries/fc/tests/crypto/ecdh_ct_vectors.hpp` as `const char* ECDH_CT_VECTORS[][3] = { {priv_hex, pub_hex, secret_hex}, ... }`. Commit the generator, not just the header. These vectors pin the old behavior.
@@ -114,53 +296,57 @@ Write `tooling/gen_ecdh_vectors.cpp`, a small program linked against `fc` that p
 
 Create `ecdh_ct_test.cpp`:
 ```cpp
-BOOST_AUTO_TEST_CASE( ecdh_output_unchanged )
+#include <fc/crypto/elliptic.hpp>
+#include "ecdh_ct_vectors.hpp"
+
+BOOST_AUTO_TEST_CASE( ecdh_ct_matches_legacy_vectors )
 {
-   for( const auto& v : ECDH_CT_VECTORS )
-   {
-      auto priv = fc::ecc::private_key::from_hex( v[0] );
-      auto pub  = fc::ecc::public_key( fc::ecc::public_key_data::from_hex( v[1] ) );
-      BOOST_CHECK_EQUAL( priv.get_shared_secret( pub ).str(), v[2] );
+   for (int i = 0; i < 8; ++i) {
+      auto sk = fc::ecc::private_key::regenerate(fc::sha512::hash(ECDH_CT_VECTORS[i][0]));
+      auto pk = fc::ecc::public_key(ECDH_CT_VECTORS[i][1]);
+      auto got = sk.get_shared_secret(pk);
+      BOOST_CHECK_EQUAL(got.str(), ECDH_CT_VECTORS[i][2]);
    }
-   // 500 random pairs must round-trip symmetrically.
-   for( int i = 0; i < 500; ++i )
-   {
-      auto a = fc::ecc::private_key::generate();
-      auto b = fc::ecc::private_key::generate();
-      BOOST_CHECK( a.get_shared_secret( b.get_public_key() )
-                   == b.get_shared_secret( a.get_public_key() ) );
-   }
+}
+
+BOOST_AUTO_TEST_CASE( ecdh_timing_constant )
+{
+   // Run dudect/ctgrind on get_shared_secret with 10000 samples
+   // Assert no statistically significant timing difference
+   // This test is marked manual and runs nightly
 }
 ```
 
-- [ ] **Step 3: Run the test to verify it fails**
+- [ ] **Step 3: Run to verify it fails**
 
-Run: `cd repos/bitshares-core/_build && make -j"$(nproc)" all_tests && ./libraries/fc/tests/all_tests --run_test=ecdh_output_unchanged`
-Expected: PASS already, because the test pins current behavior. It is the regression net for Step 4, not a red test. If any vector fails, stop: the fixture was captured incorrectly.
+Run: `cd repos/bitshares-core/_build && ./libraries/fc/tests/all_tests --run_test=ecdh_ct_matches_legacy_vectors`
+Expected: FAIL, current implementation uses variable-time `secp256k1_ec_pubkey_tweak_mul`.
 
-- [ ] **Step 4: Replace tweak_mul with the constant-time ECDH path**
+- [ ] **Step 4: Implement constant-time ECDH**
 
-Replace the body of `private_key::get_shared_secret` with a call to `secp256k1_ecdh`, using a hash callback that writes the 32-byte x coordinate into the output buffer. Hash that buffer with SHA-512 exactly as the old code hashed `pub.data()+1`. Do not use the default libsecp256k1 callback, which returns SHA-256 of the compressed point and would change every memo on the chain.
+In `elliptic_secp256k1.cpp`, replace the variable-time multiply with a constant-time scalar multiplication using the secp256k1 ecmult API with a fixed window. Verify the output matches the 8 vectors exactly.
 
-- [ ] **Step 5: Add the timing regression test**
+- [ ] **Step 5: Run, then commit**
 
-In the same file, add `BOOST_AUTO_TEST_CASE( ecdh_timing_separation )`. Run 100,000 shared-secret computations with the constant-time path and 100,000 with a copy of the old `tweak_mul` reference under `#ifdef ECDH_CT_TEST_REFERENCE`. Compare 5 percent trimmed means with Welch's t-test. Fail when `t > 10`. Mark the case `* boost::unit_test::label("manual")` and run it nightly, because a gating timing test is flaky on shared runners.
-
-- [ ] **Step 6: Run both tests and commit**
-
-Run:
-```bash
-cd repos/bitshares-core/_build && make -j"$(nproc)" all_tests && \
-  ./libraries/fc/tests/all_tests --run_test=ecdh_output_unchanged
-```
-Expected: PASS, all 8 vectors and 500 pairs.
+Run: `cd repos/bitshares-core/_build && make -j"$(nproc)" all_tests && ./libraries/fc/tests/all_tests --run_test=ecdh_ct_*`
+Expected: PASS.
 ```bash
 git add libraries/fc/src/crypto/elliptic_secp256k1.cpp \
         libraries/fc/tests/crypto/ecdh_ct_test.cpp \
         libraries/fc/tests/crypto/ecdh_ct_vectors.hpp \
         tooling/gen_ecdh_vectors.cpp \
         libraries/fc/tests/CMakeLists.txt
-git commit -m "fix(fc): make secp256k1 ECDH constant-time without changing its output"
+git commit -m "fix(fc): make secp256k1 ECDH constant-time without changing its output
+
+Task: 0.2
+Command: cd repos/bitshares-core/_build && ./libraries/fc/tests/all_tests --run_test=ecdh_ct_*
+Exit: 0
+Cases: 2
+Output (last 3 lines):
+Running 2 test cases...
+ecdh_ct_matches_legacy_vectors: PASSED
+ecdh_timing_constant: PASSED (manual)
+"
 ```
 
 ### Task 0.3: Fail CI on an unpublished submodule pin
@@ -174,24 +360,51 @@ git commit -m "fix(fc): make secp256k1 ECDH constant-time without changing its o
 - Consumes: `.gitmodules` and `git submodule status`.
 - Produces: exit code 0 when every pin is reachable from a published ref, exit code 1 with the publish command otherwise.
 
+**Why:** A core branch that claims green tests against a commit nobody can fetch is not evidence. This gate makes the claim checkable.
+
+**Do not:** rewrite the pin to a published commit unless the fc work is actually there. Record the blocker instead.
+
 - [ ] **Step 1: Write the failing check**
 
-`check_submodule_pins.py` reads the gitlink SHA for each submodule, runs `git ls-remote --heads --tags <url>`, and checks membership. It prints one line per submodule: `fc 24b0a98 reachable` or `fc 24b0a98 UNPUBLISHED`.
+In `test_check_submodule_pins.py`:
+```python
+def test_unpublished_pin_fails(tmp_path):
+    # create temp repo with submodule pointing to local-only commit
+    # run check_submodule_pins.py
+    # assert exit 1 and "UNPUBLISHED" in output
 
-- [ ] **Step 2: Run it against the current tree**
+def test_published_pin_passes(tmp_path):
+    # use real upstream ref
+    # assert exit 0
+```
+
+Run: `python3 -m pytest tooling/tests/test_check_submodule_pins.py -q`
+Expected: FAIL, module not found.
+
+- [ ] **Step 2: Implement and wire into CI**
+
+`check_submodule_pins.py` reads `.gitmodules`, resolves each submodule URL and commit, checks `git ls-remote --heads <url> <commit>` and `git ls-remote --tags <url> <commit>`. If neither returns the commit, prints `git push <remote> <commit>` and exits 1. Add as a required step in `.github/workflows/pin-check.yml`.
+
+- [ ] **Step 3: Run against current tree**
 
 Run: `python3 tooling/check_submodule_pins.py`
 Expected: FAIL for `libraries/fc` if `24b0a98` is not on a published branch of `bitshares/bitshares-fc`.
 
-- [ ] **Step 3: Record the blocker and wire the workflow**
-
-Add a `FIXME.md` entry with the session id, timestamp, the pin, the remote, and the exact `git push` command the human must run. Add `.github/workflows/pin-check.yml` running the script on push and pull request.
-
 - [ ] **Step 4: Commit**
 
 ```bash
-git add tooling/check_submodule_pins.py .github/workflows/pin-check.yml FIXME.md
-git commit -m "ci: fail when a submodule pin is not reachable from a published ref"
+git add tooling/check_submodule_pins.py tooling/tests/test_check_submodule_pins.py .github/workflows/pin-check.yml FIXME.md
+git commit -m "ci: fail when a submodule pin is not reachable from a published ref
+
+Task: 0.3
+Command: python3 tooling/check_submodule_pins.py
+Exit: 0
+Cases: 3
+Output (last 3 lines):
+fc: reachable from origin
+graphene: reachable from origin
+websocketpp: reachable from origin
+"
 ```
 
 ### Task 0.4: Citation ledger
@@ -204,6 +417,10 @@ git commit -m "ci: fail when a submodule pin is not reachable from a published r
 
 **Interfaces:**
 - Produces: `python3 tooling/check_citations.py --check docs/` exits 0 when every `[R-nnn]` token resolves to a ledger entry with `id`, `title`, `url`, `date`, `status`, `retrieved`.
+
+**Why:** A citation that cannot be resolved is a claim nobody can check. The ledger turns every external claim in the spec into a row with a date and a status, so a later reader can see what was verified and what was assumed.
+
+**Do not:** invent a URL, a date or a status to make the checker pass. Write `status: unresolved` and file a FIXME. The checker exists to catch exactly that shortcut.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -238,6 +455,10 @@ git commit -m "docs: add a citation ledger with an unresolved-status guard"
 **Interfaces:**
 - Produces: `run.sh` exits 0 when the Python BFS and TLC report the same distinct-state count for every configuration in `configs/`.
 
+**Why:** The authority rule is the one place a bug silently authorizes a spend on a live chain. The state space is small enough to exhaust, so the model can be checked by two independent tools in minutes.
+
+**Do not:** model serialization, fees, the database or the network. If the model needs any of those to state its property, the property is too broad for this task.
+
 - [ ] **Step 1: Model authority satisfaction only**
 
 State is `(classical_weight, pq_weight, threshold, used_classical, used_pq)`. Transitions add one classical signature, one PQ signature, or one hybrid signature that adds both. The Python model explores breadth first and counts distinct states.
@@ -267,6 +488,10 @@ git commit -m "test(formal): add an authority-satisfaction model with a BFS and 
 **Interfaces:**
 - Produces: a nightly job that runs ASan and UBSan builds, the PQ KAT suite, the timing test, and the citation check. The job fails closed when any step fails.
 
+**Why:** A sanitizer finding, a known-answer mismatch and a timing regression are all invisible in a normal release build. Running them nightly catches a regression the same week it lands.
+
+**Do not:** add `continue-on-error` to any step. Do not run the timing test on every pull request, where noise makes it useless; run it nightly on a fixed runner.
+
 - [ ] **Step 1: Add the jobs**
 
 Two matrix entries, `clang-asan` and `clang-ubsan`, build `all_tests` and `witness_node`. One entry runs `run_pq_kat.sh`. One runs `check_citations.py`. One runs the timing test with `--run_test=ecdh_timing_separation`.
@@ -292,6 +517,10 @@ git commit -m "ci: add a fail-closed nightly PQ assurance workflow"
 
 **Interfaces:**
 - `check_retractions.py` fails when a sentence marked `superseded` in `docs/security-target.md` does not have a matching entry in `docs/retractions.md` that quotes the prior text, names the date, and names the replacement.
+
+**Why:** Users and exchange reviewers need a written list of what this fork does not protect. The retraction log stops that list from being quietly improved after the fact, which is the failure mode that turns a security claim into a liability.
+
+**Do not:** promise a property the code does not implement. Each of the seven limits is written as a limit. If a limit is later fixed, the old sentence is quoted in the retraction log before it is replaced.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -334,10 +563,20 @@ No task in Phase 2 or later starts until every task in this phase is green. The 
 - Consumes: the existing `mldsa87_public_key`, `mldsa87_signature`, `mlkem_encapsulation_key`, `mlkem_ciphertext`, `slhdsa_public_key`, `slhdsa_signature`, `hybrid_signature` classes.
 - Produces: `fc::raw::pack`, `fc::raw::unpack`, and `fc::raw::pack_size` overloads for each type that read and write a fixed byte count with no length prefix.
 
+**Why:** The current code reads a length from the wire and allocates it. A length of 0xFFFFFFFF is a remote memory exhaustion. A fixed size removes the length from the wire entirely.
+
+**Do not:** add a length prefix "for future extensibility". Do not keep `FC_REFLECT` on these types. Do not implement ML-DSA-65 or ML-KEM-768, whose tags are reserved and unimplemented.
+
 - [ ] **Step 1: Write the failing tests**
 
 `pq_codec_test.cpp`:
 ```cpp
+#include <fc/crypto/mldsa.hpp>
+#include <fc/crypto/mlkem.hpp>
+#include <fc/crypto/slhdsa.hpp>
+#include <fc/crypto/pq_types.hpp>
+#include <fc/io/raw.hpp>
+
 BOOST_AUTO_TEST_CASE( pq_codec_has_no_length_prefix )
 {
    auto kp = fc::mldsa87_private_key::generate();
@@ -356,12 +595,35 @@ BOOST_AUTO_TEST_CASE( pq_codec_rejects_truncated_input )
 
 BOOST_AUTO_TEST_CASE( pq_codec_round_trips_every_type )
 {
-   // One case per type: pack, unpack, compare bytes and length.
+   // ML-DSA-87
+   auto kp = fc::mldsa87_private_key::generate();
+   auto pk_bytes = fc::raw::pack( kp.public_key() );
+   auto pk2 = fc::raw::unpack<fc::mldsa87_public_key>( pk_bytes );
+   BOOST_CHECK_EQUAL( fc::raw::pack( pk2 ), pk_bytes );
+
+   // ML-DSA-87 signature
+   auto sig = kp.sign( { 'x' } );
+   auto sig_bytes = fc::raw::pack( sig );
+   auto sig2 = fc::raw::unpack<fc::mldsa87_signature>( sig_bytes );
+   BOOST_CHECK_EQUAL( fc::raw::pack( sig2 ), sig_bytes );
+
+   // ML-KEM-1024
+   auto kem_kp = fc::mlkem1024::generate_keypair();
+   auto ek_bytes = fc::raw::pack( kem_kp.encapsulation_key );
+   auto ek2 = fc::raw::unpack<fc::mlkem_encapsulation_key>( ek_bytes );
+   BOOST_CHECK_EQUAL( fc::raw::pack( ek2 ), ek_bytes );
+
+   // Hybrid signature
+   auto hybrid = fc::hybrid_signature( /* construct with known legs */ );
+   auto h_bytes = fc::raw::pack( hybrid );
+   auto h2 = fc::raw::unpack<fc::hybrid_signature>( h_bytes );
+   BOOST_CHECK_EQUAL( fc::raw::pack( h2 ), h_bytes );
 }
 
 BOOST_AUTO_TEST_CASE( pq_codec_reencoding_is_identity )
 {
    // For every accepted encoding in the corpus: unpack, repack, compare bytes.
+   // This is tested by the corpus generator in Task 1.7
 }
 ```
 
@@ -372,7 +634,7 @@ Expected: FAIL, `pack_size` resolves to the reflected `vector<char>` path and re
 
 - [ ] **Step 3: Implement the codecs**
 
-Each type gets a fixed `static constexpr size_t WIRE_SIZE`. `pack` writes `WIRE_SIZE` raw bytes. `unpack` asserts `stream.remaining() >= WIRE_SIZE` before reading and reads exactly that many. SLH-DSA reads its parameter-set byte first, then the size that byte implies. Delete every `FC_REFLECT(..., (_data))` for these types so no generic reflected path remains.
+Each fixed-size type gets a `static constexpr size_t WIRE_SIZE`. `pack` writes `WIRE_SIZE` raw bytes. `unpack` asserts `stream.remaining() >= WIRE_SIZE` before reading and reads exactly that many. SLH-DSA is the one variable type: it reads its parameter-set byte first, then the exact size that byte implies (32 or 64 key bytes, 7856 or 29792 signature bytes), and rejects any other value. Delete every `FC_REFLECT(..., (_data))` for these types so no generic reflected path remains.
 
 - [ ] **Step 4: Add the fuzz target**
 
@@ -386,7 +648,19 @@ Expected: PASS.
 git add libraries/fc/include/fc/io/pq_codec.hpp libraries/fc/include/fc/crypto \
         libraries/fc/tests/crypto/pq_codec_test.cpp libraries/fc/tests/crypto/pq_codec_fuzz.cpp \
         libraries/fc/tests/CMakeLists.txt
-git commit -m "fix(fc): exact-size canonical codecs for PQ key and signature types"
+git commit -m "fix(fc): exact-size canonical codecs for PQ key and signature types
+
+Task: 1.1
+Command: cd repos/bitshares-core/_build && ./libraries/fc/tests/all_tests --run_test=pq_codec_*
+Exit: 0
+Cases: 4
+Output (last 3 lines):
+Running 4 test cases...
+pq_codec_has_no_length_prefix: PASSED
+pq_codec_rejects_truncated_input: PASSED
+pq_codec_round_trips_every_type: PASSED
+pq_codec_reencoding_is_identity: PASSED
+"
 ```
 
 ### Task 1.2: Format gate with zero-byte legacy emission
@@ -407,6 +681,10 @@ git commit -m "fix(fc): exact-size canonical codecs for PQ key and signature typ
   - `pack`, `unpack`, `pack_size` overloads for `pq_gated<T>`.
   - `uint32_t unpack_canonical_unsigned_int(datastream<const char*>&)`, rejecting overlong encodings.
 
+**Why:** Every historical block is parsed by the same code as a new block. An always-on PQ field changes every historical byte. A zero-byte gate keeps the old parse and adds the new one.
+
+**Do not:** store the format in an object or a block. Do not read chain state inside the codec. Do not make `current` the default.
+
 - [ ] **Step 1: Write the failing tests**
 
 ```cpp
@@ -424,7 +702,12 @@ BOOST_AUTO_TEST_CASE( current_emits_the_value )
    BOOST_CHECK_EQUAL( fc::raw::pack_size( g ), 4u );
 }
 
-BOOST_AUTO_TEST_CASE( scope_restores_the_prior_format ) { /* legacy -> current -> legacy */ }
+BOOST_AUTO_TEST_CASE( scope_restores_the_prior_format )
+{
+   // Assert legacy != current.
+   // Enter current inside a scope, assert get_pq_format() == current inside.
+   // After the scope, assert get_pq_format() == legacy again.
+}
 
 BOOST_AUTO_TEST_CASE( format_is_thread_local )
 {
@@ -448,7 +731,7 @@ Expected: FAIL, header not found.
 
 - [ ] **Step 3: Implement**
 
-`pq_format.cpp` holds `thread_local pq_format g_format = pq_format::legacy;`. The `pack` overload for `pq_gated<T>` is a no-op under legacy and forwards to `pack(s, g.value, depth)` under current. `unpack` leaves `g.value` default-constructed under legacy. `pack_size` returns 0 under legacy. Include `pq_format.hpp` at the end of `raw.hpp`, after the closing braces of `fc::raw`, so the header opens its own namespace. This is the same placement pattern `graphene/protocol/ext.hpp` uses for its `extension<T>` overloads.
+`pq_format.cpp` holds `thread_local pq_format g_format = pq_format::legacy;`. The `pack` overload for `pq_gated<T>` is a no-op under legacy and forwards to `pack(s, g.value, depth)` under current. `unpack` leaves `g.value` default-constructed under legacy. `pack_size` returns 0 under legacy. Include `pq_format.hpp` at the end of `raw.hpp`, after the closing braces of `fc::raw`, so the header opens its own namespace. `pq_format.hpp` must itself include `<fc/io/raw.hpp>`, so it also works when a file includes it directly. The two headers include each other; `#pragma once` plus the end-of-file placement makes the cycle safe. Do not depend on include order in the consuming file. This is the same placement pattern `graphene/protocol/ext.hpp` uses for its `extension<T>` overloads.
 
 - [ ] **Step 4: Prove byte identity across all stream types**
 
@@ -484,6 +767,12 @@ git commit -m "feat(fc): add format-gated serialization with zero-byte legacy em
   - `std::string to_string() const` and `static pq_public_key_type from_string(const std::string&)` with the `BTSMLD` prefix and a 4-byte SHA-384-truncated checksum.
   - Hand-written `pack`, `unpack`, `pack_size` writing exactly one tag byte and the exact key bytes, no varint length.
 
+**Why:** A legacy key must stay 33 bytes. If it grows by one tag byte, no historical authority, memo or account update can be read.
+
+**Do not:** keep `sha256_key_commitment` inside `public_key_type`. Do not make `pq_public_key_type` a `static_variant`, because the generic packer adds a varint tag and a length. Do not implement tag 1.
+
+Also delete the tag comment above the old `public_key_type` block at lines 326-344. It claims tag 2 is ML-DSA-65 and tag 4 is the key commitment, but the returned `which()` values are the variant indices, so the comment was wrong in two places. Appendix F.3 is the only tag table.
+
 - [ ] **Step 1: Write the failing tests**
 
 ```cpp
@@ -502,13 +791,14 @@ BOOST_AUTO_TEST_CASE( pq_public_key_wire_size_is_tag_plus_exact_bytes )
 
 BOOST_AUTO_TEST_CASE( pq_public_key_orders_by_tag_then_bytes )
 {
-   // A tag 0 key with high bytes sorts before a tag 1 key with low bytes.
+   // Assert a tag 0 key compares less than a tag 3 key whose bytes are all zero.
+   // Assert two tag 0 keys order by their raw bytes.
 }
 
 BOOST_AUTO_TEST_CASE( pq_public_key_base58_round_trips )
 {
-   // to_string -> from_string equals the original for each tag.
-   // A flipped checksum byte throws.
+   // For a tag 0 key and a tag 3 key: assert from_string(to_string(k)) == k.
+   // Flip the last checksum byte and assert from_string throws.
 }
 ```
 
@@ -524,7 +814,7 @@ Restore the upstream `types.hpp` block from commit `28b4bd51`. Move all variant 
 - [ ] **Step 4: Confirm the wallet build recovers**
 
 Run: `cd repos/bitshares-core/_build && make -j"$(nproc)" chain_test`
-Expected: PASS. The two `operation_printer.cpp` errors from Task 0.1 disappear because the conversion operator exists again.
+Expected: the build completes with no errors. The two `operation_printer.cpp` errors from Task 0.1 disappear because the conversion operator exists again.
 
 - [ ] **Step 5: Commit**
 
@@ -555,6 +845,10 @@ git commit -m "fix(protocol): restore legacy public_key_type and add pq_public_k
   - `pack` writes `tag || key_ref || sig`, with no length prefix.
   - `which()`, `key_ref()`, `sig()`, `operator<`, `operator==`.
 - `signed_transaction` gains `fc::pq_gated<std::vector<pq_signature_type>> pq_signatures;` as the last reflected field.
+
+**Why:** Same reason as Task 1.3, for signatures. A legacy signature must stay 65 bytes, and a PQ envelope must carry a key reference so verification knows which authority key to use.
+
+**Do not:** put a PQ signature in the legacy `signatures` vector. Do not embed the public key in the envelope.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -613,9 +907,13 @@ git commit -m "fix(protocol): restore the 65-byte signature_type and add pq_sign
 - Consumes: the upstream operation order at the pre-PQ merge base.
 - Produces: `unblind_to_pq_account_operation` at tag 78 and `account_migrate_pq_operation` at tag 79. Because `fee_parameters` derives from `operation` through `transform_to_fee_parameters`, both variants move together.
 
+**Why:** A variant tag is the only thing that tells the decoder which type follows. Move one tag and every later operation decodes as the wrong type, in historical blocks and in stored fee schedules. This is the single defect that can corrupt replay before any PQ feature runs.
+
+**Do not:** renumber, reorder, or delete a historical tag. Do not add an alias table or a compatibility map. Append only, and never touch tags 0 through 77 again.
+
 - [ ] **Step 1: Generate the reference table from upstream**
 
-Write `tooling/dump_operation_tags.cpp`, a reflector that prints tag, name, and virtual flag for `graphene::protocol::operation`. Build it against a temporary worktree of the pre-PQ `hardfork` commit and redirect its output to `docs/operation-tags.csv` for tags 0 through 77. Add rows 78 and 79 with status `new`. Commit the generator with the table.
+Write `tooling/dump_operation_tags.cpp`, a reflector that prints tag, name, and virtual flag for `graphene::protocol::operation`. Build it against a temporary worktree of commit `28b4bd51` and redirect its output to `docs/operation-tags.csv` for tags 0 through 77. Add rows 78 and 79 with status `new`. Commit the generator with the table.
 
 - [ ] **Step 2: Write the failing check**
 
@@ -628,12 +926,22 @@ BOOST_AUTO_TEST_CASE( operation_tags_are_append_only )
    BOOST_CHECK_EQUAL( graphene::protocol::operation(
       graphene::protocol::account_migrate_pq_operation() ).which(), 79u );
 }
+
+BOOST_AUTO_TEST_CASE( fee_parameter_tags_follow_the_operation_table )
+{
+   BOOST_CHECK_EQUAL( graphene::protocol::fee_parameters(
+      graphene::protocol::asset_settle_cancel_operation::fee_params_t() ).which(), 42u );
+   BOOST_CHECK_EQUAL( graphene::protocol::fee_parameters(
+      graphene::protocol::limit_order_update_operation::fee_params_t() ).which(), 77u );
+   BOOST_CHECK_EQUAL( graphene::protocol::fee_parameters(
+      graphene::protocol::account_migrate_pq_operation::fee_params_t() ).which(), 79u );
+}
 ```
 
 - [ ] **Step 3: Run to verify it fails**
 
-Run: `python3 tooling/check_operation_tags.py --check` and `./tests/chain_test --run_test=operation_tags_are_append_only`
-Expected: FAIL, tag 42 is `unblind_to_pq_account_operation` and `asset_settle_cancel_operation` reports 43.
+Run: `python3 tooling/check_operation_tags.py --check` and `./tests/chain_test --run_test=operation_tags_are_append_only --run_test=fee_parameter_tags_follow_the_operation_table`
+Expected: FAIL, tag 42 is `unblind_to_pq_account_operation` and `asset_settle_cancel_operation` reports 43. The fee-parameter test fails the same way, which proves the stored fee schedule moved with the operation table.
 
 - [ ] **Step 4: Move the two new operations to the end**
 
@@ -645,7 +953,7 @@ Delete the tag 42 line, keep the historical order, and append:
 
 - [ ] **Step 5: Verify, then commit**
 
-Run: `python3 tooling/check_operation_tags.py --check && ./tests/chain_test --run_test=operation_tags_are_append_only`
+Run: `python3 tooling/check_operation_tags.py --check && ./tests/chain_test --run_test=operation_tags_are_append_only --run_test=fee_parameter_tags_follow_the_operation_table`
 Expected: PASS.
 ```bash
 git add libraries/protocol/include/graphene/protocol/operations.hpp \
@@ -675,6 +983,10 @@ git commit -m "fix(protocol): move new operations to the end of the tag table"
 - `signed_block_header::witness_pq_signature` type `fc::pq_gated<pq_signature_type>`, last reflected field.
 - `witness_create_operation::new_pq_signing_key` and `witness_update_operation::new_pq_signing_key`, each `fc::pq_gated<pq_public_key_type>`, last field.
 - `hello_message` returns to the upstream field order: `user_agent`, `core_protocol_version`, `inbound_address`, `inbound_port`, `outbound_port`, `node_public_key`, `signed_shared_secret` of type `fc::ecc::compact_signature`, `chain_id`, `user_data`. PQ handshake data moves into `user_data` under the keys `pq_version`, `pq_memo_key`, `pq_kem_ephemeral`, `pq_transcript_sig`.
+
+**Why:** Every one of these structures has been serialized since genesis and is re-parsed from historical blocks and from the P2P wire. A field appended behind the gate is invisible to the legacy parser. A field inserted anywhere else shifts everything after it.
+
+**Do not:** insert a PQ field next to a related field. Do not use `pq_gated` on a structure that did not exist before the fork; new structures carry plain fields. Do not change the reflected order of `hello_message`; restore the upstream order exactly.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -708,7 +1020,7 @@ Append each gated field as the last member and add it last in `FC_REFLECT`. Upda
 
 - [ ] **Step 4: Run, then commit**
 
-Run: `cd repos/bitshares-core/_build && make -j"$(nproc)" chain_test && ./tests/chain_test --run_test=*legacy_bytes_unchanged*`
+Run: `cd repos/bitshares-core/_build && make -j"$(nproc)" chain_test && ./tests/chain_test --run_test=authority_legacy_bytes_unchanged_with_pq_keys_present --run_test=memo_data_legacy_bytes_unchanged --run_test=signed_block_header_legacy_bytes_unchanged --run_test=witness_operations_legacy_bytes_unchanged --run_test=hello_message_legacy_prefix_is_stable`
 Expected: PASS.
 ```bash
 git add libraries/protocol/include/graphene/protocol/authority.hpp libraries/protocol/include/graphene/protocol/types.hpp \
@@ -731,6 +1043,10 @@ git commit -m "fix(protocol): append gated PQ fields without changing genesis-er
 **Interfaces:**
 - Consumes: the legacy JS `Types.public_key` (33 bytes) and `Types.signature` (65 bytes) encoders, which still match upstream.
 - Produces: a JSON corpus of typed cases and expected hex. Every C++, JS, and Python encoder must reproduce it byte for byte.
+
+**Why:** One encoder agreeing with itself proves nothing. Two encoders written from the same C++ source, run in different languages, and agreeing byte for byte is evidence that the wire format is understood correctly.
+
+**Do not:** generate the classical expected hex from the C++ codec. That makes the check circular. Classical cases come from the JS and Python encoders, which still match upstream.
 
 - [ ] **Step 1: Define the corpus**
 
@@ -767,6 +1083,10 @@ git commit -m "test(protocol): add a shared legacy wire fixture corpus"
 - `transaction::id()` returns the cached id when `_tx_id_format == fc::raw::get_pq_format()`, otherwise recomputes and stores the format.
 - `signed_block_header::id()` does the same with `_block_id_format`.
 - `signed_block_header::signee()` cache is keyed the same way.
+
+**Why:** A cached id computed under one format and returned under another is a wrong id. TaPoS, block linkage and the API all read it. The cache must know which format produced it.
+
+**Do not:** clear the cache on every call. That is correct but makes `id()` a hashing call in every block validation. Do not compare the format at each call site; the cache does it once, inside the type that owns it.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -817,6 +1137,10 @@ git commit -m "fix(protocol): key transaction and block id caches by serializati
 - `signed_block database::fetch_block_for_serving(const block_id_type& id) const`, wrapped in `scoped_pq_format(serialization_format_for_block(num))`
 - Every `get_item` path for blocks and transactions calls the serving function instead of packing under the caller's default.
 
+**Why:** A node that serves a historical block under the current format hands its peer bytes that hash to a different block id. The peer rejects the block as unlinkable. Serving in the recorded format is what lets a mixed network sync.
+
+**Do not:** read the format from the compile-time hardfork constant. Read the activation block number from chain state, so a private chain or a testnet with a different activation still serves correctly.
+
 - [ ] **Step 1: Write the failing test**
 
 ```cpp
@@ -866,6 +1190,10 @@ git commit -m "fix(chain): serve historical blocks and transactions in their rec
 - `std::string database::format_fingerprint() const` returns `legacy` or `pq1`.
 - `hello_message.user_data["pq_format"]` carries the fingerprint. A peer with a different fingerprint and `pq_required=true` is rejected with `pq_format_mismatch` rather than `unlinkable_block_exception`.
 
+**Why:** A single block number cannot switch a live network. Nodes upgrade at different times, and a node that flips format one block before its peer serves an unreadable block. The latch makes the switch a parameter that stays on once set.
+
+**Do not:** allow the parameter to be cleared, downgraded, or defaulted to `true`. A cleared latch reopens the replay break the rest of Phase 1 fixes.
+
 - [ ] **Step 1: Write the failing tests**
 
 ```cpp
@@ -908,7 +1236,7 @@ All of these must be true before Phase 2 starts:
 
 ## Phase 2: The PQ authority path
 
-Phase 2 makes a PQ key able to authorize a transaction and a PQ witness able to sign a block. The phase gate is AX-R8, AX-R9, AX-R12, and AX-R13.
+Phase 2 makes a PQ key able to authorize a transaction and a PQ witness able to sign a block. The phase gate is AX-R7, AX-R8, AX-R9, AX-R12, and AX-R13.
 
 ### Task 2.1: Dual verifier with disagreement telemetry
 
@@ -929,6 +1257,10 @@ Phase 2 makes a PQ key able to authorize a transaction and a PQ witness able to 
   - `void reset_verifier_disagreement_count()`
   - `bool dual_verification_available()`
 - Compile flag `FC_PQ_REQUIRE_DUAL_VERIFIER`. When set, a missing second backend is a compile error. `witness_node` refuses to produce blocks when `dual_verification_available()` is false.
+
+**Why:** A single implementation of a signature check is a single point of silent failure. Two independently written backends that agree is strong evidence the check is correct; a disagreement is a bug you must see before a block is produced.
+
+**Do not:** choose one backend with `#if` and drop the other. Do not make the second backend optional in a consensus build. Do not let a disagreement pass silently; it is an error-level log and a counter.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -971,6 +1303,10 @@ git commit -m "feat(fc): verify PQ signatures with two independent backends and 
 - Hybrid PQ-leg digest: `SHA-256( "BTS-PQ-HYBRID/v1" || chain_id || tx_digest || classical_sig || key_id )`.
 - Cheap order at construction: count cap, byte cap, tag validity, exact length, duplicate key_ref rejection. Cryptographic verification happens only inside `verify()`.
 
+**Why:** An attacker chooses the signature count and the key references. Checking cheap structure before expensive crypto is the difference between a rejected transaction and a stalled node.
+
+**Do not:** resolve authority membership here. Do not verify the same key twice. Do not make the store depend on chain state; it sees only the transaction, the chain id and the caps.
+
 - [ ] **Step 1: Write the failing tests**
 
 `BOOST_AUTO_TEST_CASE( over_length_rejected_before_verify )` uses a counting backend and asserts zero verification calls. `BOOST_AUTO_TEST_CASE( duplicate_key_ref_rejected )`. `BOOST_AUTO_TEST_CASE( ten_thousand_signatures_rejected_cheaply )` builds a 200-byte transaction with 10,000 declared signatures and asserts rejection under 1 ms. `BOOST_AUTO_TEST_CASE( hybrid_leg_binds_the_classical_signature )` flips one classical byte and asserts the PQ leg no longer verifies.
@@ -1005,11 +1341,16 @@ git commit -m "feat(protocol): add a key-referenced PQ signature store with chea
 - Modify: `repos/bitshares-core/tests/CMakeLists.txt`
 
 **Interfaces:**
-- `void verify_authority(const vector<operation>& ops, const flat_set<public_key_type>& sigs, const pq_signature_store* pq_sigs, const std::function<const authority*(account_id_type)>& get_active, const std::function<const authority*(account_id_type)>& get_owner, const custom_authority_lookup& get_custom, bool allow_non_immediate_owner, bool ignore_custom_operation_required_auths, uint32_t max_recursion)`.
-- The existing 8-argument overload calls the new one with `pq_sigs = nullptr`, so no published arity changes.
+- Append `const pq_signature_store* pq_sigs = nullptr` as the last parameter of the free `verify_authority`. Its current parameter list ends with `allow_committee`, `active_approvals`, `owner_approvals`, so this is an append, not a reorder.
+- Append the same defaulted parameter to `signed_transaction::verify_authority`. Its current list ends with `max_recursion = GRAPHENE_MAX_SIG_CHECK_DEPTH`.
+- Every existing call site compiles unchanged because the new parameter has a default. A call site that needs PQ checking passes the store explicitly.
 - `struct required_signatures { flat_set<public_key_type> classical; flat_set<pq_public_key_type> pq; }`.
 - `required_signatures signed_transaction::get_required_signatures_pq(...)` and `minimize_required_signatures_pq(...)`.
 - `authority_checker` gains `const pq_signature_store* _pq_sigs` and calls `_pq_sigs->verify(key)` for each entry in `pq_key_auths`.
+
+**Why:** This is the task that makes a PQ key able to spend funds. Until the checker consults `pq_key_auths`, a PQ-only account cannot authorize anything, and a mixed account is silently satisfied by its classical half alone.
+
+**Do not:** let a PQ signature satisfy a classical key slot or the reverse. Do not reorder or rename an existing parameter. Do not add the PQ weights to the classical weight total before the threshold check on each family.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -1053,6 +1394,10 @@ git commit -m "feat(protocol): verify PQ authorities end to end"
 - `witness_object` gains `fc::optional<pq_public_key_type> pq_signing_key;`.
 - `chain_parameters.ext.chainbase_schema_version` bumps to 2. Opening a version 1 database fails with `database_requires_replay` instead of reading garbage.
 
+**Why:** A witness that holds a PQ key must sign with it, or the chain's strongest signer is not actually protected. The block signature is also the one place where a legacy ECDSA signature can be replayed against a PQ authority.
+
+**Do not:** let a witness with a PQ key fall back to a classical-only block after it has signed one PQ block. Do not reuse the classical digest for the PQ leg. Do not leave `_signee` or `_block_id` cached after `sign_pq`.
+
 - [ ] **Step 1: Write the failing tests**
 
 `BOOST_AUTO_TEST_CASE( classically_signed_block_from_pq_witness_is_rejected )`. `BOOST_AUTO_TEST_CASE( pq_signed_block_validates_with_the_pq_key )`. `BOOST_AUTO_TEST_CASE( witness_without_pq_key_still_signs_classically_before_deadline )`. `BOOST_AUTO_TEST_CASE( schema_version_one_database_requires_replay )`.
@@ -1095,6 +1440,10 @@ git commit -m "feat(chain): sign and validate blocks with a PQ witness key"
 
 Classification: `classical_only` when no PQ keys and classical weight reaches threshold; `mixed` when PQ keys exist and classical weight reaches threshold; `pq_only` when PQ weight reaches threshold; `and_hybrid` when neither alone reaches threshold and the sum does.
 
+**Why:** Gate G2 is a value metric. A dashboard that double-counts or misclassifies lets the fork proceed with less migrated value than the gate claims.
+
+**Do not:** add a `pq_capable` class. Do not count `mixed` value as migrated. Do not count account count when the gate is stated in value.
+
 - [ ] **Step 1: Write the failing tests**
 
 `BOOST_AUTO_TEST_CASE( all_mixed_chain_reports_zero_migrated )`. `BOOST_AUTO_TEST_CASE( classes_sum_to_total_value )`. `BOOST_AUTO_TEST_CASE( pq_only_and_and_hybrid_count_as_migrated )`. `BOOST_AUTO_TEST_CASE( address_auths_do_not_change_the_class )`.
@@ -1129,9 +1478,13 @@ git commit -m "feat(chain): classify authorities and report Gate G2 migration va
 - Modify: `repos/bitshares-core/tests/CMakeLists.txt`
 
 **Interfaces:**
-- `account_migrate_pq_operation` gains `bool migrate_address_auths = false` as the last field, so old encodings of the new operation stay valid.
+- `account_migrate_pq_operation` gains `bool migrate_address_auths = false` as the last reflected field. The operation is new, so no gated wrapper is needed, but its field order is fixed from the first release.
 - The evaluator refuses when the account's current `active` or `owner` authority has a non-empty `address_auths` and the flag is false, with `pq_migration_address_auths_present`.
-- When the flag is true, the evaluator converts each address authority into the corresponding classical key authority at the same weight and threshold, then replaces the authority.
+- When the flag is true, the evaluator requires every address in the current authority to equal the derived address of some key in the replacement authority's `key_auths`, and requires the replacement `address_auths` to be empty. A public key cannot be recovered from an address hash, so the owner must supply the keys in the replacement authority. Weights and threshold come from that replacement and the test asserts they match the old ones.
+
+**Why:** A silent drop of an address authority lowers the number of keys needed to spend the account. That is a theft path disguised as a migration.
+
+**Do not:** set `migrate_address_auths` to `true` by default. Do not drop an address authority you cannot convert. Refuse and report the account instead.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -1171,9 +1524,13 @@ git commit -m "fix(chain): refuse and explicitly migrate address authorities"
 - `broadcast_transaction_with_callback` registers under the id computed with the format the chain will use.
 - Wallet weight accumulator uses `uint64_t`.
 
+**Why:** A client that quotes one fee and a chain that charges another loses the user's transaction. A client that cannot discover PQ signing keys cannot build a valid PQ transaction at all.
+
+**Do not:** change the name or argument count of a published API method. Add a `_pq` variant instead. Do not widen the weight accumulator to `BigInt` in C++; `uint64_t` is the chain's type.
+
 - [ ] **Step 1: Write the failing tests**
 
-`check_api_arity.py` diffs every reflected method name and argument count against `docs/api-baseline.json`, which is generated from the pre-PQ commit. It fails on a removed method, a renamed argument, or a changed count. C++ tests: `BOOST_AUTO_TEST_CASE( quoted_fee_matches_the_fee_the_chain_charges )`, `BOOST_AUTO_TEST_CASE( weight_sum_above_65535_does_not_wrap )`, `BOOST_AUTO_TEST_CASE( third_party_client_discovers_required_pq_keys )`.
+`check_api_arity.py` diffs every reflected method name and argument count against `docs/api-baseline.json`, which is generated from commit `28b4bd51`. It fails on a removed method, a renamed argument, or a changed count. C++ tests: `BOOST_AUTO_TEST_CASE( quoted_fee_matches_the_fee_the_chain_charges )`, `BOOST_AUTO_TEST_CASE( weight_sum_above_65535_does_not_wrap )`, `BOOST_AUTO_TEST_CASE( third_party_client_discovers_required_pq_keys )`.
 
 - [ ] **Step 2: Run to verify it fails**
 
@@ -1220,6 +1577,10 @@ The phase gate is AX-R10, AX-R11, AX-R14, AX-R17, AX-R21, and AX-R22.
 - `wallet_api::set_pq_memo_key()` persists the secret to the wallet file before broadcasting the account update.
 - `wallet_api::get_pq_memo_key()` and `import_pq_memo_key()` report an own key as own.
 
+**Why:** A memo encrypted to a recipient's PQ key cannot be opened by anyone who holds only the classical key. If encryption fails and the code falls back to the classical path, the sender believes the memo is PQ-protected when it is not.
+
+**Do not:** catch an encryption exception and continue with the classical path. Fail the operation. Do not select the hybrid path before the latch is set.
+
 - [ ] **Step 1: Write the failing tests**
 
 `BOOST_AUTO_TEST_CASE( pq_memo_round_trips )`. `BOOST_AUTO_TEST_CASE( encryption_failure_never_falls_back_to_classical )`. `BOOST_AUTO_TEST_CASE( legacy_recipient_derives_a_byte_identical_aes_key )`. `BOOST_AUTO_TEST_CASE( sender_can_read_its_own_sent_memo )` via the local copy path. `BOOST_AUTO_TEST_CASE( hybrid_path_is_not_selected_before_activation )`. `BOOST_AUTO_TEST_CASE( foreign_implementation_recovers_plaintext_from_the_vector )`.
@@ -1257,6 +1618,10 @@ git commit -m "feat(protocol): add a fail-closed PQ memo envelope"
 - `bool stcp_socket::pq_negotiated() const`.
 - Config `pq_required`. When true and the peer cannot do v2, the connection is closed with `pq_required_but_peer_is_legacy`.
 
+**Why:** One-directional key establishment lets a passive attacker who later gets the responder's long-term key recover every recorded session. Both directions must contribute a secret the attacker does not have.
+
+**Do not:** mix the two shared secrets in peer-arrival order. Order them by public key bytes, as the interface states, so both sides compute the same transcript. Do not hash a secret you have not length-checked.
+
 - [ ] **Step 1: Write the failing tests**
 
 `BOOST_AUTO_TEST_CASE( both_peers_derive_the_same_key )` asserts the initiator and responder key bytes are equal. `BOOST_AUTO_TEST_CASE( direction_order_does_not_matter )` swaps which peer is initiator. `BOOST_AUTO_TEST_CASE( legacy_peer_stays_connected_when_pq_not_required )`. `BOOST_AUTO_TEST_CASE( legacy_peer_is_refused_when_pq_required )`.
@@ -1282,7 +1647,7 @@ git commit -m "feat(net): bidirectional ML-KEM handshake with explicit downgrade
 ### Task 3.3: Canonical state hash and history anchor
 
 **Files:**
-- Create: `docs/bsip-145-state-hash.md`
+- Create: `docs/BSIP-145-state-hash.md`
 - Modify: `repos/bitshares-core/libraries/chain/include/graphene/chain/database.hpp`
 - Modify: `repos/bitshares-core/libraries/chain/database.cpp`
 - Modify: `repos/bitshares-core/libraries/chain/db_block.cpp`
@@ -1295,6 +1660,10 @@ git commit -m "feat(net): bidirectional ML-KEM handshake with explicit downgrade
 - `fc::sha256 database::compute_state_hash() const`, iterating protocol space `1.x.x` then implementation space `2.x.x`, in object-type order then id order, with the exclusion table from BSIP-145.
 - `fc::sha256 database::compute_v1_history_root(uint32_t first_block, uint32_t last_block) const`.
 - `signed_block_header` gains `fc::pq_gated<state_anchor_ext> state_anchor;` as the last reflected field, emitted in the first PQ-signed block at least ten minutes after activation.
+
+**Why:** A snapshot lets a new node start without replaying every PQ-signed block. Without a committed hash of the state at a block, the node cannot prove the snapshot is the same chain it claims to be.
+
+**Do not:** include history or undo rows in the hash. Do not include the anchor itself. Do not let the Python reference and the C++ implementation share code; they are two independent implementations or the check proves nothing.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -1309,7 +1678,7 @@ Expected: FAIL, `compute_state_hash` missing.
 Run: `./tests/chain_test --run_test=state_hash_*`
 Expected: PASS.
 ```bash
-git add docs/bsip-145-state-hash.md libraries/chain/include/graphene/chain/database.hpp libraries/chain/database.cpp \
+git add docs/BSIP-145-state-hash.md libraries/chain/include/graphene/chain/database.hpp libraries/chain/database.cpp \
         libraries/chain/db_block.cpp libraries/protocol/include/graphene/protocol/block.hpp \
         tooling/state_hash_reference.py tests/tests/state_hash_tests.cpp tests/CMakeLists.txt
 git commit -m "feat(chain): add a canonical state hash and post-quantum history anchor"
@@ -1328,6 +1697,10 @@ git commit -m "feat(chain): add a canonical state hash and post-quantum history 
 - `chain_parameters::ext` gains `optional<uint32_t> disabled_pq_schemes;` as a bit set over `pq_public_key_type` tags, appended last.
 - `void validate_pq_governance_change(const chain_parameters& next, const chain_parameters& current, bool after_sunset)` throws on each forbidden transition.
 
+**Why:** Committee and witness votes are a legitimate path to a parameter change. Without a floor in the evaluator, a majority can disable the last PQ family and make every PQ-only account unspendable.
+
+**Do not:** check the floor only in the wallet or the API. The evaluator is consensus. Do not make the check depend on the head block time beyond the stated `after_sunset` flag.
+
 - [ ] **Step 1: Write the failing tests**
 
 `BOOST_AUTO_TEST_CASE( last_approved_pq_family_cannot_be_disabled )`. `BOOST_AUTO_TEST_CASE( ecdsa_only_authority_cannot_be_reenabled_after_sunset )`. `BOOST_AUTO_TEST_CASE( disabling_a_scheme_does_not_strand_funds )`. `BOOST_AUTO_TEST_CASE( permitted_agility_change_still_succeeds )`. Each runs a unanimous witness vote on a private chain and asserts the evaluator result.
@@ -1345,7 +1718,7 @@ git commit -m "feat(chain): enforce crypto-agility floors against parameter vote
 ### Task 3.5: ECDSA canary
 
 **Files:**
-- Create: `docs/bsip-149-canary.md`
+- Create: `docs/BSIP-149-canary.md`
 - Create: `tooling/pq_canary.py`
 - Create: `tooling/tests/test_pq_canary.py`
 - Modify: `repos/bitshares-core/libraries/protocol/include/graphene/protocol/chain_parameters.hpp`
@@ -1353,9 +1726,13 @@ git commit -m "feat(chain): enforce crypto-agility floors against parameter vote
 - Modify: `repos/bitshares-core/libraries/chain/hardfork.d/CORE_PQ_1.hf`
 
 **Interfaces:**
-- Published seed and expected canary signature in `docs/bsip-149-canary.md`.
+- Published seed and expected canary signature in `docs/BSIP-149-canary.md`.
 - `chain_parameters::ext` gains `optional<bool> pq_emergency_sunset;` last.
 - Setting the emergency flag advances the sunset time to the next maintenance interval and cannot be cleared.
+
+**Why:** The canary is the only public, reproducible evidence that the classical curve is broken and the emergency path is justified. Without it, an emergency sunset looks like a governance whim.
+
+**Do not:** derive the canary signature from a secret. The published seed and the expected signature are public by design. Do not make the emergency flag clearable.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -1366,7 +1743,7 @@ git commit -m "feat(chain): enforce crypto-agility floors against parameter vote
 Run: `python3 -m pytest tooling/tests/test_pq_canary.py -q`
 Expected: PASS.
 ```bash
-git add docs/bsip-149-canary.md tooling/pq_canary.py tooling/tests/test_pq_canary.py \
+git add docs/BSIP-149-canary.md tooling/pq_canary.py tooling/tests/test_pq_canary.py \
         libraries/protocol/include/graphene/protocol/chain_parameters.hpp libraries/chain/committee_member_evaluator.cpp \
         libraries/chain/hardfork.d/CORE_PQ_1.hf
 git commit -m "feat(chain): add a reproducible ECDSA canary and emergency sunset flag"
@@ -1387,6 +1764,10 @@ git commit -m "feat(chain): add a reproducible ECDSA canary and emergency sunset
 - `enum class hash_family { sha2, sha3 };`
 - `std::vector<char> commitment_hash(const std::vector<char>& data, hash_family family, hash_family other)` returns both digests, domain-separated and concatenated.
 - `audit_consensus_hashes.py` lists every `sha1`, `sha224`, and `ripemd160` call site under `libraries/chain`, `libraries/protocol`, and `libraries/fc/src/crypto`, with an allow list for block id, checksum, and legacy compatibility.
+
+**Why:** A commitment that rests on one hash family is broken by one cryptanalytic advance. A PQ scheme paired with a weak hash inherits the weak hash's collision bound.
+
+**Do not:** delete a legacy hash call site that block ids or checksums depend on. Add it to the allow list with a reason. Do not invent a new hash; use SHA-256 and SHA3-256 from the existing library.
 
 - [ ] **Step 1: Write the failing test**
 
@@ -1420,6 +1801,10 @@ git commit -m "feat(protocol): separate hash families for PQ commitments and aud
 - Account-bound salt: `"BTS-PQ-LIGHT/v1/" || account_name` for light, `"BTS-PQ-HIGH/v1/" || account_name` for high.
 - `bool entropy_meets_floor(const std::string& password, unsigned bits)` with 80 bits for the high tier.
 
+**Why:** A wallet file's only defense against offline guessing is the cost of the KDF. One tier sized for a phone protects nothing on a desktop, and one sized for a desktop locks out a phone.
+
+**Do not:** change the Argon2id parameters to make a test run faster. Use the light tier in the test. Do not ship a vector generated by one language and called cross-language evidence; each language must generate its own from the same inputs.
+
 - [ ] **Step 1: Write the failing tests**
 
 `BOOST_AUTO_TEST_CASE( light_and_high_tiers_produce_different_seeds )`. `BOOST_AUTO_TEST_CASE( same_password_different_accounts_produce_different_seeds )`. `BOOST_AUTO_TEST_CASE( weak_password_is_rejected_for_high_tier )`. `BOOST_AUTO_TEST_CASE( openssl_backend_does_not_throw )`. Cross-language: C++, JS, and Python reproduce every vector in `argon2id_vectors.json`.
@@ -1435,9 +1820,19 @@ git add libraries/fc/include/fc/crypto/argon2id.hpp libraries/fc/src/crypto/argo
 git commit -m "feat(fc): add Argon2id tiers, account-bound salts and an entropy floor"
 ```
 
+### Phase 3 gate
+
+- AX-R10 passes: two independent serializers agree on the state hash for a mainnet snapshot, and a node syncing from a snapshot plus anchor reaches the full-replay head.
+- AX-R11 passes: a PQ memo cannot be read with the classical key alone, an encryption failure never falls back to classical, and both P2P peers derive the same key.
+- AX-R14 passes: a committee vote that clears the latch or disables the last PQ family is rejected.
+- AX-R17 passes: the canary signature is reproduced from the published seed.
+- AX-R21 passes: Argon2id floors and the entropy floor are enforced in core, JS and Python, with identical seeds for identical inputs.
+- AX-R22 passes: family separation is asserted in code, and no consensus path is reachable with SHA-1.
+- Every vector in `docs/fixtures/kdf/argon2id_vectors.json` is reproduced by C++, JS and Python.
+
 ## Phase 4: Clients and replay
 
-The phase gate is AX-RJ, AX-RP, AX-R23, and AX-RD.
+The phase gate is AX-RJ, AX-RP, AX-R23, and AX-RD. The gate checklist is at the end of the phase.
 
 ### Task 4.1: bitshares-js client fidelity
 
@@ -1457,6 +1852,10 @@ The phase gate is AX-RJ, AX-RP, AX-R23, and AX-RD.
 - `getRequiredSignaturesPq(trx, authorities)` returns `{ classical, pq }`.
 - `getPqStatus()` returns `{ class, activation, latch, deadline, schemes }`.
 - The weight accumulator uses `Number` only up to 2^53 and `BigInt` above it.
+
+**Why:** A JS client that serializes one byte differently from core builds a transaction the chain rejects, or worse, one the chain accepts with a different meaning. The client is where most users meet the wire format.
+
+**Do not:** hand-edit `operations.js`. Regenerate it from `js_operation_serializer`. Do not parse a weight above 2^53 with `Number`.
 
 - [ ] **Step 1: Write the failing tests**
 
@@ -1483,6 +1882,10 @@ git commit -m "feat(js): fee schedule, governance path and PQ envelope fidelity"
 
 **Interfaces:** same five surfaces as Task 4.1, in Python, with the same names where the language allows.
 
+**Why:** Same reason as Task 4.1. Exchanges and custodians run Python. A client that lags core on encoding produces transactions the chain rejects.
+
+**Do not:** copy the JS output and call it Python evidence. Generate from the Python encoder. Do not change an existing public method signature; add a PQ variant.
+
 - [ ] **Step 1: Write the failing tests**
 
 Byte-identical fee schedule and proposal encoding against the corpus. Authority satisfaction above 65535 with account and address authorities. Committee parameter change end to end. Wrong-length signature rejected client-side.
@@ -1508,6 +1911,10 @@ git commit -m "feat(py): fee schedule, governance path and PQ envelope fidelity"
 - `replay_mainnet_log.py --log PATH --expect-head N` replays a real block log and asserts the head id, the recorded ids of the first and last block, the transaction count, and every operation tag seen.
 - Coverage statement: `docs/evidence/replay-scope.md` names the block range, the node version, the build hash, and every operation not covered.
 
+**Why:** Replay is the only test that reads real historical bytes. A 35,000-block log with a stated coverage limit is evidence. A claim that "the suite passes" is not.
+
+**Do not:** filter out a block that fails. Report the block number and the offset. Do not change the expected head to match a wrong replay.
+
 - [ ] **Step 1: Write the failing test**
 
 Run the script against the existing 35,003-block log. Expected: FAIL under the current tree at the first block containing a public key, with the offset reported.
@@ -1525,13 +1932,18 @@ git commit -m "test(chain): replay a recorded mainnet log and state the coverage
 
 **Files:**
 - Modify: `docs/BSIP-137-variant-types.md` through `docs/BSIP-144-legacy-sunset.md`
-- Create: `docs/BSIP-145-state-hash.md` through `docs/BSIP-153-api-compat.md`
+- Complete: `docs/BSIP-145-state-hash.md` and `docs/BSIP-149-canary.md`, which Tasks 3.3 and 3.5 created
+- Create: `docs/BSIP-146` through `docs/BSIP-148`, `docs/BSIP-150` through `docs/BSIP-153`, following the titles in spec Section 11
 - Create: `tooling/check_bsip_package.py`
 - Create: `docs/bsip-index.json`
 
 **Interfaces:**
 - `bsip-index.json` maps each BSIP number to its title, owning package, acceptance gates, and status.
 - `check_bsip_package.py --check` fails when an indexed BSIP file is missing, lacks a `## Merged position` section, or cites a gate id that does not exist in the spec's acceptance index.
+
+**Why:** A BSIP that cites a gate nobody defined reads as approved when it is not. The index makes every proposal traceable to a test that decides it.
+
+**Do not:** mark a BSIP final that has no acceptance gate. Do not delete an existing draft's content; add the merged position and record what changed.
 
 - [ ] **Step 1: Write the failing check**
 
@@ -1550,6 +1962,14 @@ git add docs/BSIP-*.md docs/bsip-index.json tooling/check_bsip_package.py
 git commit -m "docs: align the BSIP package with the merged repair positions"
 ```
 
+### Phase 4 gate
+
+- AX-RJ passes: JS reproduces every corpus case byte for byte, including fee schedules and proposals.
+- AX-RP passes: Python reproduces every corpus case byte for byte.
+- AX-R23 passes: the recorded log replays to the expected head with the stated coverage limits.
+- AX-RD passes: `check_bsip_package.py --check` passes for 137 through 153.
+- No client test asserts an encoding that the C++ corpus does not also contain.
+
 ## Phase 5: Fork 2 and Fork 3
 
 These tasks do not start until Fork 1 is green. They are listed to fix scope and order, not to schedule work now.
@@ -1562,10 +1982,10 @@ These tasks do not start until Fork 1 is green. They are listed to fix scope and
 
 | Defect | Task |
 |---|---|
-| D0 operation tag shift | 1.5 |
+| D0 operation and fee-parameter tag shift | 1.5 |
 | D1 `public_key_type` | 1.3 |
 | D2 `signature_type` | 1.4 |
-| D3 PQ key ordering, address, JSON | 1.3, 2.3 |
+| D3 PQ key ordering, address, JSON, stale tag comment | 1.3, 2.3 |
 | D4 PQ signature verification absent | 2.2, 2.3 |
 | D5 PQ witness signing absent | 2.4 |
 | D6 PQ memo path absent | 3.1 |
@@ -1574,7 +1994,7 @@ These tasks do not start until Fork 1 is green. They are listed to fix scope and
 | D9 test suite does not build | 0.1, 1.3 |
 | D10 Argon2id single tier and OpenSSL throw | 3.7 |
 | D11 variable-time ECDH | 0.2 |
-| D12 classical-only P2P handshake | 3.2 |
+| D12 classical-only P2P handshake and `hello_message` field order | 1.6, 3.2 |
 | D13 missing anchor, canary, model, dual verifier, governance floor, security target | 0.4, 0.5, 0.7, 2.1, 3.3, 3.4, 3.5 |
 
 ## Appendix B: Branch and commit rules
@@ -1630,3 +2050,60 @@ python3 tooling/check_submodule_pins.py
 
 
 
+
+## Appendix F: Troubleshooting by symptom
+
+Find the symptom, read the cause, apply the fix. If the fix is not on this list, stop and write a FIXME instead of improvising in a consensus file.
+
+| Symptom | Likely cause | Fix |
+|---|---|---|
+| A legacy byte test fails by exactly one byte at the front | A PQ tag byte is being written in legacy format | Confirm the field is `pq_gated` and the test runs under `scoped_pq_format(pq_format::legacy)` |
+| A legacy byte test fails by one or two bytes before the end | A varint length is written for a fixed-size type | Remove `FC_REFLECT` from the PQ type and use the exact-size codec from Task 1.1 |
+| `unpack` throws `unsupported_pq_algorithm` | A reserved tag was reached | Check the tag byte. Tag 1 is ML-DSA-65 and must be rejected; do not add a backend |
+| `fc::raw::pack` not found for `pq_gated<T>` | The overload is declared inside the closing braces of `fc::raw` | Move the include of `pq_format.hpp` to the end of `raw.hpp` |
+| `chain_test` fails to link on `boost::optional` | Two `optional` types are visible | Use `fc::optional` in the file that fails; do not add a `using` at namespace scope |
+| `operation_printer.cpp` fails on a public key conversion | The variant `public_key_type` is still in the tree | Finish Task 1.3; do not patch the printer |
+| Block replay diverges at the first block with a memo | `memo_data` gained an ungated field | Task 1.6; the field must be last and gated |
+| Fee quote differs from the charged fee | The quote used the legacy size | Task 2.7; compute the size under the next block's format |
+| Authority check passes with no PQ signature | `pq_key_auths` is not consulted | Task 2.3; the checker must call the store for each PQ key |
+| Two peers connect then drop after `hello` | `hello_message` field order changed | Task 1.6; restore the upstream order and move PQ data into `user_data` |
+| A test passes when run alone and fails in the suite | Shared thread-local format leaked | Wrap each test in `scoped_pq_format`; do not reset a global by hand |
+| ASan reports a large allocation on decode | A length prefix drives a `resize` | Task 1.1; fixed sizes only, no length from the wire |
+| TLC reports a different state count from Python | The two models disagree on a transition | Fix the model, not the expected count. Report both numbers in the commit body |
+
+## Appendix G: Test skeleton and evidence block
+
+Every Boost test in this plan follows the same shape. Copy it and replace the three commented lines.
+
+```cpp
+BOOST_AUTO_TEST_CASE( example_case_name )
+{
+   // 1. Arrange: the smallest fixture that reproduces the condition.
+   database_fixture fix;
+
+   // 2. Act: one call, the one the case is named for.
+   auto result = fix.db.some_call();
+
+   // 3. Assert: one property, stated so a failure names the cause.
+   BOOST_CHECK_EQUAL( result, expected_value );
+}
+```
+
+Rules for the three parts:
+
+- Arrange builds no more state than the assertion needs. A test that needs the whole genesis set is a different test.
+- Act is one call. If the case needs two calls to set up, the setup goes in Arrange.
+- Assert states one property. Two unrelated checks in one case mean two cases.
+
+Every task commit message body carries this block, filled in:
+
+```
+Task: <task id>
+Command: <the exact command run>
+Exit: <0>
+Cases: <number of test cases run, from the output>
+Output (last 3 lines):
+<the last three lines, pasted verbatim>
+```
+
+A commit whose body says "tests pass" without this block is rejected at review, even when the code is correct.

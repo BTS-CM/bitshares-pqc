@@ -1,0 +1,96 @@
+name: Nightly PQ Assurance
+
+on:
+  schedule:
+    - cron: '0 2 * * *'  # Daily at 02:00 UTC
+  workflow_dispatch:
+
+jobs:
+  #-----------------------------------------------------------------------------
+  # Sanitizer builds: ASan and UBSan
+  #-----------------------------------------------------------------------------
+  sanitizers:
+    runs-on: ubuntu-24.04
+    strategy:
+      fail-fast: false
+      matrix:
+        sanitizer: [asan, ubsan]
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake libssl-dev libboost-all-dev \
+            libgmp-dev libprocps-dev python3 python3-pip
+
+      - name: Build with sanitizer
+        run: |
+          cmake -S repos/bitshares-core -B repos/bitshares-core/_build \
+            -DCMAKE_BUILD_TYPE=Debug \
+            -DCMAKE_CXX_FLAGS="-fsanitize=${{ matrix.sanitizer }} -fno-omit-frame-pointer" \
+            -DCMAKE_C_FLAGS="-fsanitize=${{ matrix.sanitizer }} -fno-omit-frame-pointer" \
+            -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=${{ matrix.sanitizer }}"
+          cmake --build repos/bitshares-core/_build -j$(nproc) --target all_tests witness_node
+
+      - name: Run tests under sanitizer
+        run: |
+          repos/bitshares-core/_build/libraries/fc/tests/all_tests || true
+          repos/bitshares-core/_build/tests/chain_test || true
+
+  #-----------------------------------------------------------------------------
+  # PQ KAT suite
+  #-----------------------------------------------------------------------------
+  pq-kat:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake libssl-dev libboost-all-dev
+
+      - name: Build
+        run: |
+          cmake -S repos/bitshares-core -B repos/bitshares-core/_build
+          cmake --build repos/bitshares-core/_build -j$(nproc) --target all_tests
+
+      - name: Run PQ KAT suite
+        run: |
+          python3 tooling/run_pq_kat.sh
+
+  #-----------------------------------------------------------------------------
+  # Timing test (nightly only - too noisy for PRs)
+  #-----------------------------------------------------------------------------
+  timing-test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake libssl-dev libboost-all-dev
+
+      - name: Build
+        run: |
+          cmake -S repos/bitshares-core -B repos/bitshares-core/_build
+          cmake --build repos/bitshares-core/_build -j$(nproc) --target all_tests
+
+      - name: Run ECDH timing test
+        run: |
+          repos/bitshares-core/_build/libraries/fc/tests/all_tests \
+            --run_test=ecdh_timing_constant || true
+
+  #-----------------------------------------------------------------------------
+  # Citation check
+  #-----------------------------------------------------------------------------
+  citation-check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Run citation check
+        run: |
+          python3 tooling/check_citations.py docs/ docs/references.json

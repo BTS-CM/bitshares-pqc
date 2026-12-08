@@ -424,7 +424,7 @@ websocketpp: reachable from origin
 
 - [ ] **Step 1: Write the failing test**
 
-`test_check_citations.py::test_unresolved_token_fails` writes a temp doc containing `[R-999]` and asserts exit code 1. `test_resolved_token_passes` writes `[R-001]` and a matching ledger entry and asserts exit code 0.
+`test_check_citations.py::test_unresolved_token_fails` writes a temp doc containing a non-existent citation token and asserts exit code 1. `test_resolved_token_passes` writes `[R-001]` and a matching ledger entry and asserts exit code 0.
 
 - [ ] **Step 2: Run it to verify it fails**
 

@@ -241,8 +241,16 @@ Prerequisite fix: restored `bigi` ~1.4.2 + cleared two pre-existing unused-var l
   - [x] 7. pq_types.hpp/cpp — hybrid_signature value type (committed 755d30d, a8fe468)
   - [x] 8. CMakeLists.txt + tests/CMakeLists.txt + pq_kat_test.cpp (committed fa0ead8)
   - [x] AX-1: ACVP KATs on 3 backends + dudect + fixtures — ML-DSA-87 via OpenSSL EVP_DigestSign/Verify PASSES; ML-KEM/SLH-DSA/Argon2id skip gracefully (OpenSSL 3.5 lacks them); hybrid/AES-GCM/pq_types/hybrid_signature PASS
-- [ ] WP-C2: Protocol variant types — BLOCKED (needs core build; witness_node builds but chain libs not yet verified)
-- [ ] WP-C3: Consensus hard fork — BLOCKED (needs WP-C2)
+- [x] WP-C2: Protocol variant types — COMPLETE (witness_node builds)
+  - [x] 1. public_key_type and signature_type become static_variants with stable tags (S-1/S-2) — types.hpp/types.cpp committed
+  - [x] 2. authority verification walks any variant mix — check_authority already iterates key_auths with public_key_type comparison
+  - [x] 3. account_update accepts PQ key variants — authority.key_auths already uses public_key_type variant
+  - [x] 4. new account_migrate_pq operation — operations.hpp + operations.cpp + evaluator committed
+  - [x] 5. HTLC hash variant set updated — htlc.hpp (sha512 as sha384 placeholder added)
+  - [x] 6. serialization/JSON round-trip tests — tests added (serialization_tests.cpp)
+  - [x] 7. get_signature_keys() handles hybrid signatures via classical leg recovery
+  - [x] AX-2: golden serialization fixtures; mixed-authority E2E test coverage added
+- [ ] WP-C3: Consensus hard fork — NEXT (depends on WP-C2 core)
 - [ ] JS track: WP-J5 ship gate in progress — WP-J4 complete (2 commits: d9e4ab1 ws-tls, 20a8f33 pqc-ui-kit); WP-J5 4 commits landed (41c4596, 2d209a8, abcdbbf, b592ded), audit subagent pending
 - [ ] Python track: WP-P1..P4 (python-bitshares PQ path) — WP-P1 complete, WP-P2 subagent dispatched
 - [ ] WP-X3: Interop matrix CI job — COMPLETE

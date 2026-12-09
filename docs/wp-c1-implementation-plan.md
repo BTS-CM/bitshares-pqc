@@ -32,7 +32,7 @@ namespace fc {
 
 // Key material sizes (FIPS 204 Table 3 for ML-DSA-87)
 constexpr size_t ML_DSA_87_PUBLIC_KEY_SIZE  = 2592;
-constexpr size_t ML_DSA_87_SECRET_KEY_SIZE  = 4608;
+constexpr size_t ML_DSA_87_SECRET_KEY_SIZE  = 4896;
 constexpr size_t ML_DSA_87_SIGNATURE_SIZE   = 4627;
 constexpr size_t ML_DSA_87_SEED_SIZE        = 32;
 
@@ -54,7 +54,7 @@ class mldsa87_private_key {
       mldsa87_private_key();
       static mldsa87_private_key generate();                   // hedged keygen from OS entropy
       static mldsa87_private_key from_seed(const std::array<unsigned char,32>& seed); // deterministic (FIPS 204)
-      const std::vector<char>& data() const;                   // 4608 bytes
+      const std::vector<char>& data() const;                   // 4896 bytes
       mldsa87_public_key public_key() const;
       std::vector<char> sign(const std::vector<char>& message) const; // hedged signing
       bool verify(const mldsa87_public_key&, const std::vector<char>& message,

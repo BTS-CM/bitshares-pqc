@@ -16,7 +16,7 @@
 - ML-DSA-87: public key 2592 bytes, secret key 4896 bytes, signature 4627 bytes, seed 32 bytes.
 - ML-KEM-1024: encapsulation key 1568 bytes, decapsulation key 3168 bytes, ciphertext 1568 bytes, shared secret 32 bytes, seed 64 bytes (`d || z`).
 - SLH-DSA-SHA2-128s: public key 32 bytes, secret key 64 bytes, signature 7856 bytes. SLH-DSA-SHA2-256s: 64 / 128 / 29792. SLH-DSA is stateless.
-- ACVP source: `usnistgov/ACVP-Server`, `gen-val/json-files`, `vsId 42`, `isSample: false`.
+- ACVP source: `usnistgov/ACVP-Server`, `gen-val/json-files`. The actual `vsId` and `isSample` flag are recorded per source file in the generated header. ML-DSA keyGen/sigVer are vsId 42, `isSample: false`. ML-KEM encapDecap and SLH-DSA are vsId 53, `isSample: true` (NIST publishes these only as sample sets).
 - No hand-rolled lattice or hash-based cryptography. No new dependency.
 - Tests must fail when a backend is missing. Do not catch an exception and return early.
 - Do not edit `bitshares-js/lib/serializer/src/operations.js` or `bitshares-js/lib/serializer/src/types.js`.
@@ -121,7 +121,7 @@ git commit -m "docs: correct ML-DSA-87 secret key size in WP-C1 plan"
 | `SLH-DSA-keyGen-FIPS205` | `SLH-DSA-SHA2-128s` | `tcId 1` | expected `pk`, `sk` |
 | `SLH-DSA-sigVer-FIPS205` | `SLH-DSA-SHA2-128s` | `tcId 266` | `pk`, `message`, `signature`, expected `testPassed == false` |
 
-The header comment records the source directory names, `vsId`, the retrieval date, and the full SHA-384 of both input files for every vector. Emit each hex string as adjacent 100-character string literals.
+The header comment records the source directory names, the actual `vsId` and `isSample` value, the retrieval date, and the full SHA-384 of both input files for every vector. Emit each hex string as adjacent 100-character string literals.
 
 - [ ] **Step 2: Generate the header**
 

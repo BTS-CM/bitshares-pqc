@@ -390,12 +390,23 @@ Build: graphene_protocol compiles cleanly (0 errors).
 - [x] has_only_legacy_signatures fixed to reflect PQ signatures — completed 2026-12-09 @build-session-20261209 (38bf4b3)
 - [ ] Post-deadline recovery: no classical signature evidence — DEFERRED (no recover_account operation exists in this codebase to modify; requires a recovery mechanism first)
 
-### Task 5.2: Protected Profile (R16)
-- [ ] Owner-change delay, recovery commitment with contest freeze
-- [ ] Guardian set, vault accounts, light profile
+### Task 5.2: Protected Profile (R16) — Fork 2, opt-in, gated behind pq_protected_profile_active (defaults false)
+- [x] protected_profile struct in account_options (gated, zero bytes legacy) — completed 2026-12-09 (48f6881)
+- [x] pq_protected_profile_active chain parameter + getter — completed 2026-12-09 (48f6881)
+- [x] Owner-change delay enforcement in account_update_evaluator — completed 2026-12-09 (3ee79af)
+- [x] recovery_commitment_operation (tag 80) + evaluator — completed 2026-12-09 (df85b5b)
+- [x] protected_profile.validate() (max 7 guardians, light excludes guardians, vault requires guardians) — completed 2026-12-09 (5754a26)
+- [x] Vault mode enforcement in transfer_evaluator — completed 2026-12-09 (5754a26)
+- [x] recovery_commitment_operation::validate() + wire_corpus tests — completed 2026-12-09 (be9e0aa)
+- [ ] Guardian quorum infrastructure (guardian_signature_operation, pending owner change object, recovery contest object) — DEFERRED (Fork 2 infrastructure, needs formal models AX-R18)
+- [ ] Light profile enforcement (delay without guardians, recovery key only) — structural code in place, enforcement deferred
 
-### Task 5.3: Fork 3 Enforcement
-- [ ] Sunset enforcement, balance_claim disable, weak-hash HTLC rejection, confidential op disable
+### Task 5.3: Fork 3 Enforcement — ALL DONE (each on its own vote)
+- [x] Sunset enforcement via pq_emergency_sunset one-way latch — existed (Task 3.4, 2296874)
+- [x] balance_claim disable after HARDFORK_BTS_PQ_1_TIME — existed (balance_evaluator.cpp:34-37)
+- [x] confidential operation disable after HARDFORK_BTS_PQ_1_TIME — existed (confidential_evaluator.cpp:38-39)
+- [x] weak-hash HTLC rejection (sha1/ripemd160/hash160) after HARDFORK_BTS_PQ_1_TIME — existed (htlc_evaluator.cpp:56-64)
+- [ ] Fork 3 verification tests — DEFERRED (chain_test blocked by pre-existing wallet_voting link error)
 
 ---
 
@@ -421,6 +432,15 @@ Build: graphene_protocol compiles cleanly (0 errors).
 ## Phase 7: Fix Me
 
 - [ ] FX-1: resolve all issues outstanding in FIXME.md
+
+## Phase 8: BSIPS and Documentation
+
+- [ ] BD-1: make sure bsips fully cover all changes
+- [ ] BD-2: make sure workspace meta documentation is fully up to date
+
+## Phase 9: Audit and Revision
+
+- [ ] AR-1: full audit as per AUDIT_PLAN.md
 
 ---
 

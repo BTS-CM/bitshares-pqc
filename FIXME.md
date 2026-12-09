@@ -141,6 +141,24 @@ time. Items are checked off when resolved.
     - Next step: Fix test files to use qualified names (graphene::protocol::, fc::) and updated API
     - Tags: pre-existing|test-failure|needs-fix|test-code
 
+[ ] FIXME-ses-20261209-153002 Task 5.2 guardian quorum infrastructure deferred
+    - Context: Protected Profile (BSIP-150) needs guardian_signature_operation, pending_owner_change object, and recovery_contest object for full enforcement. These are Fork 2 features, gated behind pq_protected_profile_active chain parameter (defaults false, not active).
+    - Impact: Guardian quorum for vault withdrawals, scheduled owner changes with delay execution, and recovery contest freeze are not implemented. Structural code (protected_profile struct, owner-change delay rejection, vault mode rejection) is in place.
+    - Next step: Implement guardian_signature_operation (tag 81), pending_owner_change implementation object, and recovery contest/freeze logic when formal models (AX-R18) are ready.
+    - Tags: deferred|fork-2|needs-human
+
+[ ] FIXME-ses-20261209-153003 Task 5.2 light profile enforcement deferred
+    - Context: Light profile (delay + recovery without guardians, recovery key only) has structural code in protected_profile but enforcement logic not yet implemented.
+    - Impact: Light profile accounts get owner-change delay rejection but not the full light profile behavior.
+    - Next step: Add light profile enforcement in account_update_evaluator and recovery_commitment_evaluator.
+    - Tags: deferred|fork-2
+
+[ ] FIXME-ses-20261209-153004 Task 5.3 Fork 3 verification tests deferred
+    - Context: Fork 3 enforcement mechanisms (balance_claim disable, confidential op disable, weak-hash HTLC rejection, pq_emergency_sunset latch) all exist in code. Tests cannot run due to pre-existing chain_test link error (wallet_voting.cpp, FIXME-ses-20261209-140000).
+    - Impact: Cannot verify Fork 3 enforcement via automated tests.
+    - Next step: Resolve pre-existing chain_test link error, then add Fork 3 verification tests.
+    - Tags: pre-existing|test-failure|blocked-by-link-error
+
 ---
 
 ## Frontier / Bow-Out Items

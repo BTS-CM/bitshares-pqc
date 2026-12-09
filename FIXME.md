@@ -237,6 +237,29 @@ None open. The three frontier PQ backend items moved to Resolved Items on
     - Verify: `./build/libraries/fc/tests/all_tests --run_test=acvp_slhdsa_128s_sign_verify_roundtrip,acvp_slhdsa_128s_rejects_invalid_signature,slhdsa_rejects_wrong_key_length` → no errors detected.
     - Tags: frontier|crypto|resolved
 
+[x] FIXME-ses_da3f0fe5effe0VomxKlXhBHpkw-20261209-210917 PQ memo KDF wrote a 48-byte SHA-384 digest into a 32-byte buffer
+    - Context: `pq_memo_encrypt` and `pq_memo_decrypt` derive the AES-256 key
+      as `SHA-384(shared_secret || "BTS-PQ-MEMO/v1")[0:32]`, but the output
+      buffer was declared as 32 bytes. `EVP_DigestFinal_ex` wrote 48 bytes,
+      overflowing the stack by 16 bytes, then threw "unexpected KDF output
+      length". The ML-KEM stub masked the bug because encryption never
+      reached the KDF.
+    - Impact: PQ memo encryption and decryption failed on every call once the
+      KEM backend worked; the 16-byte overflow was reachable before the check.
+    - Resolution: size the digest buffer to 48 bytes and copy the first 32
+      into the AES key. Commits bitshares-core 9a97324 (fix) and 50208aa
+      (test serialization fix).
+    - Tags: resolved|security|buffer-overflow|pq-memo
+
+[x] FIXME-ses_da3f0fe5effe0VomxKlXhBHpkw-20261209-210917 PQ memo test built a vector from iterators of two different temporaries
+    - Context: six tests called `sender_pub.serialize().begin()` and
+      `sender_pub.serialize().end()` in one vector constructor. Each call
+      returns a separate temporary, so the iterator pair came from unrelated
+      objects. `key_id_matches_sender_public_key` then hashed the wrong bytes.
+    - Resolution: serialize once into a local, then construct the vector.
+      Commit bitshares-core 50208aa.
+    - Tags: resolved|test-code|pq-memo
+
 [ ] FIXME-ses-20261206-221004 Variant key/signature types (WP-C2, S-1/S-2) — **MOVED TO RESOLVED**
     - Status: RESOLVED via spec drafting (BSIP-137) and JS SDK variant serialization (WP-J1)
     - public_key_type and signature_type become fc::static_variants with stable tags (0=legacy secp256k1 33B, 1=ML-DSA-87 2592B, 2=ML-DSA-65 1952B, 3=SLH-DSA 32/64B, 4=SHA-256 commitment 32B)

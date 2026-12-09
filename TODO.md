@@ -436,6 +436,8 @@ Build: graphene_protocol compiles cleanly (0 errors).
 - [x] FIXME-221006: ML-DSA-87 signing via OpenSSL EVP, ACVP keyGen and sigVer KATs — commit 6e7b386 (fc 361cea3)
 - [x] FIXME-221007: ML-KEM-1024 keygen/encaps/decaps via OpenSSL EVP, ACVP keyGen and decaps KATs — commit 5d7b39c (fc 43716cd)
 - [x] FIXME-221008: SLH-DSA-128s sign/verify via OpenSSL EVP, ACVP KATs, statelessness docs corrected — commit e87889c (fc 6d14166)
+- [x] PQ memo KDF overflow (SHA-384 written into a 32-byte buffer) — bitshares-core 9a97324; test iterator fix 50208aa
+- Verification evidence: `build/evidence/frontier-backends-2026-12-09.txt` at bitshares-core 50208aa — fc PQ 16/16, PQ memo 6/6, codec 3/3, dual-verifier 4/4, all "No errors detected".
 
 ## Phase 7: Fix Me
 

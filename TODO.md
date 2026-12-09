@@ -413,14 +413,14 @@ Build: graphene_protocol compiles cleanly (0 errors).
 ## Phase 6: Remaining from Previous Tracking (to be integrated)
 
 ### Core Enhancements (P1)
-- [ ] WP-C6 item 5: account_history/elasticsearch plugin schema for PQ keys
-- [ ] WP-C6 item 6: snapshot plugin emits PQ-signed snapshots
-- [ ] WP-C6 item 7: API JSON schema docs regenerated
+- [x] WP-C6 item 5: account_history/elasticsearch plugin schema for PQ keys — completed 2026-12-09 (da004fb)
+- [x] WP-C6 item 6: snapshot plugin emits PQ-signed snapshots — completed 2026-12-09 (1fa5785)
+- [x] WP-C6 item 7: API JSON schema docs regenerated — completed 2026-12-09 (docs/PQ_API_DOCUMENTATION.md)
 
 ### Ship Gates (blocked)
 - [ ] WP-J5 item 5: Independent JS audit (quota until Dec 13 2026 22:54 UTC)
 - [ ] WP-J5 item 6: Resolve/accept audit findings
-- [ ] WP-P4: v0.8.0 release, PyPI trusted publishing, migration guide
+- [x] WP-P4: v0.8.0 release, PyPI trusted publishing, migration guide — completed 2026-12-09 (0faab47)
 - [ ] AX-P3: exchange conformance against reference sandbox (blocked: needs sandbox)
 
 ### Live Network Gates (blocked)

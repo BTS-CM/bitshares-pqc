@@ -1,0 +1,47 @@
+name: BTS-PQ-1 Replay Doctrine
+
+on:
+  schedule:
+    - cron: "0 2 * * *"  # Daily at 02:00 UTC
+  workflow_dispatch:
+
+jobs:
+  replay:
+    runs-on: ubuntu-latest
+    timeout-minutes: 120
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake libboost-dev \
+            libssl-dev libcurl4-openssl-dev libjsoncpp-dev \
+            libmicropython-dev doxygen
+
+      - name: Build witness node
+        run: |
+          cd repos/bitshares-core
+          mkdir -p build && cd build
+          cmake -DFC_PQ_IMPL=openssl -DFC_PQ_REQUIRE_DUAL_VERIFIER=ON ..
+          make -j$(nproc) witness_node
+
+      - name: Run replay doctrine
+        run: |
+          cd repos/bitshares-core
+          ./build/programs/witness_node/witness_node \
+            --data-dir=replay_data \
+            --rpc-endpoint=127.0.0.1:8090 &
+          sleep 10
+          python3 ../../tooling/replay_mainnet_log.py \
+            --log tests/fixtures/mainnet-log-sample.json \
+            --check-pq-txs \
+            --verify-state-hashes
+
+      - name: Upload replay results
+        uses: actions/upload-artifact@v3
+        if: always()
+        with:
+          name: replay-results
+          path: repos/bitshares-core/build/audit-round-*/replay-results.json

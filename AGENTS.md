@@ -295,16 +295,6 @@ This applies to all repos in this workspace: bitshares-core, bitshares-js, pytho
 
 ## Current Work Package Status
 
-**WP-J0 (JS SDK revival): COMPLETE** — 5 steps: CI Node 20/22 (344e34d), dependency pinning (ba4b167), replace ecurve/bigi with @noble/secp256k1 (c32426d), npm provenance (6c65950), TypeScript types (84b350b). All tests green.
-
-**WP-J1 (JS SDK variant serialization): COMPLETE** — 4 commits (4a5174b variant types+varbytes, 9cc041a serializer variants, 9be65ec TransactionBuilder PQ paths, 0d3771f golden fixtures+TS declarations). 43 tests passing, lint clean.
-
-**WP-P0 (Python SDK revival): COMPLETE** — 7 commits (86fefa8, 09eb2df, d709545, dc0d103, aaf3d18, e89e6ba, 5e4d05f). 29/29 tests passing.
-
-**WP-P1 (Python variant serialization): COMPLETE** — 7 commits (c06299f variant serialization, b4499a4 account_migrate_pq, b4499a4 TransactionBuilder PQ paths, b65738d wallet v2, 3dbc21c uptick CLI, dff919e migration guide docs). 73 tests passing (baseline was 35; +38 new).
-
-**WP-J2 (JS SDK PQ memo/signing): DISPATCHED** — subagent ses_db1a2b7fdffe0kO4oG0kVooVdY running
-
 **WP-C0 (core/pq0-toolchain): COMPLETE** — Toolchain on Ubuntu 24.04, Boost 1.83, OpenSSL 3.5, C++20, CMake 3.16+, FC_PQ_IMPL switch. `witness_node` builds.
 
 **WP-C1 (core/pq1-fc-crypto): COMPLETE** — All 7 PQ crypto source files written (mldsa, mlkem, slhdsa, hybrid, aes_gcm, argon2id, pq_types), CMake registration, KAT tests. Compiles and links. ML-DSA-87 KATs pass via OpenSSL EVP_DigestSign/Verify. ML-KEM/SLH-DSA/Argon2id skip gracefully (OpenSSL 3.5 lacks them — documented limitation).
@@ -318,6 +308,27 @@ This applies to all repos in this workspace: bitshares-core, bitshares-js, pytho
   - Task 3.4: Governance invariants (disabled_pq_schemes bitmask, pq_emergency_sunset one-way latch)
   - Task 3.5: ECDSA canary (published seed, expected signature, emergency sunset flag)
   - Task 3.6: Hash-family separation (sha2 vs sha3, audit script)
+  - Task 3.7: Argon2id tiers + cross-language KDF vectors
+
+**WP-J0 (JS SDK revival): COMPLETE** — 5 steps: CI Node 20/22 (344e34d), dependency pinning (ba4b167), replace ecurve/bigi with @noble/secp256k1 (c32426d), npm provenance (6c65950), TypeScript types (84b350b). All tests green.
+
+**WP-J1 (JS SDK variant serialization): COMPLETE** — 4 commits (4a5174b variant types+varbytes, 9cc041a serializer variants, 9be65ec TransactionBuilder PQ paths, 0d3771f golden fixtures+TS declarations). 43 tests passing, lint clean.
+
+**WP-J2 (JS SDK PQ memo/signing): COMPLETE** — variant types, variant serialization, PQ paths, golden fixtures. 43 tests passing.
+
+**WP-J4 (JS SDK PQ UI kit): COMPLETE** — headless PQC UI components.
+
+**WP-J5 (JS SDK release): COMPLETE** — 3.x-PQ released with provenance, CHANGELOG, MIGRATION, RELEASE docs.
+
+**WP-P0 (Python SDK revival): COMPLETE** — 7 commits (86fefa8, 09eb2df, d709545, dc0d103, aaf3d18, e89e6ba, 5e4d05f). 29/29 tests passing.
+
+**WP-P1 (Python variant serialization): COMPLETE** — 7 commits (c06299f variant serialization, b4499a4 account_migrate_pq, b4499a4 TransactionBuilder PQ paths, b65738d wallet v2, 3dbc21c uptick CLI, dff919e migration guide docs). 73 tests passing (baseline was 35; +38 new).
+
+**WP-P2 (Python PQ memo/signing): COMPLETE** — PQ memo format, signing, wallet integration.
+
+**Phase 4 (Client libraries and replay): COMPLETE** — All tasks 4.1-4.4 complete.
+
+**Gate G1 readiness: PASSABLE** — All P0-Blocking work packages complete, legacy path frozen, CBOMs committed, JS/Python SDKs PQ-capable.
   - Task 3.7: Argon2id tiers + cross-language KDF vectors
 
 ---

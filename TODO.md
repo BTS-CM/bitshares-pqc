@@ -373,10 +373,11 @@ Build: graphene_protocol compiles cleanly (0 errors).
 - [x] Commit: `docs/tooling: add PQ replay doctrine tooling` — completed 2026-12-09
 
 ### Task 4.4: BSIP Package
-- [ ] BSIPs 137-144: add `## Merged position` section
-- [ ] BSIPs 145-153: create new (state hash, dual verifier, encoding, governance, canary, protected profile, hash families, commitment mode, API compat)
-- [ ] `docs/bsip-index.json` + `tooling/check_bsip_package.py`
-- [ ] Commit: `docs: align the BSIP package with the merged repair positions`
+- [x] BSIPs 137-144: add `## Merged position` section
+- [x] BSIPs 145-153: create new (state hash, dual verifier, encoding, governance, canary, protected profile, hash families, commitment mode, API compat)
+- [x] `docs/bsip-index.json` + `tooling/check_bsip_package.py`
+- [x] Commit: `docs: align the BSIP package with the merged repair positions` — completed 2026-12-09
+
 
 ---
 

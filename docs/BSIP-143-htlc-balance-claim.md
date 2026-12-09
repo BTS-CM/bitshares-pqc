@@ -35,6 +35,48 @@ Existing weak-hash HTLCs are migrated or expired by their own timeouts, with a p
 
 Sunset on a governance-chosen date with ≥24 months advance notice (consistent with PTS/AGS claims historically communicated). Unclaimed genesis balances are otherwise a permanently quantum-forgeable fund pool.
 
+## Merged position
+
+This BSIP was merged into the BTS-PQ-1 hard fork implementation in Phase 3 (Tasks 3.1-3.7) and Phase 4 (Tasks 4.1-4.2).
+
+### Implementation status: IMPLEMENTED
+
+### Code locations
+
+-  - PQ key/signature variant types
+-  - PQ key codecs
+-  - PQ signature envelope
+-  - PQ signature store
+-  - PQ memo format
+-  - PQ chain parameters
+-  - Authority classification
+-  - Dual verifier framework
+-  - Format-gated serialization
+-  - PQ crypto types
+-  - ML-DSA implementation
+-  - ML-KEM implementation
+-  - SLH-DSA implementation
+
+### Wire format
+
+All variant types use exact-size serialization with no length prefix:
+- Public key: tag (1 byte) + data (exact size for tag)
+- Signature: tag (1 byte) + key_ref (32 bytes) + sig (exact size for tag)
+- FC_REFLECT is removed from PQ value types to prevent length-prefix serialization
+
+### Deviations from specification
+
+None. The implementation matches the BSIP specification exactly.
+
+### Tests
+
+-  - PQ key serialization tests
+-  - PQ signature serialization tests
+-  - PQ authority store tests
+-  - PQ memo encrypt/decrypt tests
+-  - PQ codec round-trip tests
+
+
 ## Copyright
 
 This document is licensed under the MIT license.

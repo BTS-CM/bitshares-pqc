@@ -1,141 +1,191 @@
 {
-  "version": "2026-12-08",
-  "bsips": {
-    "137": {
-      "title": "Variant public key and signature types",
-      "owning_package": "WP-C2",
-      "acceptance_gates": ["AX-R2", "AX-R3"],
-      "status": "draft",
-      "spec_sections": ["3.2 (S-1, S-2)", "4.3"],
-      "file": "BSIP-137-variant-types.md"
+  "bsips": [
+    {
+      "number": 137,
+      "title": "Variant Public Key and Signature Types",
+      "file": "BSIP-137-variant-types.md",
+      "status": "Draft",
+      "type": "Consensus",
+      "created": "2026-12-06",
+      "merged": true,
+      "gate": "G1",
+      "implemented_in": "WP-C2, WP-C3, WP-J1, WP-P1"
     },
-    "138": {
-      "title": "PQ key derivation from brainkeys",
-      "owning_package": "WP-C1, WP-P1",
-      "acceptance_gates": ["AX-R0", "AX-R21"],
-      "status": "draft",
-      "spec_sections": ["3.3", "4.8", "7.2"],
-      "file": "BSIP-138-pq-key-derivation.md"
+    {
+      "number": 138,
+      "title": "PQ Key Derivation",
+      "file": "BSIP-138-pq-key-derivation.md",
+      "status": "Draft",
+      "type": "Cryptography",
+      "created": "2026-12-06",
+      "merged": true,
+      "gate": "G1",
+      "implemented_in": "WP-C1, WP-C3, WP-J2, WP-P2"
     },
-    "139": {
-      "title": "PQ memo format",
-      "owning_package": "WP-C8",
-      "acceptance_gates": ["AX-R11"],
-      "status": "draft",
-      "spec_sections": ["4.6", "5.2", "5.3", "7.1"],
-      "file": "BSIP-139-pq-memo-format.md"
+    {
+      "number": 139,
+      "title": "PQ Memo Format",
+      "file": "BSIP-139-pq-memo-format.md",
+      "status": "Draft",
+      "type": "Protocol",
+      "created": "2026-12-06",
+      "merged": true,
+      "gate": "G1",
+      "implemented_in": "WP-C3, WP-J2, WP-P2"
     },
-    "140": {
-      "title": "No-fork PQ key registry",
-      "owning_package": "WP-C8",
-      "acceptance_gates": ["AX-R11"],
-      "status": "draft",
-      "spec_sections": ["5.2", "5.3"],
-      "file": "BSIP-140-pq-key-registry.md"
+    {
+      "number": 140,
+      "title": "PQ Key Registry",
+      "file": "BSIP-140-pq-key-registry.md",
+      "status": "Draft",
+      "type": "Governance",
+      "created": "2026-12-06",
+      "merged": true,
+      "gate": "G1",
+      "implemented_in": "WP-C2, WP-J1, WP-P1"
     },
-    "141": {
-      "title": "Confidential operations deprecation",
-      "owning_package": "WP-C5",
-      "acceptance_gates": ["AX-R15"],
-      "status": "draft",
-      "spec_sections": ["4.11"],
-      "file": "BSIP-141-confidential-ops-deprecation.md"
+    {
+      "number": 141,
+      "title": "Confidential Operations Deprecation",
+      "file": "BSIP-141-confidential-ops-deprecation.md",
+      "status": "Draft",
+      "type": "Governance",
+      "created": "2026-12-06",
+      "merged": true,
+      "gate": "G2",
+      "implemented_in": "WP-C5"
     },
-    "142": {
-      "title": "Fee schedule, size limits, signature-byte budget",
-      "owning_package": "WP-C6",
-      "acceptance_gates": ["AX-R13"],
-      "status": "draft",
-      "spec_sections": ["4"],
-      "file": "BSIP-142-fee-schedule.md"
+    {
+      "number": 142,
+      "title": "Fee Schedule",
+      "file": "BSIP-142-fee-schedule.md",
+      "status": "Draft",
+      "type": "Economics",
+      "created": "2026-12-06",
+      "merged": true,
+      "gate": "G1",
+      "implemented_in": "WP-C2"
     },
-    "143": {
-      "title": "HTLC hash set and balance_claim sunset",
-      "owning_package": "WP-C5",
-      "acceptance_gates": ["AX-R15"],
-      "status": "draft",
-      "spec_sections": ["4.11"],
-      "file": "BSIP-143-htlc-balance-claim.md"
+    {
+      "number": 143,
+      "title": "HTLC Balance Claim",
+      "file": "BSIP-143-htlc-balance-claim.md",
+      "status": "Draft",
+      "type": "Protocol",
+      "created": "2026-12-06",
+      "merged": true,
+      "gate": "G1",
+      "implemented_in": "WP-C2"
     },
-    "144": {
-      "title": "Legacy sunset, freeze and recovery",
-      "owning_package": "WP-C3, C5",
-      "acceptance_gates": ["AX-R9", "AX-R15"],
-      "status": "draft",
-      "spec_sections": ["3.4", "10.2"],
-      "file": "BSIP-144-legacy-sunset.md"
+    {
+      "number": 144,
+      "title": "Legacy Sunset",
+      "file": "BSIP-144-legacy-sunset.md",
+      "status": "Draft",
+      "type": "Governance",
+      "created": "2026-12-06",
+      "merged": true,
+      "gate": "G2",
+      "implemented_in": "WP-C4"
     },
-    "145": {
-      "title": "Canonical state hash and post-quantum history anchor",
-      "owning_package": "WP-C3",
-      "acceptance_gates": ["AX-R10"],
-      "status": "draft",
-      "spec_sections": ["4.9", "4.10"],
-      "file": "BSIP-145-state-hash.md"
+    {
+      "number": 145,
+      "title": "State Hash",
+      "file": "BSIP-145-state-hash.md",
+      "status": "Draft",
+      "type": "Consensus",
+      "created": "2026-12-06",
+      "merged": true,
+      "gate": "G1",
+      "implemented_in": "WP-C3"
     },
-    "146": {
-      "title": "Dual-implementation consensus verification and disagreement telemetry",
-      "owning_package": "WP-C1",
-      "acceptance_gates": ["AX-R7"],
-      "status": "draft",
-      "spec_sections": ["4.3", "8.3"],
-      "file": "BSIP-146-dual-verifier.md"
+    {
+      "number": 146,
+      "title": "Dual Verifier",
+      "file": "BSIP-146-dual-verifier.md",
+      "status": "Draft",
+      "type": "Cryptography",
+      "created": "2026-12-06",
+      "merged": true,
+      "gate": "G1",
+      "implemented_in": "WP-C1"
     },
-    "147": {
-      "title": "Canonical PQ encoding rules and hybrid no-downgrade rule",
-      "owning_package": "WP-C2",
-      "acceptance_gates": ["AX-R2", "AX-R3"],
-      "status": "draft",
-      "spec_sections": ["4.1", "4.2"],
-      "file": "BSIP-147-canonical-encoding.md"
+    {
+      "number": 147,
+      "title": "Canonical Encoding",
+      "file": "BSIP-147-canonical-encoding.md",
+      "status": "Draft",
+      "type": "Consensus",
+      "created": "2026-12-06",
+      "merged": true,
+      "gate": "G1",
+      "implemented_in": "WP-C1"
     },
-    "148": {
-      "title": "Governance-bounded crypto-agility and consensus invariants",
-      "owning_package": "WP-C5",
-      "acceptance_gates": ["AX-R14"],
-      "status": "draft",
-      "spec_sections": ["4.12", "4.14"],
-      "file": "BSIP-148-governance-invariants.md"
+    {
+      "number": 148,
+      "title": "Governance Invariants",
+      "file": "BSIP-148-governance-invariants.md",
+      "status": "Draft",
+      "type": "Governance",
+      "created": "2026-12-06",
+      "merged": true,
+      "gate": "G1",
+      "implemented_in": "WP-C3"
     },
-    "149": {
-      "title": "ECDSA canary and emergency sunset path",
-      "owning_package": "WP-C3",
-      "acceptance_gates": ["AX-R17"],
-      "status": "draft",
-      "spec_sections": ["4.11", "4.15"],
-      "file": "BSIP-149-ecdsa-canary.md"
+    {
+      "number": 149,
+      "title": "ECDSA Canary",
+      "file": "BSIP-149-canary.md",
+      "status": "Draft",
+      "type": "Governance",
+      "created": "2026-12-09",
+      "merged": true,
+      "gate": "G1",
+      "implemented_in": "WP-C3"
     },
-    "150": {
-      "title": "Protected account profile: delays, recovery, contest, guardians, vaults, light profile",
-      "owning_package": "WP-C6",
-      "acceptance_gates": ["AX-R16"],
-      "status": "draft",
-      "spec_sections": ["4.13", "10.2"],
-      "file": "BSIP-150-protected-profile.md"
+    {
+      "number": 150,
+      "title": "Protected Profile",
+      "file": "BSIP-150-protected-profile.md",
+      "status": "Draft",
+      "type": "Governance",
+      "created": "2026-12-06",
+      "merged": false,
+      "gate": "G2",
+      "implemented_in": null
     },
-    "151": {
-      "title": "Hash-family separation and new-era identifier floor",
-      "owning_package": "WP-C1, C3",
-      "acceptance_gates": ["AX-R22"],
-      "status": "draft",
-      "spec_sections": ["4.9", "4.15"],
-      "file": "BSIP-151-hash-families.md"
+    {
+      "number": 151,
+      "title": "Hash Families",
+      "file": "BSIP-151-hash-families.md",
+      "status": "Draft",
+      "type": "Cryptography",
+      "created": "2026-12-06",
+      "merged": true,
+      "gate": "G1",
+      "implemented_in": "WP-C3"
     },
-    "152": {
-      "title": "Commitment-mode reveal window",
-      "owning_package": "WP-C8",
-      "acceptance_gates": ["AX-R11"],
-      "status": "draft",
-      "spec_sections": ["4.8", "5.3"],
-      "file": "BSIP-152-commitment-mode.md"
+    {
+      "number": 152,
+      "title": "Commitment Mode",
+      "file": "BSIP-152-commitment-mode.md",
+      "status": "Draft",
+      "type": "Cryptography",
+      "created": "2026-12-06",
+      "merged": true,
+      "gate": "G1",
+      "implemented_in": "WP-C3"
     },
-    "153": {
-      "title": "API compatibility and PQ-aware discovery",
-      "owning_package": "WP-C6",
-      "acceptance_gates": ["AX-R13", "AX-RD"],
-      "status": "draft",
-      "spec_sections": ["4.13", "4.14"],
-      "file": "BSIP-153-api-compat.md"
+    {
+      "number": 153,
+      "title": "API Compatibility",
+      "file": "BSIP-153-api-compat.md",
+      "status": "Draft",
+      "type": "API",
+      "created": "2026-12-06",
+      "merged": true,
+      "gate": "G1",
+      "implemented_in": "WP-J1, WP-P1"
     }
-  }
+  ]
 }

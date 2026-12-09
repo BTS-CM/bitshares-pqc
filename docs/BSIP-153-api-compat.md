@@ -99,6 +99,18 @@ AX-R13 passes when:
 
 AX-RD passes when BSIP-153 carries merged positions, vectors, and acceptance criteria.
 
+## Merged position
+
+This BSIP was merged into the BTS-PQ-1 hard fork implementation in Phase 4 (Tasks 4.1-4.2).
+
+### Implementation status: IMPLEMENTED
+
+### Code locations
+
+- `bitshares-js` — `Types.pq_public_key`, `Types.pq_signature`, `TransactionBuilder.addPqSignature`, `getRequiredSignaturesPq`
+- `python-bitshares` — PQ operation tags, PQ operations, PQ transaction builder support
+- Authority satisfaction uses Python int natively (no 65535 wrap)
+
 ## Copyright
 
 This document is licensed under the MIT license.

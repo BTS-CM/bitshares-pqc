@@ -84,3 +84,16 @@ When the canary verification fails (i.e., the published signature no longer veri
 - [SEC 2] Recommended Elliptic Curve Domain Parameters, secp256k1
 - [BSIP-141] Confidential Operations Deprecation
 - [BSIP-144] Legacy Sunset
+
+## Merged position
+
+This BSIP was merged into the BTS-PQ-1 hard fork implementation in Phase 3 (Task 3.5: ECDSA Canary and Emergency Sunset Flag).
+
+### Implementation status: IMPLEMENTED
+
+### Code locations
+
+- `chain_parameters::ext` — `pq_emergency_sunset` one-way latch
+- `committee_member_evaluator.cpp` — one-way latch validation on `pq_emergency_sunset`
+- `tooling/pq_canary.py` — canary verification from published seed
+

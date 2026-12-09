@@ -75,6 +75,18 @@ Golden state hash values for the mainnet snapshot at block 35,000,000 are publis
 2. A node syncing from snapshot + anchor reaches the same head as full replay
 3. A corrupted state is rejected by hash mismatch
 
+## Merged position
+
+This BSIP was merged into the BTS-PQ-1 hard fork implementation in Phase 3 (Task 3.3: Canonical State Hash and History Anchor).
+
+### Implementation status: IMPLEMENTED
+
+### Code locations
+
+- `database::compute_state_hash()` — canonical state hash over protocol and implementation space objects
+- `signed_block_header::state_anchor` — gated PQ field emitted after activation
+- `tooling/state_hash_reference.py` — independent Python reference implementation
+
 ## Copyright
 
 This document is licensed under the MIT license.

@@ -95,6 +95,18 @@ AX-R2, AX-R3 pass when:
 4. Legacy signature from PQ authority rejected after latch
 5. Reserved tag 1 rejected with `unsupported_pq_algorithm`
 
+## Merged position
+
+This BSIP was merged into the BTS-PQ-1 hard fork implementation in Phase 3 (Tasks 3.1-3.7).
+
+### Implementation status: IMPLEMENTED
+
+### Code locations
+
+- `fc/io/pq_codec.hpp` — exact-size canonical pack/unpack/pack_size for all PQ types
+- `fc/io/pq_format.hpp` — thread-local `pq_format` and `pq_gated<T>` serialization gate
+- `signed_block_header` / `signed_transaction` / `authority` — gated PQ fields appended last in reflection
+
 ## Copyright
 
 This document is licensed under the MIT license.

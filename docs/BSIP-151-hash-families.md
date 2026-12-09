@@ -103,6 +103,18 @@ AX-R22 passes when:
 3. `audit_consensus_hashes.py` passes: every sha1/sha224/ripemd160 call site is in allow list with justification
 3. No consensus path reachable with SHA-1 as sole hash
 
+## Merged position
+
+This BSIP was merged into the BTS-PQ-1 hard fork implementation in Phase 3 (Task 3.6: Hash-Family Separation).
+
+### Implementation status: IMPLEMENTED
+
+### Code locations
+
+- `fc/crypto/hash_family.hpp` — `hash_family` enum {sha2, sha3} and `commitment_hash()` returning dual digests
+- `tooling/audit_consensus_hashes.py` — call-site audit for sha1/sha224/ripemd160 with allow list
+- HTLC weak-hash rejection — sha1/ripemd160/hash160 rejected after `HARDFORK_BTS_PQ_1_TIME`
+
 ## Copyright
 
 This document is licensed under the MIT license.

@@ -103,6 +103,17 @@ AX-R11 passes when:
 4. Double reveal fails
 5. Commitment expiry removes entry from registry
 
+## Merged position
+
+This BSIP was merged into the BTS-PQ-1 hard fork implementation in Phase 3 (Tasks 3.1-3.7).
+
+### Implementation status: IMPLEMENTED
+
+### Code locations
+
+- PQ commitment mode in key registry — 32-byte commitment stored instead of full PQ key
+- Registry entry lifecycle — commitment expiry and removal
+
 ## Copyright
 
 This document is licensed under the MIT license.

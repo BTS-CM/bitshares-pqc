@@ -222,3 +222,16 @@ can be verified.
   -L/lib/x86_64-linux-gnu -lssl -lcrypto -lzstd -lkrb5 -lgssapi_krb5
   -lcom_err -lkeyutils` in linker flags. Alternatively, obtain root/sudo to
   install `build-essential` system-wide.
+
+## CMake configure flags (FIXME-ses-20261206-221002)
+
+CMake 4.5.1 is newer than the project expects. The custom FindBoost config in
+`libraries/fc/CMakeModules/Boost` conflicts with Boost 1.83's CMake packages,
+and CMake < 3.10 compatibility was removed from CMake 4.5. Configure requires:
+
+```
+-DBoost_NO_BOOST_CMAKE=ON -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+```
+
+Without these flags, `cmake ..` fails with Boost-related errors. These flags
+are already reflected in the verification command in WP-C0 step 6 above.

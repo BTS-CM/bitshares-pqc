@@ -82,6 +82,18 @@ AX-R10 passes when:
 3. Disagreement counter is reachable and alerting
 4. `witness_node` built with `FC_PQ_REQUIRE_DUAL_VERIFIER` refuses to start without dual verification
 
+## Merged position
+
+This BSIP was merged into the BTS-PQ-1 hard fork implementation in Phase 3 (Tasks 3.1-3.7) and Phase 4 (Tasks 4.1-4.2).
+
+### Implementation status: IMPLEMENTED
+
+### Code locations
+
+- `fc/crypto/pq_verifier.hpp/.cpp` — dual verifier with primary/secondary backends and disagreement telemetry
+- `verify_mldsa87()` — ML-DSA-87 verification with two-backend agreement check
+- `pq_dual_verify()` — entry point for consensus-critical PQ signature verification
+
 ## Copyright
 
 This document is licensed under the MIT license.

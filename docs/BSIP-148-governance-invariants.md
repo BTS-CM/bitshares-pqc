@@ -77,6 +77,18 @@ AX-R14 passes when, on a private chain with unanimous witness vote:
 4. Vote to disable a scheme with zero accounts using it → succeeds
 5. Vote to adjust fee parameters → succeeds
 
+## Merged position
+
+This BSIP was merged into the BTS-PQ-1 hard fork implementation in Phase 3 (Task 3.4: Governance Invariants).
+
+### Implementation status: IMPLEMENTED
+
+### Code locations
+
+- `chain_parameters::ext` — `disabled_pq_schemes` bitmask and `pq_emergency_sunset` one-way latch
+- `validate_pq_governance_change()` — rejects disabling last PQ family or clearing the sunset latch
+- `committee_member_update_global_parameters_evaluator` — enforces one-way latch on `pq_emergency_sunset`
+
 ## Copyright
 
 This document is licensed under the MIT license.

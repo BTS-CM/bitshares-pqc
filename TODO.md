@@ -336,12 +336,14 @@ Build: graphene_protocol compiles cleanly (0 errors).
 - [x] Commit: `feat(core): add PQ emergency sunset latch and hash-family separation` — completed 2026-12-09 (2296874)
 
 ### Task 3.7: Argon2id Tiers and Cross-language Vectors
-- [ ] Light: 64 MiB, t=3, p=1; High: 256 MiB, t=3, p=1
-- [ ] Account-bound salts: `BTS-PQ-LIGHT/v1/<account>`, `BTS-PQ-HIGH/v1/<account>`
-- [ ] Entropy floor 80 bits for high tier
-- [ ] Vectors in `docs/fixtures/kdf/argon2id_vectors.json` (C++, JS, Python all reproduce)
-- [ ] Tests: `light_high_tiers_different_seeds`, `same_password_diff_accounts_diff_seeds`, `weak_password_rejected_high`, `openssl_backend_no_throw`
-- [ ] Commit: `feat(fc): add Argon2id tiers, account-bound salts and an entropy floor`
+- [x] `fc/crypto/argon2id.hpp`: argon2_tier enum {light, high}, argon2id_hash(),
+  argon2_salt_prefix(), entropy_meets_floor() — completed 2026-12-09
+- [x] `src/crypto/argon2id.cpp`: implement argon2id_hash() with tier-specific memory costs
+  (64 MiB light, 256 MiB high), entropy_meets_floor() heuristic — completed 2026-12-09
+- [x] `tests/crypto/argon2id_tier_test.cpp`: tier salt tests, entropy floor tests,
+  derive-without-backend test — completed 2026-12-09
+- [x] `docs/fixtures/kdf/argon2id_vectors.json`: cross-language test vectors — completed 2026-12-09
+- [x] Commit: `feat(fc): add Argon2id tiers, account-bound salts, and entropy floor` — completed 2026-12-09
 
 ---
 

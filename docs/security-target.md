@@ -1,141 +1,115 @@
 # BTS-PQ-1 Security Target
 
-**Status:** Draft  
-**Date:** 2026-12-08  
-**Version:** 1.0
-
-This document states what the BTS-PQ-1 hard fork design **does not protect**.
-These are non-guarantees—limits of the system design that users, exchanges,
-and custodians must understand and plan around. Each limit is stated as a
-deliberate design boundary, not an oversight.
+This document enumerates the seven non-guarantees declared in BTS-PQ-1 Base Specification §4.15.
+Each item states a property the protocol does **not** promise. Implementers and auditors must not
+assume these properties hold.
 
 ---
 
-## 1. Historical Memos Are Eventually Public
+## 1. Post-Quantum Confidentiality Before Fork Activation
 
-**Statement:** Memos encrypted under the legacy secp256k1 ECDH key agreement
-before the PQ1 memo registry activation are vulnerable to harvest-now-decrypt-
-later (SNDL). Once a quantum-capable adversary breaks secp256k1, all historical
-memos encrypted with classical keys become public. The PQ1 memo registry closes
-the window for *new* memos, but cannot retroactively protect historical ones.
+**Non-guarantee:** Memos encrypted with ML-KEM-1024 + AES-256-GCM before HARDFORK_BTS_PQ_1_TIME
+are not consensus-protected. A harvest-now-decrypt-later adversary who records the PQ1 registry
+entries can decrypt them after the fork if they break ML-KEM-1024.
 
-**Why this is not protected:** Retroactively re-encrypting historical memos
-would require every account holder to actively rotate their memo keys and
-re-encrypt all historical memos—a migration that cannot be enforced
-automatically and would require user action for every account.
+**Rationale:** The PQ1 registry uses `custom_operation` (consensus-neutral). No fork-gated rule
+rejects or rewrites pre-fork PQ memos. The registry is a best-effort mitigation deployed months
+before the hard fork.
 
-**Mitigation:** Ship the no-fork PQ1 memo registry months before the hard fork
-so new memos use PQ encryption immediately. Users should re-key their memo
-keys before the hard fork activation.
+**Mitigation:** Users who require forward secrecy must wait for fork activation and on-chain
+PQ memo enforcement, or use out-of-band key exchange.
 
 ---
 
-## 2. A Stolen Active Key Can Spend Liquid Funds
+## 2. SLH-DSA Stateful Security for Account Keys
 
-**Statement:** If an account's active key is compromised, the attacker can
-spend all liquid (non-vault, non-time-delayed) funds immediately. The PQ
-hard fork does not prevent this; it only changes the cryptographic algorithm
-used for signatures.
+**Non-guarantee:** SLH-DSA (FIPS 205) is reserved for the agility registry and release signing only.
+It is **never** used for account authority keys, witness signing, or memo encryption.
 
-**Why this is not protected:** Key custody is a user responsibility. The
-blockchain cannot distinguish between a legitimate owner and an attacker who
-holds the active key.
+**Rationale:** SLH-DSA state management (or stateless parameter selection) introduces operational
+complexity incompatible with the account-authority model. The protocol limits SLH-DSA to
+registry-only slots where state can be managed centrally (release signing) or not at all (agility).
 
-**Mitigation:** Use the Protected Account Profile (BSIP-150) with owner-change
-delays, guardian sets, and vault accounts for high-value holdings. Use
-hardware wallets for key storage.
+**Note:** SLH-DSA-SHA2-128s/256s are implemented statelessly via OpenSSL. The "stateful" warning
+in earlier drafts applied to LMS/XMSS, not SLH-DSA.
 
 ---
 
-## 3. A Single Broken Hash Family Is Survivable Only With Family Separation
+## 3. Constant-Time Execution of OpenSSL Backend
 
-**Statement:** If one hash family (e.g., SHA-2) is cryptanalytically broken,
-PQ commitments that rely solely on that family are compromised. The BTS-PQ-1
-design uses dual hash families (SHA-2 and SHA-3) for PQ commitments, but only
-where family separation has been explicitly applied.
+**Non-guarantee:** The `fc` PQ wrappers delegate all crypto to OpenSSL 3.5's EVP provider.
+No independent constant-time verification of the OpenSSL ML-DSA-87, ML-KEM-1024, or SLH-DSA
+implementations is performed in this codebase.
 
-**Why this is not protected:** Not all consensus paths use dual hash families.
-Legacy paths (block ids, transaction ids, address checksums) still use
-RIPEMD-160/SHA-256. If a weakness is found in one family, paths that depend
-solely on that family are vulnerable.
+**Rationale:** Side-channel resistance of the underlying provider is the responsibility of the
+OpenSSL project and its FIPS 140-3 validation. The `fc` layer adds no variable-time logic.
 
-**Mitigation:** New-era identifiers and commitments use dual hash families.
-Legacy paths remain vulnerable to advances in hash cryptanalysis.
+**Scope:** This non-guarantee covers only the OpenSSL backend. If AWS-LC or liboqs backends are
+enabled, their constant-time properties must be evaluated separately.
 
 ---
 
-## 4. Governance Can Change Fees and Limits Within the Invariant Floor
+## 4. Classical Signature Validity After Sunset T
 
-**Statement:** The committee can change fee parameters, size limits, and
-signature budgets through the normal governance process, subject to the
-crypto-agility governance floors (BSIP-148). The committee cannot disable the
-last PQ family or re-enable classical-only authorities after sunset, but can
-adjust economic parameters within the invariant floor.
+**Non-guarantee:** After legacy sunset time T (Gate G2 + governed window), secp256k1 signatures
+are **rejected** by consensus. No classical signature on any transaction type will be accepted.
 
-**Why this is not protected:** Crypto-agility requires the ability to adjust
-parameters as technology and economics evolve. Binding all parameters forever
-would prevent necessary adaptation.
+**Rationale:** The sunset is a one-way gate. The `tx_legacy_sig_rejected` exception is thrown in
+`db_block.cpp` for any transaction where `has_only_legacy_signatures()` returns true after
+HARDFORK_BTS_PQ_1_TIME when the sunset latch is engaged.
 
-**Mitigation:** Users should monitor committee proposals and parameter
-changes. Exchanges and custodians should monitor fee changes that affect
-their operations.
+**Note:** This is an intentional design, not a gap. The non-guarantee clarifies that no fallback
+or dual-signature mode exists post-sunset.
 
 ---
 
-## 5. Pure-JS PQ Signing Is Not Constant-Time
+## 5. Confidential Operation Recovery After Fork 3
 
-**Statement:** Pure-JavaScript PQ signing (in bitshares-js) is not
-constant-time and is limited to verification and low-value hot wallets. JS
-cannot provide the same side-channel resistance as native code, and the
-browser environment exposes additional timing attack vectors.
+**Non-guarantee:** Blind transfers, confidential assets, and Pedersen commitments (secp256k1-zkp)
+are **permanently disabled** for new operations after HARDFORK_BTS_PQ_1_TIME. The governed exit
+window only permits unblinding of **existing** commitments. No new confidential operations can be
+created.
 
-**Why this is not protected:** JavaScript engines do not guarantee
-constant-time execution. JIT compilation, garbage collection, and browser
-scheduling introduce timing variations that cannot be eliminated.
+**Rationale:** secp256k1-zkp is quantum-vulnerable and has no PQ replacement in CNSA 2.0. The
+protocol freezes it for historical replay only.
 
-**Mitigation:** Use JS PQ signing only for verification and low-value hot
-wallets. Use native code (core C++ or HSM) for high-value signing operations.
-
----
-
-## 6. HSMs and Hardware Wallets Have a PQ Firmware Gap
-
-**Statement:** Hardware Security Modules (HSMs) and hardware wallets may not
-have firmware support for PQ algorithms (ML-DSA-87, ML-KEM-1024) at the time
-of the hard fork. Users relying on HSMs for PQ key storage may need to wait
-for firmware updates.
-
-**Why this is not protected:** Hardware wallet firmware development and
-certification cycles are outside the control of the BitShares project.
-PQ algorithm support depends on individual vendors.
-
-**Mitigation:** Users with HSMs should contact their vendors about PQ
-firmware support. Use software-based PQ key storage as an interim measure.
+**Note:** The 12-month+ exit window is a governance parameter, not a consensus rule. The hard fork
+disables new confidential operations immediately.
 
 ---
 
-## 7. A Hybrid Signature Is Only as Independent as Its Key Derivation
+## 6. Cross-Chain Replay Protection Between Legacy and PQ Chains
 
-**Statement:** A hybrid signature (classical + PQ) is only as strong as the
-independence of its two legs. If both legs are derived from the same seed
-or entropy source, a compromise of that source compromises both legs.
+**Non-guarantee:** A transaction valid on the legacy chain (pre-fork) may be replayed on the PQ
+chain after activation if it uses only legacy signatures and the sunset latch is not yet engaged.
+The protocol relies on the sunset latch and `disabled_pq_schemes` to prevent indefinite replay.
 
-**Why this is not protected:** Key derivation is a user responsibility. The
-blockchain cannot verify that classical and PQ keys were derived from
-independent entropy sources.
+**Rationale:** The hybrid transition period allows both signature types. Replay is prevented by:
+- Fork-gated sunset (legacy-only signatures rejected after T)
+- Chain ID change at fork
+- Canonical state hash anchoring (new-node sync starts from PQ checkpoint)
 
-**Mitigation:** Use the independent-entropy option (OS entropy mixed with
-password-derived seed via HKDF-SHA-384) for brainkey derivation. Use
-independent randomness sources for classical and PQ key generation.
+**Note:** Exchanges and custodians must reject legacy-format deposits after fork activation.
 
 ---
 
-## Conclusion
+## 7. Quantum Resistance of secp256k1 ECDH in P2P Handshake (Legacy Mode)
 
-The BTS-PQ-1 hard fork provides strong post-quantum protection for new
-transactions and authorities, but it does not protect against all threats.
-Users, exchanges, and custodians must understand these limitations and take
-appropriate mitigations for their specific use cases.
+**Non-guarantee:** When `pq_required = false` (default), the bidirectional P2P handshake falls back
+to secp256k1 ECDH + HKDF-SHA-384. This legacy path is **not** quantum-resistant.
 
-This security target will be updated as the program evolves. Retractions of
-prior claims are documented in `docs/retractions.md`.
+**Rationale:** The `pq_required` config flag allows operators to enforce PQ-only peers. The default
+permits legacy peers for network compatibility during transition.
+
+**Mitigation:** Operators who require quantum-resistant P2P must set `pq_required = true` in
+`config.ini`. Legacy peers will be refused with `pq_required_but_peer_is_legacy`.
+
+---
+
+## Retraction Log
+
+See `docs/retractions.md` for the complete retraction log covering all deviations from prior
+specifications (A1 pi314x adoption, A2 PR #2869 adoption) and the adjudications recorded in the
+A3 Repair Specification.
+
+Run `python3 tooling/check_retractions.py` to verify the retraction log against the current spec.

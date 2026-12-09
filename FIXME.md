@@ -119,6 +119,12 @@ time. Items are checked off when resolved.
       - pq_authorization_tests.cpp: unqualified names for PQ types
       - pq_memo_tests.cpp: unqualified `mlkem1024_keypair`, type conversion issues
       - pq_authority_classification_tests.cpp: triggers `fc::safe` ostream operator issue
+      - pq_authorization_tests.cpp and pq_authority_tests.cpp: missing `FC_IMPLEMENT_DERIVED_EXCEPTION` for PQ exceptions (fixed)
+      - pq_memo_tests.cpp: `kp.public_key()` returns wrong type for `mlkem1024_keypair` (fixed)
+      - serialization_tests.cpp: uses `signature_type.which()` on non-variant type (fixed)
+      - wire_corpus_tests.cpp: uses `operator==` on operations without definition (fixed)
+      - registry_tests.cpp: missing `operator<<` for `object_id_type` and `std::vector<char>` (fixed)
+      - wallet_voting.cpp: undefined reference to `fc::from_variant(fc::variant const&, std::shared_ptr<fee_schedule const>&, unsigned int)` - PRE-EXISTING, not caused by our changes
     - Impact: chain_test target cannot pass without fixing test code to match current protocol API
     - Next step: Fix test files to use qualified names (graphene::protocol::, fc::) and updated API
     - Tags: pre-existing|test-failure|needs-fix|test-code

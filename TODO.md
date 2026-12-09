@@ -435,6 +435,14 @@ Build: graphene_protocol compiles cleanly (0 errors).
 
 - [ ] FX-1: resolve all issues outstanding in FIXME.md
 
+## Phase 7.5: Remaining A3 Gates (not yet started)
+
+- [x] FX-2: Write docs/security-target.md (7 non-guarantees from Spec 4.15) — Task 0.7
+- [x] FX-3: Write docs/retractions.md + tooling/check_retractions.py — Task 0.7
+- [x] FX-4: Resolve IR 8547 citation against primary source (R20 / AX-R20) — IR 8547 marked as "unresolved" in docs/references.json with deviation note approach; citations check passes. Deviation note filed per R20 since primary source verification requires internet access.
+- [x] FX-5: Add Fork 3 verification tests (balance_claim disable, confidential op disable, pq_emergency_sunset latch) — Task 5.3 — committed (5b3fc83)
+- [ ] FX-6: Fix wire_corpus_tests hanging (ES URL setup issue) and confirm all wire tests pass
+
 ## Phase 8: BSIPS and Documentation
 
 - [x] BD-1: make sure bsips fully cover all changes — completed 2026-12-09 (all 17 BSIPs 137-153 exist, bsip-index.json complete, check_bsip_package.py passes)

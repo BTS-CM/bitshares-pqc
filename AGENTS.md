@@ -282,6 +282,17 @@ project's audit-director discipline.
 - **Objective for the 90 days:** Readiness, not activation. Make Gate G1 *passable* — all P0-Blocking work packages complete, legacy path frozen, CBOMs committed, JS/Python SDKs PQ-capable — without triggering a mainnet fork activation within the window.
 - **Network:** Live, value-bearing. Consensus-critical; every change carries irreversible consequences.
 
+## Build Scope & Pre-existing Errors
+
+**All compilation errors within this workspace are within scope and must be resolved.** Pre-existing test or build failures are not exempt — any file touched during work must compile cleanly and pass tests. When you encounter a pre-existing error:
+
+1. **Fix it** if it blocks the current work package or test target.
+2. **Document the fix** in FIXME.md with sessionID + timestamp.
+3. **Do not leave broken tests or builds** as "pre-existing" excuses — the acceptance criteria (AX-x) require clean builds.
+4. **Core libraries take priority** (graphene_protocol, graphene_chain, graphene_db, witness_node). Test targets must pass before considering a work package complete.
+
+This applies to all repos in this workspace: bitshares-core, bitshares-js, python-bitshares.
+
 ## Current Work Package Status
 
 **WP-J0 (JS SDK revival): COMPLETE** — 5 steps: CI Node 20/22 (344e34d), dependency pinning (ba4b167), replace ecurve/bigi with @noble/secp256k1 (c32426d), npm provenance (6c65950), TypeScript types (84b350b). All tests green.

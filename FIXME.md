@@ -110,6 +110,19 @@ time. Items are checked off when resolved.
       cooldown, review commits, proceed to WP-P2 registry client.
     - Tags: deferred|python-sdk|p0-blocking
 
+[ ] FIXME-ses-20261209-140000 chain_test has pre-existing compilation errors (pre-3.4)
+    - Context: Original HEAD (ed2d642) has failing chain_test compilation due to:
+      - p2p_node_tests.cpp: uses removed field `signed_shared_secret` (now `signed_signature`), type mismatches for `node_id_t`
+      - pq_address_migration_tests.cpp: includes non-existent header `account_migrate_pq_operation.hpp`
+      - pq_authority_tests.cpp: uses unqualified `fc::pq_signature_type`, `fc::pq_public_key_type`, `fc::pq_dual_verify`
+      - pq_gated_fields_tests.cpp: variant assignment issues with `std::vector<char>`
+      - pq_authorization_tests.cpp: unqualified names for PQ types
+      - pq_memo_tests.cpp: unqualified `mlkem1024_keypair`, type conversion issues
+      - pq_authority_classification_tests.cpp: triggers `fc::safe` ostream operator issue
+    - Impact: chain_test target cannot pass without fixing test code to match current protocol API
+    - Next step: Fix test files to use qualified names (graphene::protocol::, fc::) and updated API
+    - Tags: pre-existing|test-failure|needs-fix|test-code
+
 ---
 
 ## Frontier / Bow-Out Items

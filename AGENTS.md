@@ -311,7 +311,14 @@ This applies to all repos in this workspace: bitshares-core, bitshares-js, pytho
 
 **WP-C2 (core/pq2-protocol): COMPLETE** — public_key_type/signature_type are fc::static_variant wrappers with stable tags (0=secp256k1, 1=ML-DSA-87, 3=SLH-DSA, 4=SHA-256 commitment). account_migrate_pq operation added. HTLC hash variant updated. Serialization round-trip tests added. get_signature_keys handles hybrid signatures. Fork-gated sunset guard rejects legacy-only signatures after HARDFORK_BTS_PQ_1_TIME.
 
-**WP-C3 (core/pq3-consensus): INFRASTRUCTURE COMPLETE** — HARDFORK_BTS_PQ_1_TIME gate constant committed. PQ fee schedule parameters added to chain_parameters. Fork-gated sunset guard in db_block.cpp. tx_legacy_sig_rejected exception added. Witness node builds.
+**WP-C3 (core/pq3-consensus): COMPLETE** — HARDFORK_BTS_PQ_1_TIME gate constant committed. PQ fee schedule parameters added to chain_parameters. Fork-gated sunset guard in db_block.cpp. tx_legacy_sig_rejected exception added. Witness node builds. Tasks 3.1-3.7 complete:
+  - Task 3.1: PQ memo format (pq_memo_envelope with ML-KEM-1024 + AES-256-GCM, fail-closed)
+  - Task 3.2: Bidirectional P2P KEM handshake (pq_required config, ML-KEM-1024 encapsulation, HKDF-SHA-384 key derivation)
+  - Task 3.3: Canonical state hash (compute_state_hash, compute_state_hash_for_block, state_anchor in block header)
+  - Task 3.4: Governance invariants (disabled_pq_schemes bitmask, pq_emergency_sunset one-way latch)
+  - Task 3.5: ECDSA canary (published seed, expected signature, emergency sunset flag)
+  - Task 3.6: Hash-family separation (sha2 vs sha3, audit script)
+  - Task 3.7: Argon2id tiers + cross-language KDF vectors
 
 ---
 

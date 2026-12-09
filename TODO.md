@@ -327,13 +327,13 @@ Build: graphene_protocol compiles cleanly (0 errors).
 - - [x] `tooling/pq_canary.py` verifies canary from seed alone — completed 2026-12-09
 - - [x] Tests: `test_canary_verifies_successfully`, `test_canary_fail_forces_exit_one`, `test_canary_signature_verifies_against_published_key` — completed 2026-12-09
 - - [x] `pq_emergency_sunset` one-way latch validation in `committee_member_evaluator.cpp` — completed 2026-12-09
-- - [x] Commit: `feat(chain): add a reproducible ECDSA canary and emergency sunset flag` — completed 2026-12-09
+- - [x] Commit: `feat(chain): add a reproducible ECDSA canary and emergency sunset flag` — completed 2026-12-09 (6068f52)
 
 ### Task 3.6: Hash-family Separation
-- [ ] `fc/crypto/hash_family.hpp`: enum {sha2, sha3}, `commitment_hash(data, family, other)` returns both digests
-- [ ] `audit_consensus_hashes.py` lists every sha1/sha224/ripemd160 call site with allow list
-- [ ] Tests: `recovery_commitment_uses_two_families`, `slhdsa_sha2_pairing_uses_sha3_commitments`, audit script passes
-- [ ] Commit: `feat(protocol): separate hash families for PQ commitments and audit legacy hashes`
+- [x] `fc/crypto/hash_family.hpp`: enum {sha2, sha3}, `commitment_hash(data, family, other)` returns both digests — completed 2026-12-09
+- [x] `tooling/audit_consensus_hashes.py` lists every sha1/sha224/ripemd160 call site with allow list — completed 2026-12-09
+- [x] Tests: `recovery_commitment_uses_two_families`, `slhdsa_sha2_pairing_uses_sha3_commitments`, `changing_family_changes_output`, `empty_data_still_produces_full_output` — completed 2026-12-09
+- [x] Commit: `feat(core): add PQ emergency sunset latch and hash-family separation` — completed 2026-12-09 (2296874)
 
 ### Task 3.7: Argon2id Tiers and Cross-language Vectors
 - [ ] Light: 64 MiB, t=3, p=1; High: 256 MiB, t=3, p=1

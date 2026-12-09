@@ -35,6 +35,18 @@ time. Items are checked off when resolved.
 
 ## Open Items
 
+[ ] FIXME-ses-20261209-153000 Task 5.1 post-deadline recovery has no recovery mechanism to modify
+    - Context: Spec 4.11 requires "Recovery MUST NOT rest on classical proof of possession" and "post-deadline recovery evidence must be unrelated to the broken scheme." However, this codebase has no `recover_account` operation or recovery-key machinery to harden.
+    - Impact: Task 5.1 item 4 cannot be implemented until a recovery mechanism exists.
+    - Next step: Implement recover_account with PQ-bound recovery key, then add the no-classical-evidence rule gated on pq_authority_deadline.
+    - Tags: deferred|needs-human|test-code
+
+[ ] FIXME-ses-20261209-153001 chain_test cannot run new migration-ladder tests due to pre-existing link error
+    - Context: chain_test fails to link on `undefined reference to fc::from_variant(fc::variant const&, std::shared_ptr<graphene::protocol::fee_schedule const>&, unsigned int)` in wallet_voting.cpp (FIXME-ses-20261209-140000). This is pre-existing, unrelated to Task 5.1 changes.
+    - Impact: wire_corpus_tests.cpp deadline tests (pq_authority_deadline/pq_witness_deadline getters + validation) cannot be executed. graphene_protocol and graphene_chain compile cleanly (0 errors).
+    - Next step: Resolve the pre-existing wallet_voting link error, then run wire_corpus_tests to confirm the new deadline tests pass.
+    - Tags: pre-existing|test-failure|needs-fix|test-code
+
 [ ] FIXME-ses-20261206-221000 Build toolchain not installed (no root/sudo) — **RESOLVED**
     - Context: gcc/g++/make/cmake/Boost were never installed at
       /home/oracle/local/. The CMakeCache in repos/bitshares-core/_build_test

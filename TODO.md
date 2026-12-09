@@ -384,10 +384,11 @@ Build: graphene_protocol compiles cleanly (0 errors).
 ## Phase 5: Fork 2 and Fork 3 — Plan Tasks 5.1-5.3 (after Fork 1 green)
 
 ### Task 5.1: Migration Ladder (R15)
-- [ ] `pq_authority_deadline`, `pq_witness_deadline` chain parameters
-- [ ] Transfer evaluator refuses classical-only after activation + 6 months
-- [ ] Witness deschedule without PQ key at activation + 6 months
-- [ ] Post-deadline recovery: no classical signature evidence
+- [x] `pq_authority_deadline`, `pq_witness_deadline` chain parameters — completed 2026-12-09 @build-session-20261209 (6029da7)
+- [x] Transfer evaluator refuses classical-only recipient after activation + 6 months — completed 2026-12-09 @build-session-20261209 (ef59509)
+- [x] Witness deschedule without PQ key at activation + 6 months — completed 2026-12-09 @build-session-20261209 (b9af6b1)
+- [x] has_only_legacy_signatures fixed to reflect PQ signatures — completed 2026-12-09 @build-session-20261209 (38bf4b3)
+- [ ] Post-deadline recovery: no classical signature evidence — DEFERRED (no recover_account operation exists in this codebase to modify; requires a recovery mechanism first)
 
 ### Task 5.2: Protected Profile (R16)
 - [ ] Owner-change delay, recovery commitment with contest freeze
@@ -398,7 +399,7 @@ Build: graphene_protocol compiles cleanly (0 errors).
 
 ---
 
-## Remaining from Previous Tracking (to be integrated)
+## Phase 6: Remaining from Previous Tracking (to be integrated)
 
 ### Core Enhancements (P1)
 - [ ] WP-C6 item 5: account_history/elasticsearch plugin schema for PQ keys
@@ -416,6 +417,10 @@ Build: graphene_protocol compiles cleanly (0 errors).
 - [ ] AX-P2: memo exchange testnet
 - [ ] AX-5: post-gate testnet rejects new blind ops
 - [ ] AX-6: explorer-shaped queries on migrated testnet
+
+## Phase 7: Fix Me
+
+- [ ] FX-1: resolve all issues outstanding in FIXME.md
 
 ---
 

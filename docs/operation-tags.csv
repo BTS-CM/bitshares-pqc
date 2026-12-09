@@ -1,0 +1,81 @@
+tag,operation,status
+0,transfer_operation,frozen
+1,limit_order_create_operation,frozen
+2,limit_order_cancel_operation,frozen
+3,call_order_update_operation,frozen
+4,fill_order_operation,frozen (VIRTUAL)
+5,account_create_operation,frozen
+6,account_update_operation,frozen
+7,account_whitelist_operation,frozen
+8,account_upgrade_operation,frozen
+9,account_transfer_operation,frozen
+10,asset_create_operation,frozen
+11,asset_update_operation,frozen
+12,asset_update_bitasset_operation,frozen
+13,asset_update_feed_producers_operation,frozen
+14,asset_issue_operation,frozen
+15,asset_reserve_operation,frozen
+16,asset_fund_fee_pool_operation,frozen
+17,asset_settle_operation,frozen
+18,asset_global_settle_operation,frozen
+19,asset_publish_feed_operation,frozen
+20,witness_create_operation,frozen
+21,witness_update_operation,frozen
+22,proposal_create_operation,frozen
+23,proposal_update_operation,frozen
+24,proposal_delete_operation,frozen
+25,withdraw_permission_create_operation,frozen
+26,withdraw_permission_update_operation,frozen
+27,withdraw_permission_claim_operation,frozen
+28,withdraw_permission_delete_operation,frozen
+29,committee_member_create_operation,frozen
+30,committee_member_update_operation,frozen
+31,committee_member_update_global_parameters_operation,frozen
+32,vesting_balance_create_operation,frozen
+33,vesting_balance_withdraw_operation,frozen
+34,worker_create_operation,frozen
+35,custom_operation,frozen
+36,assert_operation,frozen
+37,balance_claim_operation,frozen
+38,override_transfer_operation,frozen
+39,transfer_to_blind_operation,frozen
+40,blind_transfer_operation,frozen
+41,transfer_from_blind_operation,frozen
+42,asset_settle_cancel_operation,frozen (VIRTUAL)
+43,asset_claim_fees_operation,frozen
+44,fba_distribute_operation,frozen (VIRTUAL)
+45,bid_collateral_operation,frozen
+46,execute_bid_operation,frozen (VIRTUAL)
+47,asset_claim_pool_operation,frozen
+48,asset_update_issuer_operation,frozen
+49,htlc_create_operation,frozen
+50,htlc_redeem_operation,frozen
+51,htlc_redeemed_operation,frozen (VIRTUAL)
+52,htlc_extend_operation,frozen
+53,htlc_refund_operation,frozen (VIRTUAL)
+54,custom_authority_create_operation,frozen
+55,custom_authority_update_operation,frozen
+56,custom_authority_delete_operation,frozen
+57,ticket_create_operation,frozen
+58,ticket_update_operation,frozen
+59,liquidity_pool_create_operation,frozen
+60,liquidity_pool_delete_operation,frozen
+61,liquidity_pool_deposit_operation,frozen
+62,liquidity_pool_withdraw_operation,frozen
+63,liquidity_pool_exchange_operation,frozen
+64,samet_fund_create_operation,frozen
+65,samet_fund_delete_operation,frozen
+66,samet_fund_update_operation,frozen
+67,samet_fund_borrow_operation,frozen
+68,samet_fund_repay_operation,frozen
+69,credit_offer_create_operation,frozen
+70,credit_offer_delete_operation,frozen
+71,credit_offer_update_operation,frozen
+72,credit_offer_accept_operation,frozen
+73,credit_deal_repay_operation,frozen
+74,credit_deal_expired_operation,frozen (VIRTUAL)
+75,liquidity_pool_update_operation,frozen
+76,credit_deal_update_operation,frozen
+77,limit_order_update_operation,frozen
+78,unblind_to_pq_account_operation,new
+79,account_migrate_pq_operation,new

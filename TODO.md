@@ -431,6 +431,12 @@ Build: graphene_protocol compiles cleanly (0 errors).
 - [ ] AX-5: post-gate testnet rejects new blind ops
 - [ ] AX-6: explorer-shaped queries on migrated testnet
 
+## Frontier Items (resolved 2026-12-09)
+
+- [x] FIXME-221006: ML-DSA-87 signing via OpenSSL EVP, ACVP keyGen and sigVer KATs — commit 6e7b386 (fc 361cea3)
+- [x] FIXME-221007: ML-KEM-1024 keygen/encaps/decaps via OpenSSL EVP, ACVP keyGen and decaps KATs — commit 5d7b39c (fc 43716cd)
+- [x] FIXME-221008: SLH-DSA-128s sign/verify via OpenSSL EVP, ACVP KATs, statelessness docs corrected — commit e87889c (fc 6d14166)
+
 ## Phase 7: Fix Me
 
 - [ ] FX-1: resolve all issues outstanding in FIXME.md

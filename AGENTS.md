@@ -297,7 +297,7 @@ This applies to all repos in this workspace: bitshares-core, bitshares-js, pytho
 
 **WP-C0 (core/pq0-toolchain): COMPLETE** — Toolchain on Ubuntu 24.04, Boost 1.83, OpenSSL 3.5, C++20, CMake 3.16+, FC_PQ_IMPL switch. `witness_node` builds.
 
-**WP-C1 (core/pq1-fc-crypto): COMPLETE** — All 7 PQ crypto source files written (mldsa, mlkem, slhdsa, hybrid, aes_gcm, argon2id, pq_types), CMake registration, KAT tests. Compiles and links. ML-DSA-87 KATs pass via OpenSSL EVP_DigestSign/Verify. ML-KEM/SLH-DSA/Argon2id skip gracefully (OpenSSL 3.5 lacks them — documented limitation).
+**WP-C1 (core/pq1-fc-crypto): COMPLETE** — All 7 PQ crypto source files written (mldsa, mlkem, slhdsa, hybrid, aes_gcm, argon2id, pq_types), CMake registration, KAT tests. Compiles and links. ML-DSA-87, ML-KEM-1024, and SLH-DSA-128s run on the OpenSSL 3.5 provider and are pinned by NIST ACVP vectors (seed keyGen byte-equality, known-ciphertext decapsulation, negative sigVer rejection, sign/verify round-trips). Argon2id remains unavailable on this backend and skips gracefully.
 
 **WP-C2 (core/pq2-protocol): COMPLETE** — public_key_type/signature_type are fc::static_variant wrappers with stable tags (0=secp256k1, 1=ML-DSA-87, 3=SLH-DSA, 4=SHA-256 commitment). account_migrate_pq operation added. HTLC hash variant updated. Serialization round-trip tests added. get_signature_keys handles hybrid signatures. Fork-gated sunset guard rejects legacy-only signatures after HARDFORK_BTS_PQ_1_TIME.
 

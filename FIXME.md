@@ -183,36 +183,59 @@ The following items are explicitly deferred because they require cryptographic
 expertise beyond the current agent's reliable capability. Do not implement
 without a frontier model or human expert review.
 
-[ ] FIXME-ses-20261206-221006 ML-DSA-87 constant-time signing implementation
-    - Context: FIPS 204 ML-DSA signing with hedged randomness. Side-channel
-      resistance is critical; implementation errors can leak private keys.
-    - Bow-out reason: Constant-time lattice-based signing requires specialized
-      cryptographic implementation knowledge.
-    - Next step: Use AWS-LC or OpenSSL 3.5 native ML-DSA if available; otherwise
-      engage a frontier model or external auditor (Cure53/NCC/Trail of Bits).
-    - Tags: frontier|crypto|side-channel|bow-out
-
-[ ] FIXME-ses-20261206-221007 ML-KEM-1024 encapsulation/decapsulation
-    - Context: FIPS 203 ML-KEM. Key encapsulation must be constant-time and
-      correct; errors lead to key exposure or undecryptable memos.
-    - Bow-out reason: Lattice-based KEM implementation requires specialized
-      cryptographic knowledge.
-    - Next step: Use AWS-LC or OpenSSL 3.5 native ML-KEM; verify with ACVP KATs.
-    - Tags: frontier|crypto|bow-out
-
-[ ] FIXME-ses-20261206-221008 SLH-DSA / stateful hash-based signatures
-    - Context: FIPS 205 SLH-DSA is stateful; key state reuse is catastrophic.
-      Must never be used for account keys; only release signing with HSM-backed
-      one-time state.
-    - Bow-out reason: Stateful signature security depends on correct state
-      management; errors are catastrophic.
-    - Next step: Restrict to agility registry only; HSM-backed release signing
-      (WP-C7).
-    - Tags: frontier|crypto|bow-out
+None open. The three frontier PQ backend items moved to Resolved Items on
+2026-12-09; see FIXME-ses-20261206-221006, -221007, and -221008 below.
 
 ---
 
 ## Resolved Items
+
+[x] FIXME-ses-20261206-221006 ML-DSA-87 constant-time signing implementation — **RESOLVED 2026-12-09**
+    - Context: FIPS 204 ML-DSA signing with hedged randomness. Side-channel
+      resistance is critical; implementation errors can leak private keys.
+    - Resolution: `fc::mldsa87_private_key::from_seed` derives keys through
+      OpenSSL 3.5's ML-DSA-87 provider (`OSSL_PKEY_PARAM_ML_DSA_SEED`), and
+      `sign()` delegates to `EVP_DigestSign`. The previous SHA-384 entropy
+      block computed and discarded a digest; it is removed. OpenSSL provides
+      the constant-time execution; `mldsa87_constant_time_test` is a smoke
+      check, not proof.
+    - ACVP pin: ML-DSA-87 keyGen `vsId 42` tcId 51 (seed/pk/sk byte-equal),
+      sigVer `vsId 42` tcId 72 (negative vector rejected). The positive sigVer
+      vectors use a non-empty FIPS context string, which the fc API does not
+      expose; the sign/verify round-trip covers acceptance.
+    - Commit: fc 361cea3, bitshares-core 6e7b386.
+    - Verify: `./build/libraries/fc/tests/all_tests --run_test=acvp_ml_dsa_87_keygen_from_seed,acvp_ml_dsa_87_sign_verify_roundtrip,acvp_ml_dsa_87_rejects_invalid_signature,ml_dsa_87_kat_test` → no errors detected.
+    - Tags: frontier|crypto|side-channel|resolved
+
+[x] FIXME-ses-20261206-221007 ML-KEM-1024 encapsulation/decapsulation — **RESOLVED 2026-12-09**
+    - Context: FIPS 203 ML-KEM. Key encapsulation must be constant-time and
+      correct; errors lead to key exposure or undecryptable memos.
+    - Resolution: OpenSSL 3.5's ML-KEM-1024 provider through `EVP_PKEY_generate`
+      (seed parameter `OSSL_PKEY_PARAM_ML_KEM_SEED`), `EVP_PKEY_encapsulate`,
+      and `EVP_PKEY_decapsulate`. `from_data` accepts a raw 3168-byte
+      decapsulation key and extracts the embedded encapsulation key.
+    - ACVP pin: ML-KEM-1024 keyGen `vsId 42` tcId 51 (seed/ek/dk byte-equal)
+      and decapsulation `vsId 42` tcId 96 (shared secret byte-equal). NIST
+      publishes the encapDecap set as sample (`isSample: true`).
+    - Commit: fc 43716cd, bitshares-core 5d7b39c.
+    - Verify: `./build/libraries/fc/tests/all_tests --run_test=acvp_ml_kem_1024_keygen_from_seed,acvp_ml_kem_1024_decapsulates_known_ciphertext,ml_kem_1024_encaps_decaps_roundtrip,ml_kem_1024_rejects_wrong_ciphertext_size,ml_kem_1024_implicit_rejection_differs,ml_kem_1024_kat_test` → no errors detected.
+    - Tags: frontier|crypto|resolved
+
+[x] FIXME-ses-20261206-221008 SLH-DSA / stateful hash-based signatures — **RESOLVED 2026-12-09**
+    - Context correction: FIPS 205 SLH-DSA is stateless. The stateful-key
+      concern in the original entry belongs to LMS/XMSS (SP 800-208), not
+      SLH-DSA. The registry-only restriction is policy: this program limits
+      SLH-DSA to the agility slot and release signing.
+    - Resolution: OpenSSL 3.5's `SLH-DSA-SHA2-128s` and `SLH-DSA-SHA2-256s`
+      providers through `EVP_DigestSign` and `EVP_DigestVerify`. The
+      `context_slot` argument stays for API compatibility and is unused.
+    - ACVP pin: SLH-DSA-SHA2-128s keyGen `vsId 53` tcId 1 (pk/sk byte-equal)
+      and sigVer `vsId 53` tcId 266 (negative vector rejected). NIST publishes
+      this set as sample (`isSample: true`). Positive sigVer vectors use a
+      non-empty FIPS context string, which the fc API does not expose.
+    - Commit: fc 6d14166, bitshares-core e87889c.
+    - Verify: `./build/libraries/fc/tests/all_tests --run_test=acvp_slhdsa_128s_sign_verify_roundtrip,acvp_slhdsa_128s_rejects_invalid_signature,slhdsa_rejects_wrong_key_length` → no errors detected.
+    - Tags: frontier|crypto|resolved
 
 [ ] FIXME-ses-20261206-221004 Variant key/signature types (WP-C2, S-1/S-2) — **MOVED TO RESOLVED**
     - Status: RESOLVED via spec drafting (BSIP-137) and JS SDK variant serialization (WP-J1)

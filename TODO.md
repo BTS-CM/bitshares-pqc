@@ -13,9 +13,19 @@
 ## Session Tracking
 
 Current session: `build-session-20261208-000300`
-Workspace HEAD: `41dbd1c` (py/pq2-bitshares) + `c01d75b` (core/pq2-protocol) + `932d444` (docs/spec/plan hardening)
+Workspace HEAD: `8c60908` (master)
 Background build: witness_node builds successfully with system toolchain (gcc 14.2, Boost 1.83, OpenSSL 3.5.10, FC_PQ_IMPL=openssl).
 Subagents dispatched: 11 total — 7 completed, 3 rate-limited, 2 running
+
+## Session 2026-12-10 Audit Repairs (this session)
+
+- [x] Fix hello_message field order: signed_signature -> signed_shared_secret (legacy compat) — completed 2026-12-10 @build-session-20261210-200000
+- [x] Implement bidirectional P2P KEM handshake with proper HKDF-SHA-384 and lexicographic ordering — completed 2026-12-10 @build-session-20261210-200000
+- [x] Add transcript hash storage for session key derivation — completed 2026-12-10 @build-session-20261210-200000
+- [x] Implement sender-read asymmetry mitigation with local memo store in wallet — completed 2026-12-10 @build-session-20261210-200000
+- [x] Fix wire_corpus_tests to use absolute path for fixtures — completed 2026-12-10 @build-session-20261210-200000
+- [x] Add P2P session key derivation using derive_p2p_session_key — completed 2026-12-10 @build-session-20261210-200000
+- [x] Fix fc/reflect/reflect.hpp missing boost/preprocessor/control/iif.hpp include — completed 2026-12-10 @build-session-20261210-200000
 
 ---
 

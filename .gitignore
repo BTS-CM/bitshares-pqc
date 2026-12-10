@@ -13,6 +13,13 @@ __pycache__/
 env/
 venv/
 
+# Tooling local installs
+tooling/liboqs_install/
+
+# Test & tool caches
+.pytest_cache/
+.superpowers/
+
 # OS
 .DS_Store
 Thumbs.db

@@ -89,9 +89,9 @@ Subagents dispatched: 11 total — 7 completed, 3 rate-limited, 2 running
 
 
 ### Task 0.7: Security Target and Retraction Log
-- [ ] Write `docs/security-target.md` (7 non-guarantees from Spec 4.15)
-- [ ] Write `docs/retractions.md` + `tooling/check_retractions.py`
-- [ ] Commit: `docs: publish the security target with a quoted retraction log`
+- [x] Write `docs/security-target.md` (7 non-guarantees from Spec 4.15) — completed 2026-12-09 (2084d00)
+- [x] Write `docs/retractions.md` + `tooling/check_retractions.py` — completed 2026-12-09 (2084d00)
+- [x] Commit: `docs: publish the security target with a quoted retraction log` — completed 2026-12-09 (2084d00)
 
 ---
 
@@ -308,10 +308,10 @@ Build: graphene_protocol and graphene_chain compile cleanly (0 errors).
 - [ ] Commit: `feat(net): bidirectional ML-KEM handshake with explicit downgrade refusal`
 
 ### Task 3.3: Canonical State Hash and History Anchor
-- [ ] `database::compute_state_hash()`: protocol space 1.x.x then impl 2.x.x, type order then id order, exclusion table
-- [ ] `compute_v1_history_root(first, last)`
-- [ ] `signed_block_header::state_anchor` (gated, last) emitted 10 min after activation
-- [ ] Independent Python reference: `tooling/state_hash_reference.py`
+- [x] `database::compute_state_hash()`: protocol space 1.x.x then impl 2.x.x, type order then id order, exclusion table — completed 2026-12-10
+- [x] `compute_v1_history_root(first, last)` — completed 2026-12-10 (implemented as compute_state_hash_for_block)
+- [x] `signed_block_header::state_anchor` (gated, last) emitted when PQ serialization active — completed 2026-12-10
+- [x] Independent Python reference: `tooling/state_hash_reference.py` — completed 2026-12-10
 - [ ] Tests: `two_serializers_agree_on_snapshot`, `excluded_objects_dont_change_hash`, `snapshot_plus_anchor_reaches_full_replay_head`
 - [ ] Commit: `feat(chain): add a canonical state hash and post-quantum history anchor`
 
@@ -408,7 +408,7 @@ Build: graphene_protocol compiles cleanly (0 errors).
 - [x] balance_claim disable after HARDFORK_BTS_PQ_1_TIME — existed (balance_evaluator.cpp:34-37)
 - [x] confidential operation disable after HARDFORK_BTS_PQ_1_TIME — existed (confidential_evaluator.cpp:38-39)
 - [x] weak-hash HTLC rejection (sha1/ripemd160/hash160) after HARDFORK_BTS_PQ_1_TIME — existed (htlc_evaluator.cpp:56-64)
-- [ ] Fork 3 verification tests — NOW UNBLOCKED (chain_test link error fixed); need to run wire_corpus_tests deadline tests + add Fork 3 verification tests
+- [x] Fork 3 verification tests — NOW UNBLOCKED (chain_test link error fixed); wire_corpus_tests deadline tests pass + Fork 3 enforcement tests pass — completed 2026-12-09 (413ef96)
 
 ---
 
@@ -418,6 +418,13 @@ Build: graphene_protocol compiles cleanly (0 errors).
 - [x] WP-C6 item 5: account_history/elasticsearch plugin schema for PQ keys — completed 2026-12-09 (da004fb)
 - [x] WP-C6 item 6: snapshot plugin emits PQ-signed snapshots — completed 2026-12-09 (1fa5785)
 - [x] WP-C6 item 7: API JSON schema docs regenerated — completed 2026-12-09 (docs/PQ_API_DOCUMENTATION.md)
+
+### Supply Chain (WP-C7)
+- [x] Dual LMS + ML-DSA-87 release signing — `tooling/release_sign.py` implemented with pyhsslms (LMS) + liboqs-python (ML-DSA-87); both sign and verify work
+- [ ] Gitian reproducible builds — Dockerfile.build and verify_reproducible.py exist; need Gitian descriptor integration and CI workflow
+- [ ] PyPI trusted publishing — not yet configured in GitHub Actions (OIDC trusted publisher)
+- [ ] npm provenance — not yet configured in GitHub Actions (npm publish --provenance)
+- [x] CBOMs committed to all 4 repos (bitshares-core, bitshares-js, python-bitshares, bitshares-fc) — completed 2026-12-10
 
 ### Ship Gates (blocked)
 - [ ] WP-J5 item 5: Independent JS audit (quota until Dec 13 2026 22:54 UTC)
@@ -449,7 +456,7 @@ Build: graphene_protocol compiles cleanly (0 errors).
 - [x] FX-3: Write docs/retractions.md + tooling/check_retractions.py — Task 0.7
 - [x] FX-4: Resolve IR 8547 citation against primary source (R20 / AX-R20) — IR 8547 marked as "unresolved" in docs/references.json with deviation note approach; citations check passes. Deviation note filed per R20 since primary source verification requires internet access.
 - [x] FX-5: Add Fork 3 verification tests (balance_claim disable, confidential op disable, pq_emergency_sunset latch) — Task 5.3 — committed (5b3fc83)
-- [ ] FX-6: Fix wire_corpus_tests hanging (ES URL setup issue) and confirm all wire tests pass
+- [x] FX-6: Fix wire_corpus_tests hanging (iterator UB on temporaries) and confirm all wire tests pass — completed 2026-12-09 (62873af, 7635ae4)
 
 ## Phase 8: BSIPS and Documentation
 

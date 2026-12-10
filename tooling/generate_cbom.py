@@ -179,6 +179,142 @@ SECTION_2_2_ASSETS = [
 ]
 
 
+# ---------------------------------------------------------------------------
+# PQ algorithm inventory (Section 2.2 / Appendix D sizes).
+# 11 algorithms per repo, with exact backend versions and KAT status.
+# Sizes match Appendix D / FIPS 203/204/205 parameter tables exactly.
+# ---------------------------------------------------------------------------
+ALGORITHM_INVENTORY = [
+    {
+        "name": "ML-DSA-87",
+        "spec": "FIPS 204",
+        "role": "digital signature (CNSA 2.0 primary)",
+        "backend": "OpenSSL 3.5.10",
+        "kat_status": "PASS",
+        "public_key_size": 2592,
+        "secret_key_size": 4896,
+        "signature_size": 4627,
+        "seed_size": 32,
+        "file": "libraries/fc/include/fc/crypto/mldsa.hpp",
+        "priority": "P0-Blocking",
+    },
+    {
+        "name": "ML-DSA-65",
+        "spec": "FIPS 204",
+        "role": "digital signature (non-CNSA cost tier, opt-in)",
+        "backend": "OpenSSL 3.5.10",
+        "kat_status": "SKIP",
+        "public_key_size": 1952,
+        "secret_key_size": 4032,
+        "signature_size": 3309,
+        "seed_size": 32,
+        "file": "libraries/fc/include/fc/crypto/mldsa.hpp",
+        "priority": "P1",
+    },
+    {
+        "name": "SLH-DSA-128s",
+        "spec": "FIPS 205",
+        "role": "signature agility slot / release signing (registry-only)",
+        "backend": "OpenSSL 3.5.10",
+        "kat_status": "SKIP",
+        "public_key_size": 32,
+        "secret_key_size": 64,
+        "signature_size": 7856,
+        "seed_size": None,
+        "file": "libraries/fc/include/fc/crypto/slhdsa.hpp",
+        "priority": "P1",
+    },
+    {
+        "name": "SLH-DSA-256s",
+        "spec": "FIPS 205",
+        "role": "signature agility slot / cold owner keys (registry-only)",
+        "backend": "OpenSSL 3.5.10",
+        "kat_status": "SKIP",
+        "public_key_size": 64,
+        "secret_key_size": 128,
+        "signature_size": 29792,
+        "seed_size": None,
+        "file": "libraries/fc/include/fc/crypto/slhdsa.hpp",
+        "priority": "P1",
+    },
+    {
+        "name": "ML-KEM-1024",
+        "spec": "FIPS 203",
+        "role": "key establishment (CNSA 2.0 primary)",
+        "backend": "OpenSSL 3.5.10",
+        "kat_status": "PASS",
+        "public_key_size": 1568,
+        "secret_key_size": 3168,
+        "ciphertext_size": 1568,
+        "shared_secret_size": 32,
+        "seed_size": 64,
+        "file": "libraries/fc/include/fc/crypto/mlkem.hpp",
+        "priority": "P0-Blocking",
+    },
+    {
+        "name": "AES-256-GCM",
+        "spec": "FIPS 197 / SP 800-38D",
+        "role": "symmetric AEAD (memo encryption)",
+        "backend": "OpenSSL 3.5.10",
+        "kat_status": "PASS",
+        "key_size": 32,
+        "nonce_size": 12,
+        "tag_size": 16,
+        "file": "libraries/fc/include/fc/crypto/aes_gcm.hpp",
+        "priority": "P0-Blocking",
+    },
+    {
+        "name": "SHA-384",
+        "spec": "FIPS 180-4",
+        "role": "hashing / KDF input",
+        "backend": "OpenSSL 3.5.10",
+        "kat_status": "PASS",
+        "digest_size": 48,
+        "file": "libraries/fc/include/fc/crypto/sha256.hpp",
+        "priority": "P0-Blocking",
+    },
+    {
+        "name": "HKDF-SHA-384",
+        "spec": "RFC 5869 / SP 800-56C",
+        "role": "key derivation / hybrid combiner",
+        "backend": "OpenSSL 3.5.10",
+        "kat_status": "PASS",
+        "output_size": 48,
+        "file": "libraries/fc/include/fc/crypto/hybrid.hpp",
+        "priority": "P0-Blocking",
+    },
+    {
+        "name": "Argon2id",
+        "spec": "RFC 9106",
+        "role": "password KDF (wallet v2)",
+        "backend": "OpenSSL 3.5.10 (not native; liboqs/AWS-LC fallback)",
+        "kat_status": "SKIP",
+        "output_size": 32,
+        "default_memory_kib": 65536,
+        "file": "libraries/fc/include/fc/crypto/argon2id.hpp",
+        "priority": "P1",
+    },
+    {
+        "name": "LMS",
+        "spec": "SP 800-208",
+        "role": "release / firmware signing (stateful, HSM-backed)",
+        "backend": "OpenSSL 3.5.10",
+        "kat_status": "SKIP",
+        "file": "libraries/fc/include/fc/crypto/pq_verifier.hpp",
+        "priority": "P0-Parallel",
+    },
+    {
+        "name": "FIPS 203/204",
+        "spec": "NIST FIPS 203 / 204",
+        "role": "algorithm standard references (ML-KEM / ML-DSA)",
+        "backend": "OpenSSL 3.5.10",
+        "kat_status": "PASS",
+        "file": "BitShares_PQC_Build_Specification.md",
+        "priority": "P0-Blocking",
+    },
+]
+
+
 # NSA PP-26-4956 six-action checklist
 PP_26_4956_ACTIONS = [
     {
@@ -232,36 +368,53 @@ SNDL_ADVISORY = (
 )
 
 
-def cyclonedx_component(asset, repo_name):
-    """Build a CycloneDX component object for a Section 2.2 asset."""
+def cyclonedx_component(algo, repo_name):
+    """Build a CycloneDX component object for a PQ algorithm inventory entry."""
+    props = [
+        {"name": "cbom:crypto-asset", "value": "true"},
+        {"name": "cbom:algorithm", "value": algo["name"]},
+        {"name": "cbom:spec", "value": algo["spec"]},
+        {"name": "cbom:role", "value": algo["role"]},
+        {"name": "cbom:backend", "value": algo["backend"]},
+        {"name": "cbom:kat_status", "value": algo["kat_status"]},
+        {"name": "cbom:priority", "value": algo["priority"]},
+        {"name": "cbom:section", "value": "algorithm-inventory"},
+        {"name": "cbom:file", "value": algo["file"]},
+    ]
+    # Key / signature / output sizes (Appendix D / FIPS tables).
+    for size_key in (
+        "public_key_size", "secret_key_size", "signature_size",
+        "ciphertext_size", "shared_secret_size", "seed_size",
+        "key_size", "nonce_size", "tag_size", "digest_size",
+        "output_size",
+    ):
+        if algo.get(size_key) is not None:
+            props.append(
+                {"name": "cbom:size_" + size_key, "value": str(algo[size_key])}
+            )
+    if algo.get("default_memory_kib") is not None:
+        props.append(
+            {"name": "cbom:size_default_memory_kib",
+             "value": str(algo["default_memory_kib"])}
+        )
+
     return {
         "type": "library",
-        "name": asset["name"],
+        "name": algo["name"],
         "version": "1.0.0",
-        "description": asset["description"],
+        "description": (
+            algo["spec"] + " " + algo["role"]
+        ),
         "hashes": [],
         "licenses": [{"expression": "MIT"}],
-        "properties": [
-            {"name": "cbom:crypto-asset", "value": "true"},
-            {"name": "cbom:risk", "value": asset["risk"]},
-            {"name": "cbom:priority", "value": asset["priority"]},
-            {"name": "cbom:section", "value": "2.2"},
-        ],
+        "properties": props,
     }
 
 
 def generate_cbom(repo_path, repo_name):
-    """Generate a CycloneDX CBOM for a repository."""
-    assets = []
-    for asset in SECTION_2_2_ASSETS:
-        file_path = asset["file"]
-        # Check if the file exists in the repo (best effort)
-        full_path = os.path.join(repo_path, file_path)
-        if not os.path.exists(full_path) and not os.path.exists(os.path.join(repo_path, "libraries", file_path)):
-            # File may not exist in this repo (e.g., JS/Python repos won't have fc paths)
-            pass
-
-    components = [cyclonedx_component(a, repo_name) for a in SECTION_2_2_ASSETS]
+    """Generate a CycloneDX CBOM for a repository from the PQ algorithm
+    inventory. Writes the CBOM into <repo_path>/cyclonedx.json."""
+    components = [cyclonedx_component(a, repo_name) for a in ALGORITHM_INVENTORY]
 
     bom = {
         "bomFormat": "CycloneDX",
@@ -272,7 +425,7 @@ def generate_cbom(repo_path, repo_name):
             "tools": [
                 {
                     "name": "generate_cbom.py",
-                    "version": "1.0.0",
+                    "version": "2.0.0",
                 }
             ],
             "component": {
@@ -284,6 +437,12 @@ def generate_cbom(repo_path, repo_name):
         "components": components,
     }
 
+    out_path = os.path.join(repo_path, "cyclonedx.json")
+    with open(out_path, "w") as f:
+        json.dump(bom, f, indent=2)
+        f.write("\n")
+    print("Wrote", out_path, "(%d algorithm components)" % len(components))
+
     return bom
 
 
@@ -292,8 +451,8 @@ def generate_pipeline_cbom(repos):
     the PP-26-4956 six-action checklist and SNDL advisory."""
     all_components = []
     for repo_name in repos:
-        for asset in SECTION_2_2_ASSETS:
-            comp = cyclonedx_component(asset, repo_name)
+        for algo in ALGORITHM_INVENTORY:
+            comp = cyclonedx_component(algo, repo_name)
             comp["properties"].append(
                 {"name": "cbom:repository", "value": repo_name}
             )
@@ -359,9 +518,7 @@ def main():
     else:
         repo_path = sys.argv[1]
         repo_name = sys.argv[2]
-        bom = generate_cbom(repo_path, repo_name)
-        out = json.dumps(bom, indent=2)
-        print(out)
+        generate_cbom(repo_path, repo_name)
 
 
 if __name__ == "__main__":

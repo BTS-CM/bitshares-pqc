@@ -1,0 +1,51 @@
+{
+  "algorithm": "Argon2id",
+  "description": "Cross-language KDF vectors for BTS-PQ-1 wallet v2 and PQ key derivation",
+  "tiers": {
+    "light": {
+      "memory_kib": 65536,
+      "time_cost": 3,
+      "parallelism": 1,
+      "output_len": 32,
+      "salt_prefix": "BTS-PQ-LIGHT/v1/"
+    },
+    "high": {
+      "memory_kib": 262144,
+      "time_cost": 3,
+      "parallelism": 1,
+      "output_len": 32,
+      "salt_prefix": "BTS-PQ-HIGH/v1/"
+    }
+  },
+  "vectors": [
+    {
+      "name": "light_tier_alice",
+      "tier": "light",
+      "account": "alice",
+      "password": "CorrectHorseBatteryStaple123!",
+      "salt": "BTS-PQ-LIGHT/v1/alice",
+      "note": "C++, JS, and Python must reproduce this vector from the same inputs"
+    },
+    {
+      "name": "high_tier_bob",
+      "tier": "high",
+      "account": "bob",
+      "password": "sEcUr3P@ssw0rd2026!",
+      "salt": "BTS-PQ-HIGH/v1/bob",
+      "note": "C++, JS, and Python must reproduce this vector from the same inputs"
+    },
+    {
+      "name": "light_tier_short_password",
+      "tier": "light",
+      "account": "carol",
+      "password": "weak",
+      "salt": "BTS-PQ-LIGHT/v1/carol",
+      "note": "Entropy floor check should reject for high tier; light tier has no floor"
+    }
+  ],
+  "entropy_floor": {
+    "high_tier_bits": 80,
+    "light_tier_bits": 0,
+    "note": "entropy_meets_floor(password, 80) must return true for high-tier candidates"
+  }
+}

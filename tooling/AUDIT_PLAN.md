@@ -10,7 +10,7 @@ This document is the master audit plan for the BitShares PQC hard fork build. It
 4. **Close Critical/Important findings before ship gates.** No branch merges with unresolved Critical/Important findings.
 5. **Mark checklist items off as verified.** Do not delete unresolved items.
 
-## Skill Inventory (52 skills)
+## Skill Inventory (53 skills)
 
 ### Process / Governance Skills (run first)
 
@@ -27,6 +27,7 @@ This document is the master audit plan for the BitShares PQC hard fork build. It
 | 9 | `compile-matrix-gate` | Toolchain/build matrix gating | ⬜ |
 | 10 | `build-feasibility-audit` | Ubuntu 20.04→24.04 feasibility | ⬜ |
 | 11 | `cross-branch-merge-audit` | Variant-type merge invariants | ⬜ |
+| 12 | `code-elegance-audit` | Hacky solutions — reinvented wheels, missing abstractions, dependency misuse | ⬜ |
 
 ### PQC-Specific Skills (12 new skills for BTS-PQ-1-A3)
 
@@ -50,23 +51,23 @@ This document is the master audit plan for the BitShares PQC hard fork build. It
 
 | # | Skill | Scope |
 |---|-------|-------|
-| 25 | `brainstorming` | Before any new creative work |
-| 26 | `diagnosing-superpowers` | Debug superpowers sessions |
-| 27 | `dispatching-parallel-agents` | 2+ independent tasks |
-| 28 | `executing-plans` | Execute implementation plans |
-| 29 | `finishing-a-development-branch` | Decide how to integrate complete work |
-| 30 | `opencode` | OpenCode itself questions |
-| 31 | `receiving-code-review` | Handle code review feedback |
-| 32 | `report` | Report opencode issues/bugs |
-| 33 | `requesting-code-review` | Request code review before merging |
-| 34 | `subagent-driven-development` | Execute implementation plans with parallel tasks |
-| 35 | `systematic-debugging` | Bug/test failure investigation |
-| 36 | `test-driven-development` | Feature/bugfix before implementation |
-| 37 | `using-git-worktrees` | Isolated workspace via git worktree |
-| 38 | `using-superpowers` | Skill invocation workflow |
-| 39 | `verification-before-completion` | Verify before claiming complete |
-| 40 | `writing-plans` | Multi-step task planning |
-| 41 | `writing-skills` | Create/edit/verify skills |
+| 26 | `brainstorming` | Before any new creative work |
+| 27 | `diagnosing-superpowers` | Debug superpowers sessions |
+| 28 | `dispatching-parallel-agents` | 2+ independent tasks |
+| 29 | `executing-plans` | Execute implementation plans |
+| 30 | `finishing-a-development-branch` | Decide how to integrate complete work |
+| 31 | `opencode` | OpenCode itself questions |
+| 32 | `receiving-code-review` | Handle code review feedback |
+| 33 | `report` | Report opencode issues/bugs |
+| 34 | `requesting-code-review` | Request code review before merging |
+| 35 | `subagent-driven-development` | Execute implementation plans with parallel tasks |
+| 36 | `systematic-debugging` | Bug/test failure investigation |
+| 37 | `test-driven-development` | Feature/bugfix before implementation |
+| 38 | `using-git-worktrees` | Isolated workspace via git worktree |
+| 39 | `using-superpowers` | Skill invocation workflow |
+| 40 | `verification-before-completion` | Verify before claiming complete |
+| 41 | `writing-plans` | Multi-step task planning |
+| 42 | `writing-skills` | Create/edit/verify skills |
 
 ---
 
@@ -80,8 +81,9 @@ The audit follows the build topology from the spec and plan: process/governance 
 |-------|-------|---------------|------------|------------|
 | 0.1 | `compile-matrix-gate` | Toolchain builds on Ubuntu 24.04, Boost 1.83+, OpenSSL 3.5 | 0.0, 0.1 | AX-R0, AX-R1 |
 | 0.2 | `build-feasibility-audit` | Toolchain feasibility (was the blocker) | 0.0 | AX-R0 |
+| 0.3 | `code-elegance-audit` | Hacky solutions — reinvented wheels, missing std/Boost abstractions, dependency misuse | 0.0, 0.1 | AX-R0, AX-R1 |
 
-**Gate 0 exit:** `witness_node` builds; `chain_test` compiles (ambiguity errors qualified); preflight recorded.
+**Gate 0 exit:** `witness_node` builds; `chain_test` compiles (ambiguity errors qualified); preflight recorded; no Critical/Important elegance findings in new code.
 
 ### Round 1: FC Core Crypto & Constant-Time (Phase 0: Tasks 0.2, 1.1)
 
@@ -151,8 +153,9 @@ The audit follows the build topology from the spec and plan: process/governance 
 | 6.3 | `side-channel-timing-audit` (final) | Constant-time on all PQ consensus paths | continuous | AX-R19 |
 | 6.4 | `pqc-release-supply-chain` | LMS+ML-DSA signing, SBOM/CBOM, reproducible builds | continuous | AX-R19, AX-R20 |
 | 6.5 | `pqc-cbom-inventory` | CycloneDX CBOM per repo | continuous | AX-R20 |
+| 6.6 | `code-elegance-audit` (continuous) | Hacky solutions in new/changed code across all repos | continuous | AX-R0, AX-R1, AX-R19 |
 
-**Gate 6 exit:** Formal model cross-check passes; threat model priced; nightly assurance green 7 days; supply chain integrity verified.
+**Gate 6 exit:** Formal model cross-check passes; threat model priced; nightly assurance green 7 days; supply chain integrity verified; no Critical/Important elegance findings in nightly diff.
 
 ### Round 7: Final Gate (Section 10 / Gate G1)
 
@@ -183,6 +186,8 @@ The audit follows the build topology from the spec and plan: process/governance 
 | WP-X2 | x/bsips | 4.4, 5.4 | `bsip-readiness-review` | AX-RD |
 | WP-X3 | x/interop | 1.7, 4.1, 4.2 | `pqc-interop-matrix` | AX-R3, AX-RJ, AX-RP |
 | WP-X4 | x/testnet | 4.3 | `replay-soak-audit` | AX-R23 |
+
+**Cross-cutting (all WPs):** `code-elegance-audit` — runs in Round 0 (preflight) and Round 6 (continuous) on all new/changed code across all repos.
 
 ---
 

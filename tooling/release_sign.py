@@ -35,6 +35,20 @@ try:
 except ImportError:
     HAS_CRYPTOGRAPHY = False
 
+# Try to import pyhsslms for LMS backend (RFC 8554 / SP 800-208)
+try:
+    import pyhsslms
+    HAS_PYHSSLMS = True
+except ImportError:
+    HAS_PYHSSLMS = False
+
+# Try to import liboqs-python for ML-DSA-87 (FIPS 204)
+try:
+    import oqs
+    HAS_LIBOQS = True
+except ImportError:
+    HAS_LIBOQS = False
+
 # Dual signature format version
 DUAL_SIG_VERSION = 1
 
@@ -53,70 +67,248 @@ def sha384_digest(data: bytes) -> bytes:
     return hashlib.sha384(data).digest()
 
 
-def load_lms_key(key_path: Optional[str], state_dir: Optional[str] = None):
+class LmsKeyWrapper:
+    """Wrapper for pyhsslms HssLmsPrivateKey with state management."""
+
+    def __init__(self, private_key, key_path: str, state_dir: Optional[str] = None):
+        self._private_key = private_key
+        self._key_path = key_path
+        self._state_dir = Path(state_dir) if state_dir else Path(key_path).parent
+        self._state_file = self._state_dir / (Path(key_path).stem + ".state.json")
+
+    def sign(self, data: bytes) -> bytes:
+        """Sign data with LMS private key. Updates state after signing."""
+        sig = self._private_key.sign(data)
+        self._save_state()
+        return sig
+
+    def public_key(self):
+        """Return public key wrapper."""
+        return LmsPublicKeyWrapper(self._private_key.hss_pub)
+
+    def remaining(self) -> int:
+        """Return number of signatures remaining."""
+        return self._private_key.hss_prv.remaining()
+
+    def is_exhausted(self) -> bool:
+        """Check if key is exhausted."""
+        return self._private_key.hss_prv.is_exhausted()
+
+    def max_signatures(self) -> int:
+        """Return maximum signatures for this key."""
+        return self._private_key.hss_prv.maxSignatures()
+
+    def _save_state(self):
+        """Persist key state to file."""
+        state = {
+            "key_path": self._key_path,
+            "remaining": self._private_key.hss_prv.remaining(),
+            "max_signatures": self._private_key.hss_prv.maxSignatures(),
+            "levels": self._private_key.hss_prv.levels,
+            "lms_type": self._private_key.hss_prv.lms_type.hex(),
+            "lmots_type": self._private_key.hss_prv.lmots_type.hex(),
+        }
+        self._state_file.parent.mkdir(parents=True, exist_ok=True)
+        self._state_file.write_text(json.dumps(state, indent=2))
+
+    @classmethod
+    def load(cls, key_path: str, state_dir: Optional[str] = None) -> Optional["LmsKeyWrapper"]:
+        """Load LMS private key from file with state management."""
+        if not HAS_PYHSSLMS:
+            return None
+        if not key_path:
+            return None
+
+        # Check for .prv and .pub files (pyhsslms uses base keyname)
+        key_path_obj = Path(key_path)
+        if not (key_path_obj.with_suffix('.prv').exists() and key_path_obj.with_suffix('.pub').exists()):
+            return None
+
+        # Load using pyhsslms constructor (loads from .prv/.pub files)
+        try:
+            private_key = pyhsslms.HssLmsPrivateKey(key_path)
+            return cls(private_key, key_path, state_dir)
+        except Exception as e:
+            print(f"Warning: Failed to load LMS key from {key_path}: {e}", file=sys.stderr)
+            return None
+
+    @classmethod
+    def generate(cls, key_path: str, state_dir: Optional[str] = None,
+                 levels: int = 1, lms_type=None, lmots_type=None) -> "LmsKeyWrapper":
+        """Generate new LMS/HSS key pair."""
+        if not HAS_PYHSSLMS:
+            raise RuntimeError("pyhsslms not available")
+
+        if lms_type is None:
+            lms_type = pyhsslms.lms_sha256_m32_h10
+        if lmots_type is None:
+            lmots_type = pyhsslms.lmots_sha256_n32_w8
+
+        key_dir = Path(key_path).parent
+        key_dir.mkdir(parents=True, exist_ok=True)
+
+        private_key = pyhsslms.HssLmsPrivateKey.genkey(
+            key_path,
+            levels=levels,
+            lms_type=lms_type,
+            lmots_type=lmots_type
+        )
+        return cls(private_key, key_path, state_dir)
+
+
+class LmsPublicKeyWrapper:
+    """Wrapper for pyhsslms HssLmsPublicKey."""
+
+    def __init__(self, public_key):
+        self._public_key = public_key
+
+    def serialize(self) -> bytes:
+        return self._public_key.serialize()
+
+    def verify(self, data: bytes, sig: bytes) -> bool:
+        return self._public_key.verify(data, sig)
+
+    @classmethod
+    def deserialize(cls, data: bytes) -> "LmsPublicKeyWrapper":
+        pk = pyhsslms.HssPublicKey.deserialize(data)
+        return cls(pk)
+
+
+def load_lms_key(key_path: Optional[str], state_dir: Optional[str] = None) -> Optional[LmsKeyWrapper]:
     """Load an LMS private key with state management.
 
     LMS (RFC 8554) is stateful: each private key can only sign a bounded
     number of messages before the state must be updated. The state_dir
     tracks used signatures to prevent reuse.
 
-    Returns a stub object when no backend is available. When a real LMS
-    backend is integrated (e.g., liboqs-lms), this should return an object
-    with ``sign(data) -> bytes`` and ``state`` attributes.
+    Returns an LmsKeyWrapper with sign(), verify(), and state management.
     """
-    if key_path and os.path.exists(key_path):
-        raise NotImplementedError("LMS backend not yet integrated")
-    return None
+    if not HAS_PYHSSLMS:
+        return None
+    if not key_path:
+        return None
+
+    # Check for .prv and .pub files (pyhsslms uses base keyname)
+    key_path_obj = Path(key_path)
+    if not (key_path_obj.with_suffix('.prv').exists() and key_path_obj.with_suffix('.pub').exists()):
+        # If key doesn't exist, generate it
+        return LmsKeyWrapper.generate(key_path, state_dir)
+    return LmsKeyWrapper.load(key_path, state_dir)
 
 
-def load_mldsa_key(key_path: Optional[str]):
+class MldsaKeyWrapper:
+    """Wrapper for liboqs ML-DSA-87 private key."""
+
+    def __init__(self, private_key: bytes, public_key: bytes, key_path: str):
+        self._private_key = private_key
+        self._public_key = public_key
+        self._key_path = key_path
+        self._sig = oqs.Signature("ML-DSA-87", private_key)
+
+    def sign(self, data: bytes) -> bytes:
+        """Sign data with ML-DSA-87 private key."""
+        return self._sig.sign(data)
+
+    def public_key(self) -> bytes:
+        """Return public key bytes."""
+        return self._public_key
+
+    @classmethod
+    def load(cls, key_path: str) -> Optional["MldsaKeyWrapper"]:
+        """Load ML-DSA-87 private key from file."""
+        if not HAS_LIBOQS:
+            return None
+        if not key_path or not os.path.exists(key_path):
+            return None
+        
+        try:
+            with open(key_path, "rb") as f:
+                private_key = f.read()
+            # Load public key from .pub file
+            pub_path = Path(key_path).with_suffix(".pub")
+            if not pub_path.exists():
+                return None
+            with open(pub_path, "rb") as f:
+                public_key = f.read()
+            return cls(private_key, public_key, key_path)
+        except Exception as e:
+            print(f"Warning: Failed to load ML-DSA-87 key from {key_path}: {e}", file=sys.stderr)
+            return None
+
+    @classmethod
+    def generate(cls, key_path: str) -> "MldsaKeyWrapper":
+        """Generate new ML-DSA-87 key pair."""
+        if not HAS_LIBOQS:
+            raise RuntimeError("liboqs-python not available")
+        
+        sig = oqs.Signature("ML-DSA-87")
+        public_key = sig.generate_keypair()
+        secret_key = sig.export_secret_key()
+        
+        key_dir = Path(key_path).parent
+        key_dir.mkdir(parents=True, exist_ok=True)
+        
+        # Save keys
+        with open(key_path, "wb") as f:
+            f.write(secret_key)
+        with open(key_path + ".pub", "wb") as f:
+            f.write(public_key)
+        
+        return cls(secret_key, public_key, key_path)
+
+
+def load_mldsa_key(key_path: Optional[str]) -> Optional[MldsaKeyWrapper]:
     """Load an ML-DSA-87 private key.
 
-    ML-DSA-87 (FIPS 204) is not supported by cryptography 51.0.1. When a
-    real ML-DSA backend is integrated (e.g., liboqs-python), this should
-    return an object with a ``sign(data: bytes) -> bytes`` method.
+    ML-DSA-87 (FIPS 204) via liboqs-python.
     """
-    if key_path and os.path.exists(key_path):
-        raise NotImplementedError("ML-DSA-87 backend not yet integrated")
-    return None
+    if not HAS_LIBOQS:
+        return None
+    if not key_path:
+        return None
+    
+    # Check for key file
+    key_path_obj = Path(key_path)
+    if not key_path_obj.exists():
+        # If key doesn't exist, generate it
+        return MldsaKeyWrapper.generate(key_path)
+    return MldsaKeyWrapper.load(key_path)
 
 
-def sign_lms(lms_key, data: bytes) -> bytes:
+def sign_lms(lms_key: Optional[LmsKeyWrapper], data: bytes) -> bytes:
     """Sign data with LMS. Returns placeholder if no backend."""
     if lms_key is None:
         return LMS_PLACEHOLDER
     return lms_key.sign(data)
 
 
-def sign_mldsa(mldsa_key, data: bytes) -> bytes:
+def sign_mldsa(mldsa_key: Optional[MldsaKeyWrapper], data: bytes) -> bytes:
     """Sign data with ML-DSA-87. Returns placeholder if no backend."""
     if mldsa_key is None:
         return MLDSA_PLACEHOLDER
     return mldsa_key.sign(data)
 
 
-def verify_lms(lms_key, data: bytes, sig: bytes) -> bool:
+def verify_lms(lms_key: Optional[LmsKeyWrapper], data: bytes, sig: bytes) -> bool:
     """Verify LMS signature. Returns False for placeholders."""
     if sig == LMS_PLACEHOLDER:
         return False  # placeholder cannot be verified
     if lms_key is None:
         return False
     try:
-        lms_key.verify(sig, data)
-        return True
+        return lms_key.public_key().verify(data, sig)
     except Exception:
         return False
 
 
-def verify_mldsa(mldsa_key, data: bytes, sig: bytes) -> bool:
+def verify_mldsa(mldsa_key: Optional[MldsaKeyWrapper], data: bytes, sig: bytes) -> bool:
     """Verify ML-DSA-87 signature. Returns False for placeholders."""
     if sig == MLDSA_PLACEHOLDER:
         return False  # placeholder cannot be verified
     if mldsa_key is None:
         return False
     try:
-        mldsa_key.verify(sig, data)
-        return True
+        return mldsa_key._sig.verify(data, sig, mldsa_key.public_key())
     except Exception:
         return False
 
@@ -133,6 +325,8 @@ def sign_artifact(artifact_path: Path, out_dir: Path,
 
     lms_sig = sign_lms(lms_key, data)
     mldsa_sig = sign_mldsa(mldsa_key, data)
+
+    out_dir.mkdir(parents=True, exist_ok=True)
 
     lms_sig_path = out_dir / f"{artifact_path.name}.lms.sig"
     mldsa_sig_path = out_dir / f"{artifact_path.name}.mldsa.sig"

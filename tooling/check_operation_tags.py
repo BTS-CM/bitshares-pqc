@@ -11,7 +11,10 @@ CSV_PATH = REPO_ROOT / "docs" / "operation-tags.csv"
 OPS_HPP = REPO_ROOT / "repos" / "bitshares-core" / "libraries" / "protocol" / "include" / "graphene" / "protocol" / "operations.hpp"
 
 FROZEN_TAGS = set(range(0, 78))  # tags 0-77 are frozen
-EXPECTED_TAGS = {78: "unblind_to_pq_account_operation", 79: "account_migrate_pq_operation"}
+EXPECTED_TAGS = {
+    78: "unblind_to_pq_account_operation",
+    79: "account_migrate_pq_operation"
+}
 
 
 def parse_operations_hpp(path: Path) -> dict[int, str]:

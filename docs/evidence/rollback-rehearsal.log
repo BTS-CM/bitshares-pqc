@@ -1,0 +1,66 @@
+Rollback rehearsal procedure for BTS-PQ-1 hard fork
+Source: /workspace/repos/bitshares-core/libraries/chain/db_block.cpp (fork-gated sunset guard), hardfork.d/CORE_PQ_1.hf (activation time), db_maint.cpp (pq_witness_deadline), committee_member_evaluator.cpp (emergency sunset latch)
+
+1. Pre-activation rollback (head_block_time < HARDFORK_BTS_PQ_1_TIME)
+Before activation, the chain behaves as normal secp256k1 chain. The fork-gated sunset guard at db_block.cpp lines 769-775 does not fire because head_block_time is below HARDFORK_BTS_PQ_1_TIME.
+Procedure:
+- Stop the witness node.
+- Remove blocks from the last known good checkpoint back to the desired rollback height using the standard reorg procedure.
+- Restart the witness node. It reorgs to the longest valid chain and resumes producing legacy secp256k1 blocks.
+Expected outcome: The node syncs and produces blocks normally. No PQ keys are required. Legacy signatures are accepted.
+
+2. Post-activation before latch (head_block_time >= HARDFORK_BTS_PQ_1_TIME, pq_emergency_sunset not set)
+After activation, the fork-gated sunset guard rejects any transaction with only legacy secp256k1 signatures (db_block.cpp lines 771-775). The time-based fallback serves legacy blocks to older nodes because serialization_format_for_block returns pq_format::legacy for blocks with timestamps before HARDFORK_BTS_PQ_1_TIME (db_block.cpp lines 98-100).
+Procedure:
+- Stop the witness node.
+- Roll back blocks to a height before HARDFORK_BTS_PQ_1_TIME using the standard reorg procedure.
+- Restart the witness node with the same chain config. It replays from the snapshot and serves legacy-format blocks for pre-activation history.
+Expected outcome: The node restarts on a legacy-only chain tip. New transactions require at least one PQ signature (ML-DSA-87 or hybrid). Legacy-only transactions are rejected with tx_legacy_sig_rejected. Witnesses without a PQ signing key remain scheduled until the pq_witness_deadline passes (db_maint.cpp line 237; default deadline is activation plus 182 days).
+
+3. Post-latch (pq_emergency_sunset set)
+The pq_emergency_sunset latch is one-way. committee_member_evaluator.cpp lines 93-100 throw pq_emergency_sunset_latch if a proposal tries to clear an already-set latch. Once set, classical-only rejection cannot be turned off by chain parameters.
+Procedure:
+- There is no in-chain rollback after the latch is set. The latch cannot be cleared.
+- To rebuild state from a clean point, stop the witness node, take a snapshot at a known-good height, and restart the witness node with pq_format::legacy serialization to rebuild state from that snapshot.
+- The replayed chain continues to reject legacy-only signatures after HARDFORK_BTS_PQ_1_TIME because the time gate remains active independent of the latch.
+Expected outcome: State rebuilds from the snapshot. Legacy-only signatures remain rejected after activation time. The latch stays set permanently.
+
+4. Emergency sunset (pq_emergency_sunset)
+The emergency sunset is a one-way latch for classical-only rejection. It is proposed through the committee parameter update path. Once current_params.get_pq_emergency_sunset() returns true, any attempt to set pq_emergency_sunset to false throws pq_emergency_sunset_latch (committee_member_evaluator.cpp lines 93-100). The exception is declared in exceptions.hpp line 112 and implemented in exceptions.cpp line 64.
+Procedure to set:
+- A committee member proposes chain parameter updates with pq_emergency_sunset set to true.
+- Witnesses vote on the proposal. When it reaches the threshold, the parameter applies.
+- After the latch is set, the chain rejects all classical-only signatures after HARDFORK_BTS_PQ_1_TIME regardless of any future parameter proposal.
+Expected outcome: Classical signatures are permanently rejected after activation. No chain parameter can re-enable them. The only recovery is a snapshot replay with pq_format::legacy (see section 3).
+
+5. Testnet rehearsal steps with expected outcomes
+Step 1: Deploy testnet with HARDFORK_BTS_PQ_1_TIME set to a near-future time (for example activation at current testnet time plus ten minutes).
+Expected: Testnet runs on legacy secp256k1 until activation.
+
+Step 2: Activate the fork. Submit a legacy-only transaction after activation.
+Expected: The transaction is rejected with tx_legacy_sig_rejected (db_block.cpp lines 771-775).
+
+Step 3: Submit a transaction with at least one PQ signature (ML-DSA-87 or hybrid) after activation.
+Expected: The transaction is accepted and included in a block.
+
+Step 4: Perform a pre-activation rollback. Stop node, reorg to a block before activation, restart.
+Expected: Node syncs on legacy chain tip. Legacy signatures are accepted again before activation time.
+
+Step 5: Perform a post-activation rollback. Stop node, reorg to a block after activation, restart.
+Expected: Node replays post-activation blocks. Legacy-only transactions remain rejected. serialization_format_for_block returns pq_format::current for post-activation blocks and pq_format::legacy for pre-activation blocks (db_block.cpp lines 98-100).
+
+Step 6: Set the pq_emergency_sunset latch on testnet via committee proposal.
+Expected: The latch sets. A follow-up proposal to clear it throws pq_emergency_sunset_latch.
+
+Step 7: Snapshot replay. Stop node, snapshot at known-good height, restart with pq_format::legacy.
+Expected: Node rebuilds state from snapshot. Legacy-only signatures remain rejected after activation time. Latch remains set.
+
+Sign-off criteria:
+- Legacy-only transaction rejected after activation: pass or fail
+- PQ-signed transaction accepted after activation: pass or fail
+- Pre-activation rollback completes and node syncs: pass or fail
+- Post-activation rollback completes and node syncs: pass or fail
+- Emergency sunset latch cannot be cleared: pass or fail
+- Snapshot replay with pq_format::legacy rebuilds state: pass or fail
+
+Record the result of each step in the rehearsal evidence folder before Gate G1 sign-off.

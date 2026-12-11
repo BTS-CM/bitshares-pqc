@@ -1276,3 +1276,171 @@ None open. The three frontier PQ backend items moved to Resolved Items on
     - Impact: Authority with PQ keys but no corresponding PQ signatures may still pass if other keys meet threshold. For and-hybrid authorities where PQ signatures are mandatory, this is critical.
     - Next step: After signature loops, if authority contains PQ keys, require at least one PQ signature found and verified. For and-hybrid authorities, require every PQ key in authority to have corresponding verified hybrid signature.
     - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000183 C++ mldsa87_sign_hedged ignores caller-supplied entropy (GAP - FIPS 204 §5.2.2)
+    - Context: C++ `libraries/fc/src/crypto/mldsa.cpp:172,321,592-593` — `(void)entropy;` and `(void)extra_entropy;` explicitly discard caller-provided entropy. FIPS 204 Section 5.2.2 requires hedged signing to mix caller-provided entropy into the signature randomizer. Spec §3.1 states ML-DSA signing uses hedged randomness by default.
+    - Impact: Caller-supplied entropy cannot be injected through EVP. Hedged signing relies entirely on OpenSSL's internal DRBG.
+    - Next step: Document that caller entropy is not injectable via EVP and remove the parameter from the public API, or implement a wrapper that mixes extra_entropy into the message before signing. Update mldsa.hpp comment.
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000184 C++ AWSLC ML-KEM functions declared but not defined (GAP - link error)
+    - Context: C++ `libraries/fc/src/crypto/mlkem.cpp:208-213` — forward declarations only for `aws_lc_mlkem1024_*` with no definitions. Spec §8.3 requires AWS-LC as independent backend; all backend code paths must be complete.
+    - Impact: If FC_PQ_BACKEND_AWSLC is selected, mlkem_decapsulation_key::generate(), mlkem1024_encaps(), mlkem1024_decaps() fail to link.
+    - Next step: Implement AWSLC ML-KEM functions or remove declarations and guard call sites with clear backend-not-implemented error.
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000185 C++ AWSLC SLH-DSA functions declared but not defined (GAP - link error)
+    - Context: C++ `libraries/fc/src/crypto/slhdsa.cpp:90-98` — forward declarations only for `aws_lc_slhdsa_*` with no definitions.
+    - Impact: If FC_PQ_BACKEND_AWSLC is selected, slhdsa_sign()/slhdsa_verify() fail to link.
+    - Next step: Implement AWSLC SLH-DSA functions or add compile-time #error for missing backend support.
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000186 C++ AWSLC Argon2id functions declared but not defined (GAP - link error)
+    - Context: C++ `libraries/fc/src/crypto/argon2id.cpp:52-58,103-105` — forward declarations only for `aws_lc_argon2id_*`; call site at line 103 unconditionally calls aws_lc_argon2id_derive.
+    - Impact: If FC_PQ_BACKEND_AWSLC is selected, argon2id_derive()/argon2id_hash() fail to link.
+    - Next step: Implement AWSLC Argon2id via libcrypt, or route AWSLC to vendored PHC implementation (Argon2id is not PQ; backend independence not required).
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000187 C++ LIBOQS/AWSLC from_seed missing or ignores seed (GAP - deterministic keygen broken)
+    - Context: C++ `libraries/fc/src/crypto/mldsa.cpp:400-410,513-524; mlkem.cpp:228-238,347-367` — liboqs_mldsa87_keypair_from_seed and liboqs_mlkem1024_keypair_from_seed do not exist. AWSLC/LIBOQS paths ignore seed and call random keygen. FIPS 204 §5.1 and FIPS 203 §5 require deterministic keygen from seed. Spec §3.3 requires identical implementation across backends.
+    - Impact: Brainkey-derived ML-DSA-87/ML-KEM-1024 keys differ across backends. Cross-backend key derivation is non-deterministic.
+    - Next step: Implement aws_lc_*/liboqs_*_keypair_from_seed() accepting seed parameter. For liboqs (no seed-based ML-KEM API), seed liboqs RNG externally or document OpenSSL requirement for deterministic keygen.
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000188 C++ No SLH-DSA key generation function exists (GAP - §3.2 S-1)
+    - Context: C++ `libraries/fc/src/crypto/slhdsa.cpp` — entire file has no slhdsa_private_key::generate() or slhdsa_keypair(). Spec §3.2 S-1 lists SLH-DSA as "Implemented as agility escape hatch."
+    - Impact: SLH-DSA keys must be constructed from raw data externally; fc API offers no key generation for either variant.
+    - Next step: Add slhdsa_private_key::generate(slhdsa_variant) and/or slhdsa_keypair(variant) delegating to backend keygen (OpenSSL EVP_PKEY_generate or liboqs OQS_SIG_sphincs_*_keypair).
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000189 C++ hybrid_sp800_56c_combine() does not bind public keys/ciphertexts into info (CONTRADICTS - §5.2 S-5)
+    - Context: C++ `libraries/fc/src/crypto/hybrid.cpp:31-48` — `detail::hkdf_sha384_derive( ikm, /*salt=*/{}, context, output_len )`. The context parameter is passed through verbatim. No public key or ciphertext binding inside the function. Spec §5.2 S-5: "The context/info string MUST bind both public keys and both ciphertexts to prevent key-unknown-key-share and re-encapsulation attacks."
+    - Impact: Combiner provides no protection against key-unknown-key-share attacks. Caller must pre-construct binding string; function contract is implicit.
+    - Next step: Change signature to accept both public keys and both ciphertexts, construct info string internally as context || pk_classical_1 || pk_pq_1 || ct_classical_1 || ct_pq_1 (canonical ordering). Or document caller must pre-bind and rename parameter.
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000190 C++ derive_p2p_session_key() buffer overread in P2P info string (CONTRADICTS - Appendix F.4)
+    - Context: C++ `libraries/fc/src/crypto/hybrid.cpp:211` — `const std::vector<char> info( "BTS-PQ-P2P/v1", "BTS-PQ-P2P/v1" + 16 );` reads 16 bytes from 14-byte string literal (13 chars + NUL), overreads by 2 bytes into adjacent memory (UB), includes trailing NUL. Appendix F.4: domain strings are "ASCII, no trailing null, no whitespace."
+    - Impact: info parameter to HKDF-SHA-384 is wrong (includes NUL and stray bytes). Buffer overread is undefined behavior.
+    - Next step: Use `sizeof("BTS-PQ-P2P/v1") - 1` (= 13) to capture exactly ASCII characters with no NUL terminator.
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000191 C++ mlkem_decapsulation_key::from_data() ek offset fragile, no H(ek) validation (GAP - FIPS 203 §7.2)
+    - Context: C++ `libraries/fc/src/crypto/mlkem.cpp:369-389` — `ek_offset = ML_KEM_1024_DECAP_KEY_SIZE - ML_KEM_1024_ENCAP_KEY_SIZE - 64` = 1536 (correct by coincidence). FIPS 203 §7.2: dk = dkPKE(1536) || ek(1568) || H(ek)(32) || z(32). No validation that H(ek) == SHA3-256(ek).
+    - Impact: Malformed but 3168-byte dk accepted. Not self-documenting; breaks if constants change.
+    - Next step: Hard-code ek_offset = 1536 with FIPS 203 §7.2 comment, OR add validation that dk[1536+1568 .. 1536+1568+32] == SHA3-256(dk[1536..1536+1568]).
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000192 C++ mlkem1024_decaps() throws on wrong ct size instead of FIPS 203 §7.3 implicit rejection (GAP)
+    - Context: C++ `libraries/fc/src/crypto/mlkem.cpp:442-444` — throws fc::exception on ct.size() != ML_KEM_1024_CIPHERTEXT_SIZE. FIPS 203 §7.3 implicit rejection: malformed ciphertext must yield pseudorandom shared secret, not error. Spec §8.3 confirms this.
+    - Impact: Ciphertext-size-based oracle behavior. Wrong-size ciphertext throws instead of returning pseudorandom secret.
+    - Next step: Remove size-throw. If ct.size() != expected, derive pseudorandom shared secret (e.g., SHA-384(dk || ct)[0:32]) and return it.
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000193 C++ mlkem1024_encaps() no defense-in-depth size check at API boundary (GAP)
+    - Context: C++ `libraries/fc/src/crypto/mlkem.cpp:418-437` — mlkem_encapsulation_key enforces 1568 bytes at construction, but mlkem1024_encaps() passes ek.data() directly to backend without re-verifying size.
+    - Impact: If encaps key constructed via path bypassing constructor, backend could receive wrong-size input.
+    - Next step: Add explicit FC_ASSERT( ek.data().size() == ML_KEM_1024_ENCAP_KEY_SIZE ) at top of mlkem1024_encaps().
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000194 C++ No pack/unpack exact-size codecs exist for PQ types; FC_REFLECT uses length prefix (GAP - Appendix F.1/F.7)
+    - Context: C++ `libraries/fc/include/fc/crypto/mldsa.hpp, mlkem.hpp, slhdsa.hpp, hybrid.hpp, argon2id.hpp, pq_types.hpp` and corresponding .cpp — no pack_size/pack/unpack specializations found. Types use FC_REFLECT which serializes std::vector<char> with varint length prefix. Spec Appendix F.1/F.7: exact-size PQ codecs, no length prefix. Appendix G: "Exact-size PQ codec (never FC_REFLECT)."
+    - Impact: All PQ key/signature types serialize with length-prefixed vectors via FC_REFLECT, violating "no variant/length prefix" core design requirement.
+    - Next step: Implement hand-written pack_size/pack_to_vector/unpack_from_vector for each PQ type (mldsa87_public_key, mldsa87_private_key, mldsa87_signature, mlkem_encapsulation_key, mlkem_decapsulation_key, hybrid_signature, slhdsa_*). Read/write exact byte counts with no length prefix per Appendix F.2 sizes. Remove FC_REFLECT from PQ types or ensure wire format uses exact-size codec.
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000195 C++ mldsa87_private_key::from_seed() is OpenSSL-only (GAP - FIPS 204 §5.1)
+    - Context: C++ `libraries/fc/src/crypto/mldsa.cpp:513-524` — #else branch throws "seed-based keygen is implemented only for the OpenSSL backend". FIPS 204 Section 5.1: key generation deterministic from 32-byte seed. Spec §3.3: identical implementation across backends.
+    - Impact: AWSLC/LIBOQS backends throw. Brainkey-derived ML-DSA-87 keys differ across backends; cross-backend key derivation non-deterministic.
+    - Next step: Implement aws_lc_mldsa87_keypair_from_seed() and liboqs_mldsa87_keypair_from_seed() passing seed to backend keygen (OpenSSL uses OSSL_PKEY_PARAM_ML_DSA_SEED; liboqs lacks seed API — document OpenSSL requirement or seed DRBG externally).
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000196 C++ mlkem_decapsulation_key::from_seed() ignores seed for AWSLC/LIBOQS (CONTRADICTS - FIPS 203 §5)
+    - Context: C++ `libraries/fc/src/crypto/mlkem.cpp:347-367` — AWSLC and LIBOQS paths discard 64-byte seed, call random keygen. FIPS 203 Section 5: deterministic from 64-byte seed. Spec §3.3: identical across backends.
+    - Impact: ML-KEM-1024 keys derived from brainkeys differ across backends.
+    - Next step: Implement aws_lc_mlkem1024_keypair_from_seed() and liboqs_mlkem1024_keypair_from_seed() accepting seed parameter.
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000197 C++ argon2id_hash() salt construction prefix + account without separator (informational - actually MATCH)
+    - Context: C++ `libraries/fc/src/crypto/argon2id.cpp:111-116` — `salt_str = prefix + account` where prefix already ends with "/" (e.g., "BTS-PQ-LIGHT/v1/"). Concatenation matches spec §7.2 example "BTS-PQ-LIGHT/v1/" || account.
+    - Impact: None — this is correct per spec. Downgraded to informational.
+    - Next step: None. (Self-correction: was flagged as GAP, re-evaluated as MATCH.)
+    - Tags: frontier|crypto|informational|consensus|match
+
+[ ] FIXME-ses-20261211-000198 C++ entropy_meets_floor() heuristic entropy estimate never enforced at call site (GAP - §7.2)
+    - Context: C++ `libraries/fc/src/crypto/argon2id.cpp:132-164` — entropy_meets_floor() is standalone predicate never called by argon2id_hash() or argon2id_derive(). Heuristic: counts character classes * log2(class_size) * min(size,16). Spec §7.2: high tier requires 80 bits entropy, "enforced at wallet creation."
+    - Impact: Entropy floor not enforced anywhere in KDF path. Heuristic overestimates entropy for predictable patterns.
+    - Next step: Call entropy_meets_floor() inside argon2id_hash() (80 bits high tier, 12-char min light tier), throw if floor not met. Replace heuristic with proper estimator or document as best-effort.
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000199 C++ AWSLC backend duplicates OpenSSL EVP path; no independent second backend (CONTRADICTS - §8.3)
+    - Context: C++ `libraries/fc/src/crypto/mldsa.cpp:89-386; mlkem.cpp; slhdsa.cpp` — both OpenSSL and AWSLC backends use identical EVP_PKEY_CTX_new_from_name("ML-DSA-87") / EVP_DigestSign / EVP_DigestVerify API. AWSLC is not actually AWS-LC native. Default OpenSSL build has only one backend. Spec §8.3: "Consensus verification requires two independent implementations. The primary is a vendored pinned C implementation. The second is OpenSSL 3.5 or AWS-LC... Two builds of the same codebase do not satisfy the requirement."
+    - Impact: Dual verification provides false confidence. No vendored pinned C implementation exists.
+    - Next step: Implement genuinely independent second backend (vendored C implementation of ML-DSA-87/ML-KEM-1024 verify, or actual AWS-LC native calls distinct from OpenSSL EVP). Enforce FC_PQ_REQUIRE_DUAL_VERIFIER at compile time.
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000200 C++ P2P P2P handshake structural GAP — logic scattered inline, no dedicated modules (GAP - auditability)
+    - Context: C++ P2P PQ handshake logic is scattered inline in libraries/net/node.cpp rather than in dedicated modules (pq_keypair.cpp, pq_handshake.cpp do not exist; p2p_node.cpp does not exist). No clean separation between PQ keypair management, handshake state machine, and session-key derivation.
+    - Impact: Handshake hard to audit and test in isolation. Consensus-critical transport logic not modularly reviewable.
+    - Next step: Extract PQ keypair management, handshake state machine, and session-key derivation into dedicated, reviewable modules with unit tests.
+    - Tags: frontend|crypto|bug|consensus|architecture|needs-human
+
+[ ] FIXME-ses-20261211-000201 C++ P2P responder never computes combined session key; dead HKDF code (CONTRADICTS - §7.1)
+    - Context: C++ `libraries/net/node.cpp:1822-1867, 2050-2078` — responder encapsulates to initiator's EK but never feeds ML-KEM shared_secret into KDF (.result() never called). Stores raw 32-byte ML-KEM shared_secret for one direction only. Never decapsulates initiator's ciphertext. Never calls derive_p2p_session_key.
+    - Impact: Responder's "session key" is raw, single-direction ML-KEM secret. Does not match initiator's derived key. P2P encrypted communication between PQ peers fails.
+    - Next step: Responder must receive initiator's KEM ciphertext, decapsulate with its DK to obtain ss_I2R, call derive_p2p_session_key() with canonical ordering, exactly as initiator does.
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000202 C++ P2P initiator never sends its KEM ciphertext to responder (GAP - §7.1 bidirectional KEM)
+    - Context: C++ `libraries/net/node.cpp:2207` — initiator computes ss_I2R locally via mlkem1024_encaps(receiver_pq_key) but never sends encaps.ciphertext to responder. No message carries it. No pq_ke_message.
+    - Impact: Responder can never decapsulate initiator's ciphertext, can never obtain ss_I2R. Two peers derive different keys.
+    - Next step: Add PQ KEM ciphertext field to connection_accepted_message (or new pq_ke_message) carrying initiator's encapsulation to responder's EK.
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000203 C++ P2P pq_session_secret never used for AES-256-GCM encryption (GAP - §7.1)
+    - Context: C++ `libraries/net/node.cpp:1846,2071,2236` — pq_session_secret written but never read for AES-256-GCM record-layer encryption. stcp_socket.cpp:63-68 still uses classical ECDH + AES-256-CBC. Zero reads of pq_session_secret outside node.cpp.
+    - Impact: Derived session key stored but never consumed. P2P record layer remains classical AES-256-CBC even when PQ handshake completes.
+    - Next step: Implement AES-256-GCM record layer keyed by pq_session_secret (32-byte key) with sequence-number nonces. Rekey connection after PQ handshake completes on both sides.
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000204 C++ P2P pq_memo_key (KEM key) used as ML-DSA verify key; size check always fails (CONTRADICTS - §7.1)
+    - Context: C++ `libraries/net/node.cpp:1648-1654, 2137-2143` — pq_memo_key is ML-KEM-1024 encapsulation key (1568 bytes + tag). Size check at line 1651 requires >= 1 + 2592 = 2593 bytes, always fails for real ML-KEM key. Comment mislabels it as ML-DSA-87 public key.
+    - Impact: ML-DSA transcript verification can never succeed with genuine key. Downgrade protection broken.
+    - Next step: Verify ML-DSA transcript signature against peer's ML-DSA-87 identity/public key (node_id or dedicated pq_identity_key), not KEM encapsulation key.
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000205 C++ P2P transcript hash uses SHA-256, not SHA-384 (CONTRADICTS - §7.1, CNSA 2.0)
+    - Context: C++ `libraries/net/node.cpp:1657,2086,2218,4464` — all four transcript computations use fc::sha256::encoder producing 32-byte hash. Spec §7.1/CNSA 2.0 designates SHA-384 throughout transport.
+    - Impact: SHA-256 used where SHA-384 required.
+    - Next step: Change fc::sha256::encoder to fc::sha384::encoder in all four locations. Pass 48-byte hash to ML-DSA sign/verify.
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000206 C++ P2P transcript serialization mismatch between signing and verification sides (CONTRADICTS/GAP - §7.1)
+    - Context: C++ `libraries/net/node.cpp:2086-2100` (responder signs by packing individual fields) vs `node.cpp:2218-2223` (initiator verifies by packing entire structs). Different byte sequences → transcript hashes don't match → ML-DSA signatures fail cross-peer verification.
+    - Impact: Downgrade protection signatures fail to verify across peers.
+    - Next step: Make both sides use identical transcript serialization — pack same individual fields in same order, explicitly excluding pq_transcript_signature, on signing and verification sides.
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000207 C++ P2P domain string BTS-PQ-P2P/v1 has trailing null / buffer over-read (+16 vs 13 chars) (CONTRADICTS - Appendix F.4)
+    - Context: C++ `libraries/fc/src/crypto/hybrid.cpp:211` — info vector reads 16 bytes from 13-char string literal. Appendix F.4: "ASCII, no trailing null, no whitespace."
+    - Impact: HKDF-SHA-384 info parameter wrong (includes NUL + stray bytes). Buffer overread is UB.
+    - Next step: Change +16 to +13 (13 chars, no NUL) to match F.4 exactly.
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000208 C++ P2P no p2p_pq_tests.cpp acceptance tests (GAP - AX-R11)
+    - Context: C++ tests/tests/ contains p2p_node_tests.cpp and PQ memo/authority tests but no p2p_pq_tests.cpp. AX-R11 requires test cases both_peers_derive_the_same_key, legacy_peer_stays_connected_when_pq_not_required.
+    - Impact: No acceptance-test coverage for bidirectional KEM, key agreement, or downgrade protection.
+    - Next step: Add tests/tests/p2p_pq_tests.cpp per AX-R11.
+    - Tags: frontend|crypto|bug|consensus|testing|needs-human
+
+[ ] FIXME-ses-20261211-000209 C++ P2P pq_required has no fork/sunset gate (GAP - §3.2)
+    - Context: C++ `libraries/net/node_impl.hxx:414` — bool pq_required = false; plain config flag. node.cpp:1805-1818 enforces it unconditionally when set, no reference to HARDFORK_BTS_PQ_1_TIME.
+    - Impact: Node can require PQ before fork (isolating itself prematurely) or allow legacy peers after fork (no automatic PQ-only enforcement at sunset).
+    - Next step: Gate pq_required enforcement on HARDFORK_BTS_PQ_1_TIME or derive from chain state so PQ-only connections mandatory after fork activation.
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000210 C++ P2P no P2P PQ acceptance test coverage for downgrade protection (GAP - AX-R11)
+    - Context: C++ tests/tests/p2p_pq_tests.cpp missing entirely. No test for downgrade protection scenario where attacker strips PQ capability flags.
+    - Impact: Downgrade attacks not tested. P2P transport security unverified.
+    - Next step: Add downgrade protection test case to p2p_pq_tests.cpp.
+    - Tags: frontier|crypto|bug|consensus|testing|needs-human

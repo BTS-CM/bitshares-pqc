@@ -31,6 +31,8 @@ ALLOW_LIST = {
     "libraries/fc/src/crypto/sha224.cpp": "SHA-224 implementation (legacy, consensus-critical)",
     "libraries/fc/src/crypto/ripemd160.cpp": "RIPEMD-160 implementation (legacy, consensus-critical)",
     "libraries/fc/src/crypto/hash160.cpp": "RIPEMD-160 + SHA-256 for hash160 (legacy, consensus-critical)",
+    # HTLC preimage hash uses sha1 type check (legacy, consensus-critical)
+    "libraries/chain/htlc_evaluator.cpp:62": "sha1 type check for HTLC preimage hash (legacy, consensus-critical)",
 }
 
 

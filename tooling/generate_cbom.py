@@ -180,139 +180,277 @@ SECTION_2_2_ASSETS = [
 
 
 # ---------------------------------------------------------------------------
-# PQ algorithm inventory (Section 2.2 / Appendix D sizes).
-# 11 algorithms per repo, with exact backend versions and KAT status.
-# Sizes match Appendix D / FIPS 203/204/205 parameter tables exactly.
+# Per-repo PQ algorithm inventory (Section 2.2 / Appendix D sizes).
+# Each repo maps algorithm -> exact backend version + KAT status for that
+# repo's actual toolchain. Sizes match Appendix D / FIPS 203/204/205 tables.
+# Keys: name, spec, role, backend, kat_status, priority, file, sizes...
 # ---------------------------------------------------------------------------
-ALGORITHM_INVENTORY = [
-    {
-        "name": "ML-DSA-87",
-        "spec": "FIPS 204",
-        "role": "digital signature (CNSA 2.0 primary)",
-        "backend": "OpenSSL 3.5.10",
-        "kat_status": "PASS",
-        "public_key_size": 2592,
-        "secret_key_size": 4896,
-        "signature_size": 4627,
-        "seed_size": 32,
-        "file": "libraries/fc/include/fc/crypto/mldsa.hpp",
-        "priority": "P0-Blocking",
-    },
-    {
-        "name": "ML-DSA-65",
-        "spec": "FIPS 204",
-        "role": "digital signature (non-CNSA cost tier, opt-in)",
-        "backend": "OpenSSL 3.5.10",
-        "kat_status": "SKIP",
-        "public_key_size": 1952,
-        "secret_key_size": 4032,
-        "signature_size": 3309,
-        "seed_size": 32,
-        "file": "libraries/fc/include/fc/crypto/mldsa.hpp",
-        "priority": "P1",
-    },
-    {
-        "name": "SLH-DSA-128s",
-        "spec": "FIPS 205",
-        "role": "signature agility slot / release signing (registry-only)",
-        "backend": "OpenSSL 3.5.10",
-        "kat_status": "SKIP",
-        "public_key_size": 32,
-        "secret_key_size": 64,
-        "signature_size": 7856,
-        "seed_size": None,
-        "file": "libraries/fc/include/fc/crypto/slhdsa.hpp",
-        "priority": "P1",
-    },
-    {
-        "name": "SLH-DSA-256s",
-        "spec": "FIPS 205",
-        "role": "signature agility slot / cold owner keys (registry-only)",
-        "backend": "OpenSSL 3.5.10",
-        "kat_status": "SKIP",
-        "public_key_size": 64,
-        "secret_key_size": 128,
-        "signature_size": 29792,
-        "seed_size": None,
-        "file": "libraries/fc/include/fc/crypto/slhdsa.hpp",
-        "priority": "P1",
-    },
-    {
-        "name": "ML-KEM-1024",
-        "spec": "FIPS 203",
-        "role": "key establishment (CNSA 2.0 primary)",
-        "backend": "OpenSSL 3.5.10",
-        "kat_status": "PASS",
-        "public_key_size": 1568,
-        "secret_key_size": 3168,
-        "ciphertext_size": 1568,
-        "shared_secret_size": 32,
-        "seed_size": 64,
-        "file": "libraries/fc/include/fc/crypto/mlkem.hpp",
-        "priority": "P0-Blocking",
-    },
-    {
-        "name": "AES-256-GCM",
-        "spec": "FIPS 197 / SP 800-38D",
-        "role": "symmetric AEAD (memo encryption)",
-        "backend": "OpenSSL 3.5.10",
-        "kat_status": "PASS",
-        "key_size": 32,
-        "nonce_size": 12,
-        "tag_size": 16,
-        "file": "libraries/fc/include/fc/crypto/aes_gcm.hpp",
-        "priority": "P0-Blocking",
-    },
-    {
-        "name": "SHA-384",
-        "spec": "FIPS 180-4",
-        "role": "hashing / KDF input",
-        "backend": "OpenSSL 3.5.10",
-        "kat_status": "PASS",
-        "digest_size": 48,
-        "file": "libraries/fc/include/fc/crypto/sha256.hpp",
-        "priority": "P0-Blocking",
-    },
-    {
-        "name": "HKDF-SHA-384",
-        "spec": "RFC 5869 / SP 800-56C",
-        "role": "key derivation / hybrid combiner",
-        "backend": "OpenSSL 3.5.10",
-        "kat_status": "PASS",
-        "output_size": 48,
-        "file": "libraries/fc/include/fc/crypto/hybrid.hpp",
-        "priority": "P0-Blocking",
-    },
-    {
-        "name": "Argon2id",
-        "spec": "RFC 9106",
-        "role": "password KDF (wallet v2)",
-        "backend": "OpenSSL 3.5.10 (not native; liboqs/AWS-LC fallback)",
-        "kat_status": "SKIP",
-        "output_size": 32,
-        "default_memory_kib": 65536,
-        "file": "libraries/fc/include/fc/crypto/argon2id.hpp",
-        "priority": "P1",
-    },
-    {
-        "name": "LMS",
-        "spec": "SP 800-208",
-        "role": "release / firmware signing (stateful, HSM-backed)",
-        "backend": "OpenSSL 3.5.10",
-        "kat_status": "SKIP",
-        "file": "libraries/fc/include/fc/crypto/pq_verifier.hpp",
-        "priority": "P0-Parallel",
-    },
-    {
-        "name": "FIPS 203/204",
-        "spec": "NIST FIPS 203 / 204",
-        "role": "algorithm standard references (ML-KEM / ML-DSA)",
-        "backend": "OpenSSL 3.5.10",
-        "kat_status": "PASS",
-        "file": "BitShares_PQC_Build_Specification.md",
-        "priority": "P0-Blocking",
-    },
+
+# Common FIPS sizes (Appendix D).
+SIZE_MLDSA_87 = {
+    "public_key_size": 2592, "secret_key_size": 4896,
+    "signature_size": 4627, "seed_size": 32,
+}
+SIZE_MLDSA_65 = {
+    "public_key_size": 1952, "secret_key_size": 4032,
+    "signature_size": 3309, "seed_size": 32,
+}
+SIZE_SLHDSA_128S = {
+    "public_key_size": 32, "secret_key_size": 64,
+    "signature_size": 7856,
+}
+SIZE_SLHDSA_256S = {
+    "public_key_size": 64, "secret_key_size": 128,
+    "signature_size": 29792,
+}
+SIZE_MLKEM_1024 = {
+    "public_key_size": 1568, "secret_key_size": 3168,
+    "ciphertext_size": 1568, "shared_secret_size": 32, "seed_size": 64,
+}
+SIZE_AES_256_GCM = {
+    "key_size": 32, "nonce_size": 12, "tag_size": 16,
+}
+SIZE_SHA_384 = {"digest_size": 48}
+SIZE_HKDF_SHA_384 = {"output_size": 48}
+SIZE_ARGON2ID = {"output_size": 32, "default_memory_kib": 65536}
+
+
+def _algo(name, spec, role, backend, kat_status, priority, file, sizes):
+    return {
+        "name": name, "spec": spec, "role": role, "backend": backend,
+        "kat_status": kat_status, "priority": priority, "file": file,
+    } | sizes
+
+
+# bitshares-core (and libraries/fc): native OpenSSL 3.5 PQ provider builds.
+CORE_BACKEND = "OpenSSL 3.5.10"
+CORE_INVENTORY = [
+    _algo("ML-DSA-87", "FIPS 204",
+          "digital signature (CNSA 2.0 primary)", CORE_BACKEND, "PASS",
+          "P0-Blocking", "libraries/fc/include/fc/crypto/mldsa.hpp",
+          SIZE_MLDSA_87),
+    _algo("ML-DSA-65", "FIPS 204",
+          "digital signature (non-CNSA cost tier, opt-in)", CORE_BACKEND, "SKIP",
+          "P1", "libraries/fc/include/fc/crypto/mldsa.hpp", SIZE_MLDSA_65),
+    _algo("SLH-DSA-128s", "FIPS 205",
+          "signature agility slot / release signing (registry-only)", CORE_BACKEND, "SKIP",
+          "P1", "libraries/fc/include/fc/crypto/slhdsa.hpp", SIZE_SLHDSA_128S),
+    _algo("SLH-DSA-256s", "FIPS 205",
+          "signature agility slot / cold owner keys (registry-only)", CORE_BACKEND, "SKIP",
+          "P1", "libraries/fc/include/fc/crypto/slhdsa.hpp", SIZE_SLHDSA_256S),
+    _algo("ML-KEM-1024", "FIPS 203",
+          "key establishment (CNSA 2.0 primary)", CORE_BACKEND, "PASS",
+          "P0-Blocking", "libraries/fc/include/fc/crypto/mlkem.hpp", SIZE_MLKEM_1024),
+    _algo("AES-256-GCM", "FIPS 197 / SP 800-38D",
+          "symmetric AEAD (memo encryption)", CORE_BACKEND, "PASS",
+          "P0-Blocking", "libraries/fc/include/fc/crypto/aes_gcm.hpp", SIZE_AES_256_GCM),
+    _algo("SHA-384", "FIPS 180-4",
+          "hashing / KDF input", CORE_BACKEND, "PASS",
+          "P0-Blocking", "libraries/fc/include/fc/crypto/sha384.hpp", SIZE_SHA_384),
+    _algo("HKDF-SHA-384", "RFC 5869 / SP 800-56C",
+          "key derivation / hybrid combiner", CORE_BACKEND, "PASS",
+          "P0-Blocking", "libraries/fc/include/fc/crypto/hybrid.hpp", SIZE_HKDF_SHA_384),
+    _algo("Argon2id", "RFC 9106",
+          "password KDF (wallet v2)", CORE_BACKEND + " (not native; liboqs/AWS-LC fallback)", "SKIP",
+          "P1", "libraries/fc/include/fc/crypto/argon2id.hpp", SIZE_ARGON2ID),
+    _algo("LMS", "SP 800-208",
+          "release / firmware signing (stateful, HSM-backed)", CORE_BACKEND, "SKIP",
+          "P0-Parallel", "libraries/fc/include/fc/crypto/pq_verifier.hpp", {}),
+    _algo("FIPS 203/204", "NIST FIPS 203 / 204",
+          "algorithm standard references (ML-KEM / ML-DSA)", CORE_BACKEND, "PASS",
+          "P0-Blocking", "BitShares_PQC_Build_Specification.md", {}),
 ]
+
+# bitshares-js: @noble/post-quantum ESM (ML-KEM/ML-DSA), @noble/secp256k1
+# (legacy/shim), argon2id via argon2-browser, AES-256-GCM/SHA-384/HKDF via
+# Node's built-in crypto module. No native OpenSSL build; KAT run via node.
+JS_BACKEND_PQ = "@noble/post-quantum 0.7.1 (ESM, WASM-capable)"
+JS_BACKEND_NODE = "Node.js crypto (AES-256-GCM / SHA-384 / HKDF-SHA-384)"
+JS_BACKEND_ARGON2 = "argon2-browser 1.18.0 (WASM)"
+JS_INVENTORY = [
+    _algo("ML-DSA-87", "FIPS 204",
+          "digital signature (CNSA 2.0 primary)", JS_BACKEND_PQ, "PASS",
+          "P0-Blocking", "lib/ecc/src/pq.js", SIZE_MLDSA_87),
+    _algo("ML-DSA-65", "FIPS 204",
+          "digital signature (non-CNSA cost tier, opt-in)", JS_BACKEND_PQ, "SKIP",
+          "P1", "lib/ecc/src/pq.js", SIZE_MLDSA_65),
+    _algo("SLH-DSA-128s", "FIPS 205",
+          "signature agility slot / release signing (registry-only)", JS_BACKEND_PQ, "SKIP",
+          "P1", "lib/ecc/src/pq.js", SIZE_SLHDSA_128S),
+    _algo("SLH-DSA-256s", "FIPS 205",
+          "signature agility slot / cold owner keys (registry-only)", JS_BACKEND_PQ, "SKIP",
+          "P1", "lib/ecc/src/pq.js", SIZE_SLHDSA_256S),
+    _algo("ML-KEM-1024", "FIPS 203",
+          "key establishment (CNSA 2.0 primary)", JS_BACKEND_PQ, "PASS",
+          "P0-Blocking", "lib/ecc/src/pq.js", SIZE_MLKEM_1024),
+    _algo("AES-256-GCM", "FIPS 197 / SP 800-38D",
+          "symmetric AEAD (memo encryption)", JS_BACKEND_NODE, "PASS",
+          "P0-Blocking", "lib/ecc/src/pq_memo.js", SIZE_AES_256_GCM),
+    _algo("SHA-384", "FIPS 180-4",
+          "hashing / KDF input", JS_BACKEND_NODE, "PASS",
+          "P0-Blocking", "lib/ecc/src/hash.js", SIZE_SHA_384),
+    _algo("HKDF-SHA-384", "RFC 5869 / SP 800-56C",
+          "key derivation / hybrid combiner", JS_BACKEND_NODE, "PASS",
+          "P0-Blocking", "lib/ecc/src/pq_memo.js", SIZE_HKDF_SHA_384),
+    _algo("Argon2id", "RFC 9106",
+          "password KDF (wallet v2)", JS_BACKEND_ARGON2, "SKIP",
+          "P1", "lib/ecc/src/argon2id.js", SIZE_ARGON2ID),
+    _algo("LMS", "SP 800-208",
+          "release / firmware signing (stateful, HSM-backed)", "not implemented (registry-only)", "SKIP",
+          "P0-Parallel", "lib/ecc/src/pq.js", {}),
+    _algo("FIPS 203/204", "NIST FIPS 203 / 204",
+          "algorithm standard references (ML-KEM / ML-DSA)", "spec document", "PASS",
+          "P0-Blocking", "BitShares_PQC_Build_Specification.md", {}),
+]
+
+# python-bitshares: pyca/cryptography 51 (AWS-LC-based FIPS 203/204),
+# pyCryptodome fallback, hashlib/HKDF/Argon2id via cryptography.
+PY_BACKEND_CRYPTO = "pyca/cryptography 51.0.1 (AWS-LC FIPS 203/204)"
+PY_BACKEND_PYCryptodome = "pyCryptodome 3.24.1 (AES-256-GCM fallback)"
+PY_BACKEND_HASHLIB = "Python 3.12 hashlib (SHA-384 / HKDF-SHA-384)"
+PY_INVENTORY = [
+    _algo("ML-DSA-87", "FIPS 204",
+          "digital signature (CNSA 2.0 primary)", PY_BACKEND_CRYPTO, "PASS",
+          "P0-Blocking", "bitsharesbase/pq/cryptography.py", SIZE_MLDSA_87),
+    _algo("ML-DSA-65", "FIPS 204",
+          "digital signature (non-CNSA cost tier, opt-in)", PY_BACKEND_CRYPTO, "SKIP",
+          "P1", "bitsharesbase/pq/cryptography.py", SIZE_MLDSA_65),
+    _algo("SLH-DSA-128s", "FIPS 205",
+          "signature agility slot / release signing (registry-only)", PY_BACKEND_CRYPTO, "SKIP",
+          "P1", "bitsharesbase/pq/cryptography.py", SIZE_SLHDSA_128S),
+    _algo("SLH-DSA-256s", "FIPS 205",
+          "signature agility slot / cold owner keys (registry-only)", PY_BACKEND_CRYPTO, "SKIP",
+          "P1", "bitsharesbase/pq/cryptography.py", SIZE_SLHDSA_256S),
+    _algo("ML-KEM-1024", "FIPS 203",
+          "key establishment (CNSA 2.0 primary)", PY_BACKEND_CRYPTO, "PASS",
+          "P0-Blocking", "bitsharesbase/pq/cryptography.py", SIZE_MLKEM_1024),
+    _algo("AES-256-GCM", "FIPS 197 / SP 800-38D",
+          "symmetric AEAD (memo encryption)", PY_BACKEND_CRYPTO, "PASS",
+          "P0-Blocking", "bitsharesbase/pq/cryptography.py", SIZE_AES_256_GCM),
+    _algo("SHA-384", "FIPS 180-4",
+          "hashing / KDF input", PY_BACKEND_HASHLIB, "PASS",
+          "P0-Blocking", "bitsharesbase/pq/cryptography.py", SIZE_SHA_384),
+    _algo("HKDF-SHA-384", "RFC 5869 / SP 800-56C",
+          "key derivation / hybrid combiner", PY_BACKEND_CRYPTO, "PASS",
+          "P0-Blocking", "bitsharesbase/pq/cryptography.py", SIZE_HKDF_SHA_384),
+    _algo("Argon2id", "RFC 9106",
+          "password KDF (wallet v2)", PY_BACKEND_CRYPTO, "SKIP",
+          "P1", "bitsharesbase/pq/cryptography.py", SIZE_ARGON2ID),
+    _algo("LMS", "SP 800-208",
+          "release / firmware signing (stateful, HSM-backed)", "not implemented (registry-only)", "SKIP",
+          "P0-Parallel", "bitsharesbase/pq/cryptography.py", {}),
+    _algo("FIPS 203/204", "NIST FIPS 203 / 204",
+          "algorithm standard references (ML-KEM / ML-DSA)", "spec document", "PASS",
+          "P0-Blocking", "BitShares_PQC_Build_Specification.md", {}),
+]
+
+REPO_INVENTORIES = {
+    "bitshares-core": CORE_INVENTORY,
+    "bitshares-fc": CORE_INVENTORY,
+    "bitshares-js": JS_INVENTORY,
+    "python-bitshares": PY_INVENTORY,
+}
+
+# Per-repo build info: compiler/runtime versions, flags, timestamps.
+REPO_BUILDINFO = {
+    "bitshares-core": {
+        "compiler": "g++ 14.2.0 (Debian 14.2.0-19)",
+        "c_compiler": "gcc 14.2.0 (Debian 14.2.0-19)",
+        "cmake": "3.31.6",
+        "boost": "1.83",
+        "openssl": "OpenSSL 3.5.10",
+        "cxx_standard": "C++20",
+        "flags": [
+            "-O2", "-g", "-fstack-protector-strong", "-fPIC",
+            "-Wall", "-Wextra", "-Werror", "-DOPENSSL_API_COMPAT=0x30500000L",
+        ],
+        "targets": ["witness_node", "cli_wallet", "chain_test"],
+        "cmake_modules": ["GitVersionGen"],
+        "pq_impl_switch": "FC_PQ_IMPL",
+    },
+    "bitshares-fc": {
+        "compiler": "g++ 14.2.0 (Debian 14.2.0-19)",
+        "c_compiler": "gcc 14.2.0 (Debian 14.2.0-19)",
+        "cmake": "3.31.6",
+        "boost": "1.83",
+        "openssl": "OpenSSL 3.5.10",
+        "cxx_standard": "C++20",
+        "flags": [
+            "-O2", "-g", "-fstack-protector-strong", "-fPIC",
+            "-Wall", "-Wextra", "-Werror", "-DOPENSSL_API_COMPAT=0x30500000L",
+        ],
+        "targets": ["fc library (submodule of bitshares-core)"],
+        "cmake_modules": ["GitVersionGen"],
+        "pq_impl_switch": "FC_PQ_IMPL",
+    },
+    "bitshares-js": {
+        "runtime": "Node.js 20.20.2",
+        "npm": "bundled with Node 20",
+        "package_manager": "yarn.lock + package-lock.json",
+        "transpiler": "@babel/core 7.16.7",
+        "typechecker": "TypeScript 5.6.0",
+        "bundler": "webpack 5.76.0",
+        "pq_backend": "@noble/post-quantum 0.7.1 (ESM)",
+        "legacy_backend": "@noble/secp256k1 3.2.0",
+        "argon2_backend": "argon2-browser 1.18.0 (WASM)",
+        "engine": ">= 16.13.0",
+        "flags": [
+            "BABEL_ENV=test", "NODE_OPTIONS=--no-experimental-detect-module",
+            "eslint --ext .js", "tsc --noEmit",
+        ],
+        "targets": ["dist/index.js", "es/index.js", "build/bitsharesjs.min.js"],
+    },
+    "python-bitshares": {
+        "runtime": "Python 3.12.16",
+        "package_manager": "pip / uv",
+        "pq_backend": "pyca/cryptography 51.0.1 (AWS-LC FIPS 203/204)",
+        "aes_backend": "pyCryptodome 3.24.1",
+        "hash_backend": "Python 3.12 hashlib / cryptography KDF",
+        "argon2_backend": "cryptography 51.0.1 Argon2id KDF",
+        "liboqs": "not installed (liboqs-python optional, BITSHARES_PQ_BACKEND=liboqs)",
+        "flags": ["BITSHARES_PQ_BACKEND=cryptography", "pytest", "flake8", "isort", "black"],
+        "targets": ["bitshares.cli:main (bitshares-cli entry point)"],
+    },
+}
+
+# Repo descriptions and dependency manifests.
+REPO_META = {
+    "bitshares-core": {
+        "description": "BitShares blockchain core (fc crypto + graphene chain/protocol). C++20, Boost 1.83, OpenSSL 3.5.",
+        "version": "0.1.0",
+        "manifest": "CMakeLists.txt + libraries/fc/CMakeLists.txt",
+        "dependencies": [
+            "Boost 1.83", "OpenSSL 3.5.10", "CMake 3.16+", "Ubuntu 24.04 toolchain",
+        ],
+    },
+    "bitshares-fc": {
+        "description": "fc cryptographic core (submodule of bitshares-core): ML-DSA-87, ML-KEM-1024, SLH-DSA, AES-256-GCM, Argon2id, hybrid SP 800-56C combiner.",
+        "version": "0.1.0",
+        "manifest": "libraries/fc/CMakeLists.txt",
+        "dependencies": [
+            "OpenSSL 3.5.10", "Boost 1.83", "FC_PQ_IMPL switch",
+        ],
+    },
+    "bitshares-js": {
+        "description": "Pure JavaScript BitShares SDK for node.js and browsers. PQ signing, PQ memos, wallet v2, variant serialization.",
+        "version": "3.0.0",
+        "manifest": "package.json",
+        "dependencies": [
+            "@noble/post-quantum 0.7.1", "@noble/secp256k1 3.2.0",
+            "argon2-browser 1.18.0", "crypto-js 4.1.1", "bytebuffer 5.0.1",
+            "bs58 4.0.1", "bigi 1.4.2", "safe-buffer 5.2.1",
+        ],
+    },
+    "python-bitshares": {
+        "description": "Python BitShares SDK. PQ memo/signing, wallet v2, variant serialization, PQ1 registry client.",
+        "version": "0.8.0",
+        "manifest": "setup.py + requirements.txt",
+        "dependencies": [
+            "pyca/cryptography 51.0.1", "pyCryptodome 3.24.1",
+            "graphenelib>=1.5.0,<2.0.0", "Python 3.12",
+        ],
+    },
+}
 
 
 # NSA PP-26-4956 six-action checklist
@@ -380,6 +518,7 @@ def cyclonedx_component(algo, repo_name):
         {"name": "cbom:priority", "value": algo["priority"]},
         {"name": "cbom:section", "value": "algorithm-inventory"},
         {"name": "cbom:file", "value": algo["file"]},
+        {"name": "cbom:repository", "value": repo_name},
     ]
     # Key / signature / output sizes (Appendix D / FIPS tables).
     for size_key in (
@@ -414,7 +553,14 @@ def cyclonedx_component(algo, repo_name):
 def generate_cbom(repo_path, repo_name):
     """Generate a CycloneDX CBOM for a repository from the PQ algorithm
     inventory. Writes the CBOM into <repo_path>/cyclonedx.json."""
-    components = [cyclonedx_component(a, repo_name) for a in ALGORITHM_INVENTORY]
+    inventory = REPO_INVENTORIES.get(repo_name)
+    if inventory is None:
+        raise SystemExit("No CBOM inventory defined for repo: %s" % repo_name)
+
+    components = [cyclonedx_component(a, repo_name) for a in inventory]
+
+    meta = REPO_META.get(repo_name, {})
+    build_info = REPO_BUILDINFO.get(repo_name, {})
 
     bom = {
         "bomFormat": "CycloneDX",
@@ -431,10 +577,12 @@ def generate_cbom(repo_path, repo_name):
             "component": {
                 "type": "application",
                 "name": repo_name,
-                "version": "1.0.0",
+                "version": meta.get("version", "1.0.0"),
+                "description": meta.get("description", ""),
             },
         },
         "components": components,
+        "buildInfo": build_info,
     }
 
     out_path = os.path.join(repo_path, "cyclonedx.json")
@@ -451,11 +599,9 @@ def generate_pipeline_cbom(repos):
     the PP-26-4956 six-action checklist and SNDL advisory."""
     all_components = []
     for repo_name in repos:
-        for algo in ALGORITHM_INVENTORY:
+        inventory = REPO_INVENTORIES.get(repo_name, [])
+        for algo in inventory:
             comp = cyclonedx_component(algo, repo_name)
-            comp["properties"].append(
-                {"name": "cbom:repository", "value": repo_name}
-            )
             all_components.append(comp)
 
     bom = {

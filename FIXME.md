@@ -205,6 +205,36 @@ time. Items are checked off when resolved.
     - Next step: Choose one wire format (preferably Python's per BSIP-139), update C++ `pq_memo_envelope` and `pq_memo_encrypt`/`pq_memo_decrypt` to match, ensure `memo_data.pq_ciphertext` serializes the correct format, add cross-repo memo round-trip tests.
     - Tags: frontier|crypto|bug|consensus|cross-repo|memo|needs-human
 
+[ ] FIXME-ses-20261211-000121 JS serializer tag numbering shifted by +1 (CRITICAL - cross-repo wire interop)
+    - Context: JS `lib/ecc/src/PublicKeyVariant.js:11-15` and `lib/serializer/src/types.js:1021-1025` assign tag 0 = legacy secp256k1, tag 1 = ML-DSA-87, tag 2 = ML-DSA-65, tag 3 = SLH-DSA, tag 4 = SHA-256 commitment. C++ `types.hpp:197`, Python `variants.py:39-42`, and Spec Appendix F.3 all assign tag 0 = ML-DSA-87, tag 1 = ML-DSA-65, tag 2 = SLH-DSA, tag 3 = SHA-256 commitment.
+    - Impact: JS ML-DSA-87 serializes as tag 1 while C++ core emits tag 0. Every JS PQ tag is shifted by +1 relative to canonical. Byte-identical serialization between JS and C++ core fails (AX-J1 / AX-RJ). Cross-repo PQ key exchange is broken.
+    - Next step: Change JS so tag 0 = ML-DSA-87, tag 1 = ML-DSA-65, tag 2 = SLH-DSA, tag 3 = SHA-256 commitment. Remove legacy secp256k1 from the PQ variant namespace (legacy types stay frozen at fixed size with no tag). Regenerate golden fixtures and re-run `x/interop-matrix` CI job.
+    - Tags: frontier|crypto|bug|consensus|cross-repo|js|needs-human
+
+[ ] FIXME-ses-20261211-000122 BSIP-137 address prefix tag numbering off-by-one (Important)
+    - Context: BSIP-137 lines 51-54 assign prefix tags: BTSMLD = tag 1, BTSMLD65 = tag 2, BTSLHS = tag 3, BTSCOM = tag 4. Spec §3.2 S-1 table (lines 226-231) and Appendix F.3 (lines 1083-1090) assign: ML-DSA-87 = tag 0, ML-DSA-65 = tag 1, SLH-DSA = tag 2, SHA-256 commitment = tag 3. BSIP-137's own main tag table (lines 32-37) is correct but the address prefix table at lines 51-54 shifts everything by +1.
+    - Impact: Prefix-to-tag mapping in BSIP-137 contradicts both the spec and BSIP-137's own tag table. Cross-repo base58 encoding/decoding will produce wrong tags.
+    - Next step: Fix BSIP-137 lines 51-54 to use tags 0, 1, 2, 3 matching `variants.py` and spec Appendix F.3.
+    - Tags: frontier|crypto|bug|spec-vs-bsip|needs-human
+
+[ ] FIXME-ses-20261211-000123 BSIP-145 state_anchor_ext adds block_num/timestamp fields not in spec (Important)
+    - Context: BSIP-145 lines 36-47 define `struct state_anchor_ext { fc::sha256 state_hash; uint32_t block_num; fc::time_point_sec timestamp; }` and `fc::pq_gated<state_anchor_ext> state_anchor`. Spec M.6 State anchor (lines 1620-1639) defines `state_anchor` as `fc::pq_gated<fc::sha256>` — just a SHA-256 hash with no block_num or timestamp fields.
+    - Impact: BSIP-145 describes a struct that doesn't exist in code. Cross-repo developers implementing from BSIP-145 will add block_num and timestamp fields that C++ doesn't expect, breaking wire format compatibility.
+    - Next step: Rewrite BSIP-145 to match actual implementation: state_anchor is `fc::pq_gated<fc::sha256>` containing just the state hash. Remove block_num and timestamp fields.
+    - Tags: frontier|documentation|bug|spec-vs-bsip|needs-human
+
+[ ] FIXME-ses-20261211-000124 C++ block.cpp writes trailing NUL byte with block domain string (Minor)
+    - Context: `block.cpp:92` and `:114` call `enc.write(domain, 16)` where `domain = "BTS-PQ-BLOCK/v1"` (15 chars). The 16th byte is the NUL terminator of the string literal. Spec Appendix F.4 says "no trailing null." Both `sign_pq` and `validate_pq_signee` do the same thing, so it's self-consistent within C++, but deviates from spec.
+    - Impact: Python does not implement block PQ signing, so not a cross-repo interop issue. But C++ writes a NUL byte that spec says shouldn't be there.
+    - Next step: Change `enc.write(domain, 16)` to `enc.write(domain, 15)` in block.cpp:92 and block.cpp:114. Or update spec to acknowledge the NUL byte.
+    - Tags: minor|documentation|bug|needs-human
+
+[ ] FIXME-ses-20261211-000125 Neither memo implementation combines classical ECDH leg (Minor/contextual)
+    - Context: Spec Section 5.2 requires `HKDF-SHA-384(ss_classical || ss_pq, info=context)` during hybrid window. Python `memo.py:105-108` calls only `be.mlkem_encapsulate(recipient_ek)` returning a single PQ shared secret. C++ `pq_memo.cpp` likewise uses only ML-KEM shared secret. No classical ECDH shared secret is combined.
+    - Impact: Neither implementation implements the hybrid combiner in the memo path, contradicting spec Section 5.2. This is a missing feature, not an interop break (both implementations are equally incomplete).
+    - Next step: Add classical ECDH shared secret combination to both C++ and Python memo encryption paths per spec Section 5.2.
+    - Tags: minor|feature|bug|needs-human
+
 [x] FIXME-ses-20261211-000110 BSIP-144 recovery path contradicts Spec v2.0 §4.11 (classical proof of possession) — RESOLVED 2026-12-11 @build-session-20261211-000110
     - Context: BSIP-144 Section "Freeze/Recovery Policy" described recovery via "signed legacy message verified by arbitration/committee path" and "Brainkey presented out-of-band through support channels". Spec v2.0 §4.11 states: "Recovery MUST NOT rest on classical proof of possession. The deadline binds whether or not the owner acted. Post-deadline recovery evidence must be unrelated to the broken scheme."
     - Impact: BSIP-144's recovery mechanism relied on classical secp256k1 signatures (proof of possession) which the spec explicitly forbids. This was a direct contradiction between a BSIP and the merged spec.

@@ -5,7 +5,7 @@
 **Type:** Governance  
 **Created:** 2026-12-06  
 **Replaces:** None (new)  
-**Spec Section:** 3.4, 10.2
+**Spec Section:** 3.4, 4.11, 10.2
 
 ## Abstract
 
@@ -27,17 +27,16 @@ All of the following must pass:
 | (d) | Governance vote passed with minimum participation threshold |
 | (e) | Recovery mechanism staffed and published for users who miss the window |
 
-## Freeze/Recovery Policy
+## Freeze and recovery policy
 
 After sunset T:
 
-- **Unmigrated accounts cannot initiate transactions** — legacy-only signatures on new transactions are rejected
-- **Recovery path:** Any owner demonstrating control via:
-  1. Recovery process: signed legacy message verified by arbitration/committee path, OR
-  2. Brainkey presented out-of-band through support channels (for wallet-provider accounts)
-  can trigger a one-time assisted migration to PQ authorities
+- **Unmigrated accounts cannot initiate transactions.** Legacy-only signatures on new transactions are rejected.
+- **Recovery uses PQ-bound evidence only.** Recovery after sunset T accepts PQ-bound mechanisms only: a PQ recovery key registered before sunset T; a guardian multisig threshold met by registered guardian PQ keys; or a vault with time locks that releases to a pre-registered PQ destination key.
+- **Classical proof of possession is excluded.** A signed legacy message, a secp256k1 signature, or a brainkey presented out-of-band through support channels is not recovery evidence. Spec §4.11 forbids recovery that rests on classical proof of possession. After the break, possession of the classical key identifies everyone.
+- **The deadline binds whether or not the owner acted.** Post-deadline recovery evidence must be unrelated to the broken scheme. Recovery commitments use both hash families, concatenated and domain-separated. One hash break does not forge a recovery per spec M.9.
 
-The policy is deliberately conservative — it is the most contentious element of the program. Final form is a governance decision recorded in this BSIP.
+Recovery remains a governance decision recorded in this BSIP. Guardian multisig and vault time locks are Fork 2 features (BSIP-150). They require their own governance vote before activation.
 
 ## Emergency Sunset Guard
 

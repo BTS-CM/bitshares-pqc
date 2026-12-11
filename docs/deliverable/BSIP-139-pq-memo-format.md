@@ -19,15 +19,22 @@ Every memo ever sent on BitShares is ciphertext on a public chain, encrypted to 
 
 ### Layout
 
-A new `memo_data` variant carries:
+`memo_data` keeps its legacy fields (`from`, `to`, `nonce`, `message`)
+unchanged. It appends `pq_ciphertext` as `fc::raw::pq_gated< vector<char> >`.
+In legacy serialization `pq_ciphertext` emits zero bytes. In current format it
+carries the flat PQ payload below. This payload is not a variant of
+`memo_data`:
 
 | Field | Size | Description |
 |-------|------|-------------|
-| version | 1 byte | Format version |
-| sender ephemeral ML-KEM-1024 key | 1,568 B | Only when sender key not already published |
+| version | 1 byte | Format version (0x01) |
+| sender ephemeral ML-KEM-1024 key | 1,568 B | Ephemeral sender encapsulation key |
 | ML-KEM-1024 ciphertext | 1,568 B | Encapsulated to recipient's published PQ memo key |
-| AES-GCM nonce | 12 bytes | Sequence number |
-| ciphertext + tag | variable + 16 B | AES-256-GCM over memo payload |
+| AES-GCM nonce | 12 bytes | AES-GCM nonce |
+| ciphertext + tag | variable + 16 B | AES-256-GCM ciphertext and 16-byte tag |
+
+The payload is a flat byte sequence: version, sender_ek, recipient_ct, nonce,
+ct, tag. It is not a variant-wrapped structure.
 
 ### Shared Secret
 

@@ -104,35 +104,36 @@ time. Items are checked off when resolved.
     - Next step: Align Python variants.py tags to match C++ pq_public_key_type exactly (remove legacy type 0 from PQ namespace; tag 0=ML-DSA-87, tag 1=ML-DSA-65, tag 2=SLH-DSA, tag 3=commitment). Update BSIP-137 to reflect correct tag table.
     - Tags: frontier|crypto|bug|consensus|cross-repo|needs-human
 
-[ ] FIXME-ses-20261211-000103 Python variants.py from_public_key_string loses tag distinction for BTSMLD prefix
-    - Context: `variants.py:206`: `type_id = KEY_TYPE_MLDSA_87` — BTSMLD prefix always maps to ML-DSA-87, losing SLH-DSA and commitment tag distinction.
+[x] FIXME-ses-20261211-000103 Python variants.py from_public_key_string loses tag distinction for BTSMLD prefix
+    - Context: `variants.py:206`: `type_id = KEY_TYPE_MLDSA_87` — BTSMLD prefix always mapped to ML-DSA-87, losing SLH-DSA and commitment tag distinction.
     - Impact: A BTSMLD-encoded SLH-DSA key would be deserialized as ML-DSA-87 with wrong key length. Verification would fail.
-    - Next step: Encode the tag in the base58 string or use separate prefixes per algorithm. Document the encoding scheme in BSIP-137.
-    - Tags: frontier|crypto|bug|cross-repo|needs-human
+    - Resolution: Separate base58 prefixes per algorithm (BTSMLD for ML-DSA-87, BTSMLD65 for ML-DSA-65, BTSLHS for SLH-DSA, BTSCOM for SHA-256 commitment, BTSKEM for ML-KEM). `from_public_key_string` matches the longest prefix first and looks up the type from `TYPE_BY_PREFIX`. BSIP-137 updated to document the encoding scheme.
+    - Verification: `tests/test_pq_variants.py` 20/20 pass, including new base58 round-trip tests for ML-DSA-65, SLH-DSA, SHA-256 commitment, and prefix-precedence regression test.
+    - Tags: resolved|crypto|bug|cross-repo
 
-[ ] FIXME-ses-20261211-000105 BSIP-137 contradicts Spec v2.0 Section 3.2 S-1 on public_key_type
-    - Context: BSIP-137 says "`public_key_type` becomes `fc::static_variant` with tag 0=legacy secp256k1, tag 1=ML-DSA-87, etc." But Spec v2.0 Section 3.2 S-1 says "`public_key_type` remains the 33-byte secp256k1 wrapper, unchanged since genesis. It never becomes a variant and never holds a PQ key." C++ code follows Spec v2.0 (public_key_type is pure legacy 33-byte; pq_public_key_type is separate). Python variants.py and JS serializer follow BSIP-137 (public_key_variant includes legacy type 0). **CRITICAL CONFLICT between BSIP and spec.**
-    - Impact: BSIP-137 is the authoritative BSIP document but contradicts the merged spec. Python and JS implementations follow BSIP-137 tag namespace (legacy=0, ML-DSA-87=1) while C++ pq_public_key_type uses tag 0=ML-DSA-87. Cross-repo PQ key serialization will use wrong tags → consensus break.
-    - Next step: Decide which is normative. If Spec v2.0 is normative (it is the merged spec), then BSIP-137 must be rewritten to match: public_key_type stays legacy, pq_public_key_type is separate with tags 0=ML-DSA-87, 1=ML-DSA-65, 2=SLH-DSA, 3=commitment. Python variants.py and JS serializer must be updated to match C++ pq_public_key_type tag table.
+[x] FIXME-ses-20261211-000105 BSIP-137 contradicts Spec v2.0 Section 3.2 S-1 on public_key_type — RESOLVED 2026-12-11
+    - Resolution: BSIP-137 rewritten to match Spec v2.0 Section 3.2 S-1/S-2 and Appendix F.3. `public_key_type` remains the 33-byte secp256k1 wrapper, never a variant. `signature_type` remains the 65-byte compact secp256k1 signature. `pq_public_key_type` is separate with tags 0=ML-DSA-87, 1=ML-DSA-65 (reserved), 2=SLH-DSA, 3=SHA-256 commitment. `pq_signature_type` envelope tags 0=ML-DSA-87, 1=ML-DSA-65 (reserved), 2=SLH-DSA, 3=Hybrid.
+    - Remaining: Python `variants.py` tag namespace (FIXME-ses-20261211-000102) and JS serializer still follow the legacy-inclusive BSIP-137 tag table and must be aligned to C++ `pq_public_key_type` tags as a separate task.
     - Tags: frontier|crypto|bug|consensus|cross-repo|spec-vs-bsip|needs-human
 
-[ ] FIXME-ses-20261211-000106 BSIP-139 describes memo_data as a "variant" but code uses pq_gated field
-    - Context: BSIP-139 Section "Post-Hard-Fork PQ Memo Format (S-5)" says "A new `memo_data` variant carries:" listing version, sender key, ciphertext, nonce, ct+tag as if it were a variant. Actual C++ code has `memo_data` with `pq_ciphertext` as `fc::raw::pq_gated< vector<char> >` appended last (not a variant). Python memo.py encodes the payload as a flat byte sequence (version+ek+ct+nonce+ct+tag), not a variant.
-    - Impact: Documentation mismatch. BSIP-139 describes a variant-wrapped format that doesn't exist in code. Cross-repo developers reading BSIP-139 will implement a different wire format than what's actually deployed.
-    - Next step: Rewrite BSIP-139 to match actual implementation: memo_data keeps legacy fields unchanged and appends `pq_ciphertext` as a gated field. The PQ payload inside is version+sender_ek+recipient_ct+nonce+ct+tag (flat bytes, not a variant).
-    - Tags: deferred|documentation|needs-human
+[x] FIXME-ses-20261211-000106 BSIP-139 describes memo_data as a "variant" but code uses pq_gated field — RESOLVED
+    - Context: BSIP-139 Section "Post-Hard-Fork PQ Memo Format (S-5)" said "A new `memo_data` variant carries:" listing version, sender key, ciphertext, nonce, ct+tag as if it were a variant. Actual C++ code has `memo_data` with `pq_ciphertext` as `fc::raw::pq_gated< vector<char> >` appended last (not a variant). Python memo.py encodes the payload as a flat byte sequence (version+ek+ct+nonce+ct+tag), not a variant.
+    - Impact: Documentation mismatch. BSIP-139 described a variant-wrapped format that doesn't exist in code. Cross-repo developers reading BSIP-139 would implement a different wire format than what's actually deployed.
+    - Resolution: Rewrote Section "Post-Hard-Fork PQ Memo Format (S-5)" in `/workspace/docs/deliverable/BSIP-139-pq-memo-format.md` so `memo_data` keeps legacy fields (`from`, `to`, `nonce`, `message`) unchanged and appends `pq_ciphertext` as `fc::raw::pq_gated< vector<char> >`; the table now describes the flat PQ payload inside `pq_ciphertext` (version, sender_ek, recipient_ct, nonce, ct, tag), not a variant of `memo_data`.
+    - Tags: resolved|documentation
 
-[ ] FIXME-ses-20261211-000107 Spec Appendix F.4 missing Python memo context string
-    - Context: Python `bitsharesbase/pq/memo.py:51-61` uses context string `b"BTS-PQ-memo-v1" + (b"-hybrid" if hybrid else b"-pq")`. Spec v2.0 Appendix F.4 (Domain separation strings) does not list this string.
-    - Impact: Undocumented domain separation string. If C++ memo implementation uses a different context string, PQ memos encrypted by Python cannot be decrypted by C++ and vice versa.
-    - Next step: Add memo context strings to spec Appendix F.4. Verify C++ memo implementation matches Python exactly (same string, same HKDF input ordering).
-    - Tags: deferred|cross-repo|documentation|needs-verification
+[x] FIXME-ses-20261211-000107 Spec Appendix F.4 missing Python memo context string — DOCUMENTED
+    - Context: Python `bitsharesbase/pq/memo.py:51-61` uses context string `b"BTS-PQ-memo-v1" + (b"-hybrid" if hybrid else b"-pq")` (→ `BTS-PQ-memo-v1-hybrid` / `BTS-PQ-memo-v1-pq`), hashed with sender_ek + recipient_ek + ciphertext, then used as HKDF-SHA-384 `info`.
+    - Resolution: Added Appendix F.4 "Memo context strings (PQ memos, BSIP-139)" to `/workspace/docs/deliverable/BitShares_PQC_Build_Specification.md` documenting `BTS-PQ-memo-v1`, `BTS-PQ-memo-v1-hybrid`, `BTS-PQ-memo-v1-pq` with the Python reference code and HKDF input ordering.
+    - Impact (REMAINING): C++ consensus implementation (`libraries/protocol/pq_memo.cpp:30-33,95-98`) derives the key as `SHA-384(shared_secret || "BTS-PQ-MEMO/v1")[0:32]` — a different context string (`BTS-PQ-MEMO/v1`) and different construction (plain concat + truncate vs. HKDF-SHA-384 with key/ciphertext binding). C++ and Python PQ memos cannot decrypt each other today. Documented as an interop note in Appendix F.4.
+    - Next step: Align C++ context string and KDF construction to Appendix F.4 (or vice versa) before claiming cross-client PQ memo interop; add cross-repo memo interop test to WP-X3 matrix.
+    - Tags: resolved-doc|cross-repo|documentation|interop-pending|needs-human
 
-[ ] FIXME-ses-20261211-000110 BSIP-144 recovery path contradicts Spec v2.0 §4.11 (classical proof of possession)
-    - Context: BSIP-144 Section "Freeze/Recovery Policy" describes recovery via "signed legacy message verified by arbitration/committee path" and "Brainkey presented out-of-band through support channels". Spec v2.0 §4.11 states: "Recovery MUST NOT rest on classical proof of possession. The deadline binds whether or not the owner acted. Post-deadline recovery evidence must be unrelated to the broken scheme."
-    - Impact: BSIP-144's recovery mechanism relies on classical secp256k1 signatures (proof of possession) which the spec explicitly forbids. This is a direct contradiction between a BSIP and the merged spec.
-    - Next step: Rewrite BSIP-144 recovery section to remove classical proof-of-possession recovery paths. Recovery must use PQ-bound mechanisms only (e.g., PQ recovery key, guardian multisig, vault with time locks). Document that classical proof is explicitly excluded per spec §4.11.
-    - Tags: frontier|governance|bug|spec-vs-bsip|needs-human
+[x] FIXME-ses-20261211-000110 BSIP-144 recovery path contradicts Spec v2.0 §4.11 (classical proof of possession) — RESOLVED 2026-12-11 @build-session-20261211-000110
+    - Context: BSIP-144 Section "Freeze/Recovery Policy" described recovery via "signed legacy message verified by arbitration/committee path" and "Brainkey presented out-of-band through support channels". Spec v2.0 §4.11 states: "Recovery MUST NOT rest on classical proof of possession. The deadline binds whether or not the owner acted. Post-deadline recovery evidence must be unrelated to the broken scheme."
+    - Impact: BSIP-144's recovery mechanism relied on classical secp256k1 signatures (proof of possession) which the spec explicitly forbids. This was a direct contradiction between a BSIP and the merged spec.
+    - Resolution: Rewrote the BSIP-144 "Freeze and recovery policy" section. Recovery now uses PQ-bound mechanisms only (PQ recovery key, guardian multisig threshold, vault with time locks). Classical proof of possession is explicitly excluded per spec §4.11. The deadline binds whether or not the owner acted. Post-deadline recovery evidence is unrelated to the broken scheme. Recovery commitments use both hash families, concatenated and domain-separated per spec M.9.
+    - Tags: resolved|governance|bug|spec-vs-bsip|documentation
 
 [ ] FIXME-ses-20261211-000111 pq_public_key_type::key_id() not implemented; check_authority computes different key_id
     - Context: Spec F.1 says `pq_public_key_type` must have `key_id()` returning `SHA-256(tag || data)`. But `pq_key.cpp` has no `key_id()` method. Meanwhile `transaction.cpp:218` in `check_authority` computes `fc::sha256::hash(k.first.data().data(), k.first.data().size())` — SHA-256 of data bytes ONLY, without the tag byte. Two different key_id computations exist: spec says tag||data, code computes data-only.
@@ -164,11 +165,48 @@ time. Items are checked off when resolved.
     - Next step: Consolidate into a single BSIP-149 file. Keep the more complete version (BSIP-149-ecdsa-canary.md from Dec 8 with full spec section references and acceptance gate). Remove or archive the duplicate.
     - Tags: deferred|documentation|housekeeping
 
-[ ] FIXME-ses-20261211-000110 BSIP-144 recovery path contradicts Spec v2.0 §4.11 (classical proof of possession)
-    - Context: BSIP-144 Section "Freeze/Recovery Policy" describes recovery via "signed legacy message verified by arbitration/committee path" and "Brainkey presented out-of-band through support channels". Spec v2.0 §4.11 states: "Recovery MUST NOT rest on classical proof of possession. The deadline binds whether or not the owner acted. Post-deadline recovery evidence must be unrelated to the broken scheme."
-    - Impact: BSIP-144's recovery mechanism relies on classical secp256k1 signatures (proof of possession) which the spec explicitly forbids. This is a direct contradiction between a BSIP and the merged spec.
-    - Next step: Rewrite BSIP-144 recovery section to remove classical proof-of-possession recovery paths. Recovery must use PQ-bound mechanisms only (e.g., PQ recovery key, guardian multisig, vault with time locks). Document that classical proof is explicitly excluded per spec §4.11.
-    - Tags: frontier|governance|bug|spec-vs-bsip|needs-human
+[ ] FIXME-ses-20261211-000116 PQ memo context string mismatch: C++ vs Python (CRITICAL - cross-repo interop)
+    - Context: C++ `libraries/protocol/pq_memo.cpp:33` uses `"BTS-PQ-MEMO/v1"` as context for `SHA-384(shared_secret || context)[0:32]`. Python `bitsharesbase/pq/memo.py:51-61` uses `"BTS-PQ-memo-v1" + (b"-hybrid" if hybrid else b"-pq")` as info for `HKDF-SHA-384(ss_classical || ss_pq, info=context)`.
+    - Two different constructions:
+        * C++: Simple SHA-384(shared_secret || "BTS-PQ-MEMO/v1"), no key binding, no hybrid combiner (only ss_pq, no ss_classical).
+        * Python: HKDF-SHA-384(ss_classical || ss_pq, info="BTS-PQ-memo-v1"+hybrid/pq), binds both keys and ciphertext, supports hybrid mode.
+    - Impact: C++ and Python PQ memos are NOT interoperable. A memo encrypted by Python cannot be decrypted by C++ and vice versa. Different context strings AND different KDF constructions.
+    - Next step: Choose one construction (preferably Python's HKDF-SHA-384 with key binding per BSIP-139/Spec §3.2 S-5 and §5.2), update C++ to match, add the context string to Spec Appendix F.4, and add cross-repo memo round-trip tests.
+    - Tags: frontier|crypto|bug|consensus|cross-repo|memo|needs-human
+
+[ ] FIXME-ses-20261211-000117 PQ key_id computation mismatch: pq_key_id() vs pq_public_key_type::key_id()
+    - Context: C++ `libraries/protocol/pq_memo.cpp:137-139` `pq_key_id()` computes `fc::sha256::hash(public_key_bytes)` - SHA-256 of raw bytes only, no tag byte. C++ `libraries/protocol/pq_key.cpp:45-52` `pq_public_key_type::key_id()` computes `SHA-256(tag || data)` - includes tag byte. Spec F.1 says `key_id()` returns `SHA-256(tag || data)`.
+    - Impact: `pq_memo.cpp` uses the wrong key_id computation (missing tag byte). Key IDs computed by pq_memo.cpp won't match key_ids computed by pq_key.cpp for the same PQ key. This breaks key_ref matching in signature verification and memo envelope key references.
+    - Next step: Update `pq_memo.cpp:pq_key_id()` to use `SHA-256(tag || data)` matching `pq_public_key_type::key_id()`. Or better, have pq_memo.cpp call `pq_public_key_type::key_id()` directly.
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000118 C++ pq_memo_encrypt takes classical secp256k1 key, not PQ key (architectural)
+    - Context: C++ `libraries/protocol/pq_memo.cpp:15-18` `pq_memo_encrypt()` takes `const fc::ecc::public_key& sender_pq_key` - a classical secp256k1 public key, not a `pq_public_key_type`. The parameter name says "pq_key" but the type is classical ECC.
+    - Impact: PQ memo sender identification uses classical key bytes instead of PQ key bytes. The sender_key_id in the memo envelope is computed from classical key bytes, not PQ key bytes. This is architecturally wrong for PQ memos where the sender should be identified by their PQ key.
+    - Next step: Change `pq_memo_encrypt()` to take `const pq_public_key_type& sender_pq_key` instead of `const fc::ecc::public_key&`. Update all call sites. Compute sender_key_id from PQ key_id() (which includes tag byte).
+    - Tags: frontier|crypto|bug|architecture|needs-human
+
+[ ] FIXME-ses-20261211-000119 Spec Appendix F.4 missing memo context string
+    - Context: Python `bitsharesbase/pq/memo.py:56` uses `b"BTS-PQ-memo-v1" + (b"-hybrid" if hybrid else b"-pq")`. C++ `pq_memo.cpp:33` uses `"BTS-PQ-MEMO/v1"`. Spec Appendix F.4 (Domain separation strings) lists neither string.
+    - Impact: Undocumented domain separation strings. Cross-repo memo interop depends on these strings matching exactly; if they don't, PQ memos will fail to decrypt across implementations.
+    - Next step: Add memo context strings to Spec Appendix F.4. Ensure C++ and Python implementations use the same string (per finding #000116).
+    - Tags: deferred|cross-repo|documentation|needs-verification
+
+[ ] FIXME-ses-20261211-000120 PQ memo wire format mismatch: C++ envelope vs Python payload (CRITICAL - cross-repo interop)
+    - Context: C++ `libraries/protocol/include/graphene/protocol/pq_memo.hpp:18` wire layout: `version(1) || recipient_key_id(32) || sender_key_id(32) || KEM_ct(1568) || nonce(12) || AEAD_ct(var)`. Python `bitsharesbase/pq/memo.py:114-120` wire layout: `version(1) || sender_ek(1568) || KEM_ct(1568) || nonce(12) || ct+tag(var)`.
+    - Two completely different wire formats:
+        * C++: Key IDs (32B each) but NO sender ephemeral key
+        * Python: Sender ephemeral key (1568B) but NO key IDs
+    - BSIP-139 Section "Post-Hard-Fork PQ Memo Format (S-5)" matches Python: `version || sender ephemeral ML-KEM-1024 key || ML-KEM-1024 ciphertext || AES-GCM nonce || ciphertext + tag`.
+    - Impact: C++ and Python PQ memos use different wire formats. A memo encrypted by Python cannot be decrypted by C++ and vice versa. BSIP-139 matches Python but not C++.
+    - Next step: Choose one wire format (preferably Python's per BSIP-139), update C++ `pq_memo_envelope` and `pq_memo_encrypt`/`pq_memo_decrypt` to match, ensure `memo_data.pq_ciphertext` serializes the correct format, add cross-repo memo round-trip tests.
+    - Tags: frontier|crypto|bug|consensus|cross-repo|memo|needs-human
+
+[x] FIXME-ses-20261211-000110 BSIP-144 recovery path contradicts Spec v2.0 §4.11 (classical proof of possession) — RESOLVED 2026-12-11 @build-session-20261211-000110
+    - Context: BSIP-144 Section "Freeze/Recovery Policy" described recovery via "signed legacy message verified by arbitration/committee path" and "Brainkey presented out-of-band through support channels". Spec v2.0 §4.11 states: "Recovery MUST NOT rest on classical proof of possession. The deadline binds whether or not the owner acted. Post-deadline recovery evidence must be unrelated to the broken scheme."
+    - Impact: BSIP-144's recovery mechanism relied on classical secp256k1 signatures (proof of possession) which the spec explicitly forbids. This was a direct contradiction between a BSIP and the merged spec.
+    - Resolution: Rewrote the BSIP-144 "Freeze and recovery policy" section. Recovery now uses PQ-bound mechanisms only (PQ recovery key, guardian multisig threshold, vault with time locks). Classical proof of possession is explicitly excluded per spec §4.11. The deadline binds whether or not the owner acted. Post-deadline recovery evidence is unrelated to the broken scheme. Recovery commitments use both hash families, concatenated and domain-separated per spec M.9.
+    - Tags: resolved|governance|bug|spec-vs-bsip|documentation
 
 [ ] FIXME-ses-20261209-153001 chain_test cannot run new migration-ladder tests due to pre-existing link error
     - Context: chain_test fails to link on `undefined reference to fc::from_variant(fc::variant const&, std::shared_ptr<graphene::protocol::fee_schedule const>&, unsigned int)` in wallet_voting.cpp (FIXME-ses-20261209-140000). This is pre-existing, unrelated to Task 5.1 changes.

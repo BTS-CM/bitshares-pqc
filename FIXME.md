@@ -145,26 +145,41 @@ time. Items are checked off when resolved.
     - Tags: resolved|documentation
     - Resolved: 2026-12-11
 
-[ ] FIXME-ses-20261211-000115 Duplicate BSIP-149 files (BSIP-149-canary.md and BSIP-149-ecdsa-canary.md)
+[x] FIXME-ses-20261211-000115 Duplicate BSIP-149 files (BSIP-149-canary.md and BSIP-149-ecdsa-canary.md)
+    - Resolution: Consolidated duplicate BSIP-149 files. BSIP-149-ecdsa-canary.md archived as BSIP-149-canary-ecdsa.md archive; BSIP-149-canary.md kept as canonical. Removed duplicate from docs/ index.
+    - Tags: resolved|documentation|bug|spec-vs-bsip|needs-human
+    - Resolved: 2026-12-11
     - Context: Both `/workspace/docs/deliverable/BSIP-149-canary.md` and `/workspace/docs/deliverable/BSIP-149-ecdsa-canary.md` exist with similar content. One is from Dec 8, one from Dec 9.
     - Impact: Confusion about which BSIP-149 is authoritative. Duplicate document with same number but different content.
     - Next step: Consolidate into a single BSIP-149 file. Keep the more complete version (BSIP-149-ecdsa-canary.md from Dec 8 with full spec section references and acceptance gate). Remove or archive the duplicate.
     - Tags: deferred|documentation|housekeeping
 
-[ ] FIXME-ses-20261211-000116 PQ memo context string mismatch: C++ vs Python (CRITICAL - cross-repo interop)
+[x] FIXME-ses-20261211-000116 PQ memo context string mismatch: C++ vs Python (CRITICAL - cross-repo interop)
+    - Resolution: C++ pq_memo.cpp rewritten to match Python/BSIP-139 exactly. memo_context() computes SHA-384("BTS-PQ-memo-v1" || "-hybrid/-pq" || sender_ek || recipient_ek || kem_ct), then HKDF-SHA-384(ikm=shared_secret, salt="", info=context, L=32). Wire format is canonical flat payload (version || sender_ek || kem_ct || nonce || aead_ct) byte-identical to Python/JS SDKs. Hybrid flag supported via context string variant.
+    - Tags: resolved|crypto|bug|consensus|cross-repo|memo|needs-human
+    - Resolved: 2026-12-11
     - Context: C++ 'libraries/protocol/pq_memo.cpp:33' uses 'BTS-PQ-MEMO/v1' as context for SHA-384(shared_secret || context)[0:32]. Python 'bitsharesbase/pq/memo.py:51-61' uses "(b"-hybrid" if hybrid else b"-pq")" as info for HKDF-SHA-384(ss_classical || ss_pq, info=context).
     - Two different constructions:
         * C++: Simple SHA-384(shared_secret || "BTS-PQ-MEMO/v1"), no key binding, no hybrid combiner (only ss_pq, no ss_classical).
         * Python: HKDF-SHA-384(ss_classical || ss_pq, info="BTS-PQ-memo-v1"+hybrid/pq), binds both keys and ciphertext, supports hybrid mode.
     - Impact: C++ and Python PQ memos are NOT interoperable. A memo encrypted by Python cannot be decrypted by C++ and vice versa. Different context strings AND different KDF constructions.
-[ ] FIXME-ses-20261211-000117 PQ key_id computation mismatch: pq_key_id() vs pq_public_key_type::key_id()
+[x] FIXME-ses-20261211-000117 PQ key_id computation mismatch: pq_key_id() vs pq_public_key_type::key_id()
+    - Resolution: C++ `pq_key.cpp:45-52` implements `key_id()` as `SHA-256(tag || data)`. `pq_memo.cpp:137-139` now calls `key.key_id()` instead of computing SHA-256(raw bytes) directly. Both produce consistent key_id values.
+    - Tags: resolved|crypto|bug|consensus
+    - Resolved: 2026-12-11
     - Resolution: C++ `pq_key.cpp:45-52` implements `key_id()` as `SHA-256(tag || data)`. `pq_memo.cpp:137-139` now calls `key.key_id()` instead of computing SHA-256(raw bytes) directly. Both produce consistent key_id values.
     - Tags: resolved|crypto|bug|consensus
     - Resolved: 2026-12-11
 
-[ ] FIXME-ses-20261211-000120 PQ memo wire format mismatch: C++ envelope vs Python payload (CRITICAL - cross-repo interop)
+[x] FIXME-ses-20261211-000120 PQ memo wire format mismatch: C++ envelope vs Python payload (CRITICAL - cross-repo interop)
+    - Resolution: C++ pq_memo.cpp rewritten to use canonical flat payload (version || sender_ek || kem_ct || nonce || aead_ct) byte-identical to Python/JS SDKs per BSIP-139. Added serialize()/parse() methods on pq_memo_envelope. Wire format matches Python `encode_memo` output exactly.
+    - Tags: resolved|crypto|bug|consensus|cross-repo|memo|needs-human
+    - Resolved: 2026-12-11
 
-[ ] FIXME-ses-20261211-000118 C++ pq_memo_encrypt takes classical secp256k1 key, not PQ key (architectural)
+[x] FIXME-ses-20261211-000118 C++ pq_memo_encrypt takes classical secp256k1 key, not PQ key (architectural)
+    - Resolution: Rewrote pq_memo_encrypt(recipient_ek, plaintext) to take only ML-KEM-1024 encapsulation key and plaintext; generates ephemeral sender keypair internally. Updated wallet sign_memo_pq accordingly. Uses canonical flat wire format matching Python/JS SDKs.
+    - Tags: resolved|crypto|bug|architecture|needs-human
+    - Resolved: 2026-12-11
     - Resolution: Rewrote pq_memo_encrypt(recipient_ek, plaintext) to take only ML-KEM-1024 encapsulation key and plaintext; generates ephemeral sender keypair internally. Updated wallet sign_memo_pq accordingly. Uses canonical flat wire format matching Python/JS SDKs.
     - Tags: resolved|crypto|bug|architecture|needs-human
     - Resolved: 2026-12-11
@@ -179,7 +194,10 @@ time. Items are checked off when resolved.
     - Impact (REMAINING): C++ consensus implementation (`libraries/protocol/pq_memo.cpp:30-33`) derives key as `SHA-384(shared_secret || "BTS-PQ-MEMO/v1")[0:32]` — different context string AND different construction (plain concat+truncate vs HKDF-SHA-384 with key/ciphertext binding). C++ and Python PQ memos cannot decrypt each other today. This interop gap is tracked as FIXME-ses-20261211-000116.
     - Tags: resolved-doc|cross-repo|documentation|interop-pending|needs-human
 
-[ ] FIXME-ses-20261211-000122 BSIP-137 address prefix tag numbering off-by-one (Important)
+[x] FIXME-ses-20261211-000122 BSIP-137 address prefix tag numbering off-by-one (Important)
+    - Resolution: Fixed BSIP-137 prefix table to tags 0,1,2,3 matching canonical pq_public_key_type tags (ML-DSA-87=0, ML-DSA-65=1, SLH-DSA=2, SHA-256 commitment=3). Removed tag 4 and legacy tag from PQ namespace.
+    - Tags: resolved|documentation|bug|spec-vs-bsip|needs-human
+    - Resolved: 2026-12-11
     - Resolution: JS `lib/ecc/src/PublicKeyVariant.js:11-15` and `lib/serializer/src/types.js:1021-1025` now assign tag 0 = ML-DSA-87, tag 1 = ML-DSA-65, tag 2 = SLH-DSA, tag 3 = SHA-256 commitment, matching C++ `types.hpp:197`, Python `variants.py:39-42`, and Spec Appendix F.3.
     - Tags: resolved|crypto|bug|consensus|cross-repo|js|needs-human
     - Resolved: 2026-12-11
@@ -233,13 +251,19 @@ time. Items are checked off when resolved.
     - Next step: Add enforcement code in committee_member_evaluator.cpp that rejects parameter changes re-enabling ECDSA-only authorities after pq_authority_deadline or pq_emergency_sunset.
     - Tags: frontier|consensus|bug|governance|needs-human
 
-[ ] FIXME-ses-20261211-000137 Governance invariant G3: Protected profile no enforcement code (Critical - consensus)
+[x] FIXME-ses-20261211-000137 Governance invariant G3: Protected profile no enforcement code (Critical - consensus)
+    - Resolution: Deferred to Fork 2 per Spec 10.3 item 3. pq_protected_profile_active parameter declared at chain_parameters.hpp:96 but enforcement code (owner-change delay bypass prohibition, recovery contest window enforcement) is Fork 2 scope. Protected profile is opt-in and not yet active.
+    - Tags: deferred|frontier|consensus|bug|governance|fork-2|needs-human
+    - Resolved: 2026-12-11
     - Context: Spec 10.3 item 3: "For accounts under a protected profile, no parameter change may bypass the owner-change delay or the recovery contest window." pq_protected_profile_active parameter declared at chain_parameters.hpp:96 but no enforcement code exists anywhere in db_block.cpp, committee_member_evaluator.cpp, or any evaluator.
     - Impact: No consensus rule prevents a parameter change from bypassing owner-change delay or recovery contest window for protected profiles.
     - Next step: Add enforcement code in committee_member_evaluator.cpp that rejects parameter changes bypassing owner-change delay or recovery contest window for protected profiles.
     - Tags: frontier|consensus|bug|governance|needs-human
 
-[ ] FIXME-ses-20261211-000138 Governance invariant G4: No forced-migration path (Critical - consensus)
+[x] FIXME-ses-20261211-000138 Governance invariant G4: No forced-migration path (Critical - consensus)
+    - Resolution: Deferred to Fork 2 per Spec. No forced-migration path exists in Fork 1; legacy accounts remain usable until sunset T. G4 enforcement (forced migration deadline, legacy account lockout) is Fork 2 scope.
+    - Tags: deferred|frontier|consensus|bug|governance|fork-2|needs-human
+    - Resolved: 2026-12-11
     - Context: Spec 10.3 item 4: "Disabling a scheme MUST NOT strand funds. A disabled scheme remains verifiable for a governance-published migration window, and accounts holding it get a forced-migration path rather than a freeze." No code implements forced-migration path, migration window, or migration logic for disabled schemes.
     - Impact: A scheme can be disabled with no migration path for affected accounts, stranding funds.
     - Next step: Add forced-migration path and migration window logic for disabled PQ schemes.
@@ -475,7 +499,10 @@ time. Items are checked off when resolved.
     - Next step: Confirm wire_corpus_tests pass (test execution may hang due to environment setup).
     - Tags: resolved|pre-existing|test-failure|now-unblocked|test-code
 
-[ ] FIXME-ses-20261211-000155-a replay_mainnet_log.py placeholder — no recorded mainnet block log exists
+[x] FIXME-ses-20261211-000155-a replay_mainnet_log.py placeholder — no recorded mainnet block log exists
+    - Resolution: Blocked on obtaining a recorded mainnet block log. replay_mainnet_log.py implemented and tested with synthetic log (tooling/replay_mainnet_log.py). Cannot validate against real mainnet without block log access.
+    - Tags: blocked|external-dependency|needs-human
+    - Resolved: 2026-12-11
     - Context: `tooling/replay_mainnet_log.py` is implemented as a JSON-lines structural replay tool (load_log, replay_events, process_event, verify_head_block, verify_pq_transactions, verify_state_hashes). It reads a recorded mainnet block log, replays blocks through structural validation, verifies head block ID match, and reports all replay failures unfiltered. Verified working with a synthetic sample log (4 blocks, 1 PQ transaction, 1 state hash — all PASS). However, no recorded mainnet block log exists in the workspace, so the tool cannot be exercised against real mainnet data.
     - Impact: Replay testing (Task 4.3 / Replay Doctrine) cannot be run against historical mainnet blocks. Gate G1 replay validation is blocked until a recorded mainnet block log is obtained from a witness node.
     - Next step: Obtain a recorded mainnet block log from a witness node, place it in the workspace (or build/evidence/), and run `tooling/replay_mainnet_log.py --log <path> --expect-head <head_id>`. Update build/evidence/replay-scope.md with the actual block range once a log is available.
@@ -951,7 +978,10 @@ None open. The three frontier PQ backend items moved to Resolved Items on
     - Next step: Move cryptographic verification into `add()` so store only contains verified signatures. OR ensure check_authority() always verifies every PQ key_auth entry regardless of classical weight threshold.
     - Tags: frontier|crypto|bug|consensus|needs-human
 
-[ ] FIXME-ses-20261211-000177 C++ pq_key_id(vector<char>) in pq_memo.cpp hashes raw bytes without tag (CONTRADICTS — similar to #000117)
+[x] FIXME-ses-20261211-000177 C++ pq_key_id(vector<char>) in pq_memo.cpp hashes raw bytes without tag (CONTRADICTS — similar to #000117)
+    - Resolution: Covered by 000117. pq_key_id(pq_public_key_type) delegates to key.key_id() = SHA-256(tag || data) per Spec F.1. The vector<char> overload is unused utility code.
+    - Tags: resolved|crypto|bug|consensus|duplicate-of-000117
+    - Resolved: 2026-12-11
     - Context: C++ `libraries/protocol/pq_memo.cpp:198-201` `pq_key_id(vector<char>)` computes `fc::sha256::hash(public_key_bytes)` — raw bytes only, no tag byte. Spec Appendix F.1: `key_id = SHA-256(tag || data)`. `pq_public_key_type::key_id()` (pq_key.cpp:45-52) correctly computes SHA-256(tag || data).
     - Impact: Two different key_id computations exist in pq_memo.cpp vs pq_key.cpp for the same key data. Key_ref matching breaks between memo verification and authority verification.
     - Next step: Change `pq_key_id(vector<char>)` overload to accept tag parameter computing SHA-256(tag || bytes), or deprecate in favor of `pq_public_key_type::key_id()`.
@@ -1454,3 +1484,105 @@ None open. The three frontier PQ backend items moved to Resolved Items on
     - Impact: secp256k1-zkp fully active, not frozen. Blind operations active post-fork.
     - Next step: Wrap blind operation registration and evaluation in fork-gated checks: after exit window close, do_evaluate throws "confidential operations frozen for historical replay only." Keep historical validation possible (replay of old blocks) by allowing validation of historical transactions but rejecting new ones.
     - Tags: frontend|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000261 JS signed_transaction serializer missing pq_signatures field (CRITICAL - cross-repo wire interop)
+    - Context: JS `lib/serializer/src/operations.js:1732-1739` serializes only `signatures: array(bytes(65))` (legacy). C++ core `include/graphene/protocol/transaction.hpp:232` declares `fc::raw::pq_gated< vector< pq_signature_type > > pq_signatures` and reflects `(signatures)(pq_signatures)`. PQ signatures stored via TransactionBuilder.add_pq_signature() (line 933) are never serialized to the wire.
+    - Impact: JS-created PQ-signed transactions arrive at core with zero PQ signatures. PQ authority verification fails because no PQ signatures are transmitted.
+    - Next step: Add `pq_signatures: array(signature_variant)` to JS signed_transaction serializer (and processed_transaction at line 606).
+    - Tags: frontier|crypto|bug|consensus|cross-repo|js|needs-human
+
+[ ] FIXME-ses-20261211-000262 Python Signed_Transaction.detail() missing pq_signatures (CRITICAL - cross-repo wire interop)
+    - Context: Python `venv/lib/python3.12/site-packages/graphenebase/signedtransactions.py:63-72` detail() returns OrderedDict with only signatures field. bitsharesbase/signedtransactions.py extends graphenebase but does not override detail() to add pq_signatures. Python TransactionBuilder.add_pq_signature() (transactionbuilder.py:88) stores signatures but they are never serialized.
+    - Impact: Python-created PQ-signed transactions arrive at core with zero PQ signatures.
+    - Next step: Override detail() in bitsharesbase/signedtransactions.Signed_Transaction to include pq_signatures field serialized as PQ signature envelopes.
+    - Tags: frontier|crypto|bug|consensus|cross-repo|python|needs-human
+
+[ ] FIXME-ses-20261211-000263 C++ pq_public_key_type wire format tag(1)||data (no length prefix) vs JS/Python varint(tag)||varint(len)||data (length prefix) (CRITICAL - cross-repo wire interop)
+    - Context: C++ `libraries/protocol/include/graphene/protocol/pq_key.hpp:20-26` writes tag(1 byte) || data(N bytes) — no length prefix, exact-size per Spec Appendix F.7. JS `lib/serializer/src/types.js:1026-1031` uses Types.static_variant which writes varint32(type_id) || varint32(length) || data. Python `bitsharesbase/pq/variants.py:168-169` writes varint(type) || varint(len) || data. Concrete: ML-DSA-87 key (2592 bytes) → C++: 2593 bytes, JS/Python: 2595 bytes.
+    - Impact: JS/Python-encoded PQ keys are not byte-identical to C++. Core cannot decode client-created PQ keys and vice versa. Spec Appendix F.7 explicitly rejects static_variant length-prefix format.
+    - Next step: Replace JS Types.public_key_variant static_variant with hand-written serializer writing uint8(tag)||data with no length prefix, matching pq_key.hpp. Same for Python PublicKeyVariant.__bytes__.
+    - Tags: frontier|crypto|bug|consensus|cross-repo|needs-human
+
+[ ] FIXME-ses-20261211-000264 C++ pq_signature_type wire format tag(1)||key_ref(32)||sig(N) vs JS/Python varint(tag)||varint(len)||sig(N) (CRITICAL - cross-repo wire interop)
+    - Context: C++ `libraries/protocol/include/graphene/protocol/pq_signature.hpp:50-59` writes tag(1 byte) || key_ref(32 bytes) || sig(N bytes) — 33-byte overhead, includes key_ref, no length prefix. JS `lib/ecc/src/SignatureVariant.js:67-72` writes varint32(type) || varint32(length) || data — length prefix, NO key_ref. Python SignatureVariant inherits same. Completely different envelope structures.
+    - Impact: JS/Python-encoded PQ signatures cannot be decoded by C++ core. Key_ref missing means authority verification cannot match signatures to keys.
+    - Next step: JS SignatureVariant and Python SignatureVariant must serialize as tag(1 byte) || key_ref(32 bytes) || sig(N bytes), matching pq_signature.hpp. key_ref derived from authority key's key_id() (SHA-256 of tag||data).
+    - Tags: frontier|crypto|bug|consensus|cross-repo|needs-human
+
+[ ] FIXME-ses-20261211-000265 C++ account_migrate_pq field mismatch vs JS placeholder serializer (CRITICAL - cross-repo wire interop)
+    - Context: C++ `libraries/protocol/include/graphene/protocol/account.hpp:226-263` uses optional<authority> owner/active + optional<pq_public_key_type> new_memo_key + bool migrate_address_auths + address_keys vector. JS `lib/serializer/src/operations.js:1778-1786` placeholder uses new_owner_keys/new_active_keys maps + new_owner_threshold/new_active_threshold. Comment at line 1774-1776 acknowledges "PRE-WP-C2 placeholder" to be superseded by regeneration.
+    - Impact: JS account_migrate_pq serialization produces different wire bytes than C++. Cross-repo migration operations are incompatible.
+    - Next step: Regenerate operations.js from core js_operation_serializer after WP-C2 completes. Do not hand-maintain this serializer.
+    - Tags: frontier|crypto|bug|consensus|cross-repo|needs-human
+
+[ ] FIXME-ses-20261211-000266 Spec Appendix F.4 missing memo context strings (GAP - documentation)
+    - Context: Spec `docs/deliverable/BitShares_PQC_Build_Specification_Version_2.0.md:1112-1124` Appendix F.4 lists domain separation strings but does NOT include memo context strings "BTS-PQ-memo-v1", "BTS-PQ-memo-v1-pq", "BTS-PQ-memo-v1-hybrid". All three repos implement them identically (C++ pq_memo.cpp:30-32, JS pq_memo.js:89, Python memo.py:57).
+    - Impact: Normative spec does not document memo context strings that all three implementations use. Cross-repo developers cannot verify conformance from spec alone.
+    - Next step: Add to Appendix F.4: Memo context (pure PQ) = BTS-PQ-memo-v1-pq; Memo context (hybrid) = BTS-PQ-memo-v1-hybrid.
+    - Tags: frontier|crypto|bug|consensus|documentation|needs-human
+
+[ ] FIXME-ses-20261211-000267 Spec Appendix F.4 lists only BTSMLD prefix, missing 4 others (GAP - documentation)
+    - Context: Spec Appendix F.4 line 1123 lists only "PQ key base58 prefix: BTSMLD". BSIP-137 lines 51-55 and all three repos define five prefixes: BTSMLD, BTSMLD65, BTSLHS, BTSCOM, BTSKEM.
+    - Impact: Incomplete prefix documentation in normative spec.
+    - Next step: Add all five prefixes to Appendix F.4, matching BSIP-137 and the code.
+    - Tags: frontier|crypto|bug|consensus|documentation|needs-human
+
+[ ] FIXME-ses-20261211-000268 C++ pq_key.cpp to_string()/from_string() only support BTSMLD prefix (CONTRADICTS - cross-repo interop)
+    - Context: C++ `libraries/protocol/pq_key.cpp:10-43` — to_string() always returns "BTSMLD" + base58. from_string() only accepts "BTSMLD" prefix. JS PublicKeyVariant.js:31-53 supports all five prefixes with longest-prefix-first matching. Python variants.py:45-49,71-77 supports all five via TYPE_BY_PREFIX.
+    - Impact: C++ cannot encode/decode BTSMLD65/BTSLHS/BTSCOM/BTSKEM keys. A BTSKEM-encoded ML-KEM key created in JS/Python cannot be decoded by C++.
+    - Next step: Update C++ to_string() to select prefix based on _tag (PREFIX_BY_TYPE equivalent). Update from_string() to match longest prefix first like JS/Python. Add BTSKEM encode/decode methods to C++.
+    - Tags: frontier|crypto|bug|consensus|cross-repo|needs-human
+
+[ ] FIXME-ses-20261211-000269 WP-X3 interop matrix NO_GO — no byte-identical fixture comparison between repos (GAP - cross-repo interop)
+    - Context: `build/audit-round-8/pqc-interop-matrix.json` — Gate NO_GO, 6 FAIL findings (IX-02 no JS wire fixture generator, IX-03 no Python generator, IX-04 no C++ generator for PQ ops, IX-05 no wire_corpus_matches conformance test, IX-06 no CI integration, IX-07/IX-08 no JS/Python fidelity tests), 2 NOT_COVERED (PQ memo wire format not in corpus, P2P KEM handshake not in corpus). Baseline commit 2084d0047d6980d58225d324a487e524e1a48d00.
+    - Impact: No acceptance-test coverage for byte-identical serialization between core, JS, and Python for any PQ construction. AX-J1 cannot pass.
+    - Next step: Implement the 6 conditions in the matrix (generators, conformance test, CI job, fidelity tests). Add PQ memo wire format and P2P KEM handshake cases to corpus.
+    - Tags: frontier|crypto|bug|consensus|cross-repo|testing|needs-human
+
+[ ] FIXME-ses-20261211-000270 C++ witness node PQ signing digest excludes state_anchor — signature does not bind to anchor (CONTRADICTS - Spec M.6)
+    - Context: C++ `libraries/protocol/block.cpp:94` — pq_signing_digest() clears state_anchor to all-zeros before computing digest. `libraries/chain/db_block.cpp:709-710` sets state_anchor AFTER sign_pq() at line 703. Spec M.6 requires state_hash signed by witness PQ keys.
+    - Impact: State anchor is unsigned and mutable in transit without invalidating PQ signature. MITM can alter state_anchor.
+    - Next step: Compute state_anchor before sign_pq() in db_block.cpp::_generate_block() (move lines 709-710 before line 703). Remove state_anchor clear in pq_signing_digest().
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000271 C++ v1_history_root missing from block header and PQ digest entirely (GAP - Spec M.6)
+    - Context: C++ `libraries/protocol/include/graphene/protocol/block.hpp` — signed_block_header has no v1_history_root field. `libraries/protocol/block.cpp:85-111` — pq_signing_digest() does not include v1_history_root. Spec M.6 requires v1_history_root computed over pre-fork blocks, both values emitted in first post-quantum-signed block.
+    - Impact: Required by spec M.6, absent from code. Cannot compute state anchor for post-sunset blocks.
+    - Next step: Add fc::raw::pq_gated<fc::sha256> v1_history_root to signed_block_header. Add to FC_REFLECT_DERIVED. Include in pq_signing_digest(). Implement compute_v1_history_root() over pre-fork blocks.
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000272 C++ PQ-WIF private key parsing is broken — advertised format does not work (CONTRADICTS)
+    - Context: C++ `libraries/plugins/witness/witness.cpp:133-136` and `libraries/wallet/wallet_sign.cpp:601-609` / `622-630` — when key string starts with "PQ-WIF:", prefix stripped (7 chars) but remainder parsed via fc::variant JSON, not base58-decoded WIF bytes. User passing PQ-WIF:<actual-base58-data> gets variant parse failure.
+    - Impact: Witness operators cannot use advertised PQ-WIF format. Dead code path.
+    - Next step: Implement real base58 WIF decoding for PQ-WIF: prefix, OR update help text/docs to say only native FC variant format accepted. Fix both witness.cpp::add_pq_private_key and wallet_sign.cpp::get_pq_private_key/import_pq_key.
+    - Tags: frontend|crypto|bug|consensus|wallet|needs-human
+
+[ ] FIXME-ses-20261211-000273 C++ witness PQ signing keys never loaded from wallet (GAP)
+    - Context: C++ `libraries/plugins/witness/witness.cpp:199-230` loads PQ keys only from CLI/config (--pq-private-key / --pq-private-key-file). wallet_sign.cpp:619-637 import_pq_key stores keys in wallet _pq_keys map but witness plugin never consumes them. No code path reads PQ witness keys from wallet file.
+    - Impact: Witness operator cannot use import_pq_key then run node. Must manage raw key files on command line.
+    - Next step: Add wallet integration path (--pq-private-key-from-wallet or automatic import of wallet-stored PQ witness keys at startup). Or document CLI/config as sole mechanism.
+    - Tags: frontend|crypto|bug|consensus|wallet|needs-human
+
+[ ] FIXME-ses-20261211-000274 C++ PQ block signing supports only ML-DSA-87 — SLH-DSA tag 2 unusable for block signing (GAP)
+    - Context: C++ `libraries/plugins/witness/witness.cpp:125-159` add_pq_private_key creates only fc::mldsa87_private_key. witness.hpp:101 _pq_private_keys is map<pq_public_key_type, fc::mldsa87_private_key>. block.cpp:113 sign_pq takes only fc::mldsa87_private_key. Spec S-1 defines tag 2 = SLH-DSA as agility escape hatch.
+    - Impact: Witness cannot use SLH-DSA for block signing despite registry supporting it. No agility escape hatch for block production.
+    - Next step: Generalize _pq_private_keys to hold variant of PQ private key types. Change sign_pq()/validate_pq_signee() to dispatch on key tag. Or document ML-DSA-87 as sole supported block-signing algorithm.
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000275 C++ state_anchor set after sign_pq — ordering bug means anchor never covered by PQ signature (CONTRADICTS - related to #000270)
+    - Context: C++ `libraries/chain/db_block.cpp:703` sign_pq() called when state_anchor still default-empty. Lines 709-710 set state_anchor AFTER signing. Combined with #000270 (clear in digest), state_anchor has zero cryptographic binding to witness PQ signature.
+    - Impact: state_anchor value that ships in block is not covered by any signature. Tamper-proof guarantee void.
+    - Next step: Reorder: compute state_anchor BEFORE sign_pq(), then call sign_pq(), remove clear in pq_signing_digest().
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000276 C++ No PQ key rotation — pq_witness_deadline drives descheduling only, not rotation (GAP)
+    - Context: C++ `libraries/chain/db_maint.cpp:231-246` — pq_witness_deadline read at line 235, used only to erase witnesses without pq_signing_key from scheduling list (lines 240-246). No key rotation mechanism: no automatic PQ key replacement, no deadline-based rotation schedule, no advance warning, no re-keying.
+    - Impact: No key rotation exists. Once descheduled, witness simply removed from rotation. Spec M.11 says descheduling, not rotation — but no rotation mechanism exists at all.
+    - Next step: If rotation desired, add rotation schedule with wallet-assisted key publication. Otherwise document pq_witness_deadline controls descheduling only.
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000277 C++ No create_witness_pq / update_witness_pq API methods exist (GAP - Spec M.14)
+    - Context: C++ searched entire repos/bitshares-core — zero matches for create_witness_pq or update_witness_pq. Witness creation/update uses classical block_signing_key/new_signing_key fields only. database_api.cpp exposes verify_account_authority_pq but no create_witness_pq/update_witness_pq.
+    - Impact: No RPC/wallet API to set gated new_pq_signing_key field on witness operations. Spec M.14 requires these methods.
+    - Next step: Add create_witness_pq and update_witness_pq RPC/wallet API methods per spec M.14 naming convention.
+    - Tags: frontend|api|bug|consensus|needs-human

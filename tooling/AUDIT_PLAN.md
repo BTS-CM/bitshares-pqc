@@ -29,7 +29,7 @@ This document is the master audit plan for the BitShares PQC hard fork build. It
 | 11 | `cross-branch-merge-audit` | Variant-type merge invariants | ⬜ |
 | 12 | `code-elegance-audit` | Hacky solutions — reinvented wheels, missing abstractions, dependency misuse | ⬜ |
 
-### PQC-Specific Skills (12 new skills for BTS-PQ-1-A3)
+### PQC-Specific Skills (13 new skills for BTS-PQ-1-A3)
 
 | # | Skill | Scope | Status |
 |---|-------|-------|--------|
@@ -46,6 +46,7 @@ This document is the master audit plan for the BitShares PQC hard fork build. It
 | 22 | `pqc-brainkey-derivation` | HKDF-SHA-384 brainkey derivation (Section 3.3) | ⬜ |
 | 23 | `pqc-fee-economics` | BSIP-142 fee schedule & state bloat (Section 4) | ⬜ |
 | 24 | `pqc-key-backup-recovery-audit` | Key backup and recovery (brainkey as recovery root) | ⬜ |
+| 25 | `deliverable-alignment-audit` | Cross-cutting: spec v2.0, BSIPs, papers vs code across all repos | ⬜ |
 
 ### Remaining Skills (general purpose)
 
@@ -141,8 +142,9 @@ The audit follows the build topology from the spec and plan: process/governance 
 | 5.2 | `pqc-python-sdk-audit` | python-bitshares same five surfaces | 4.2 | AX-RP |
 | 5.3 | `replay-soak-audit` | Recorded mainnet log replays to expected head | 4.3 | AX-R23 |
 | 5.4 | `bsip-readiness-review` | BSIPs 137-153 carry merged positions, vectors, criteria | 4.4 | AX-RD |
+| 5.5 | `deliverable-alignment-audit` | Deliverable (spec v2.0, BSIPs, papers) vs code alignment across all repos | 4.4 | AX-R3, AX-R8, AX-R9, AX-R11, AX-R13, AX-RJ, AX-RP, AX-RD |
 
-**Gate 5 exit:** Both SDKs reproduce corpus byte-for-byte; replay green with coverage statement; BSIP package complete.
+**Gate 5 exit:** Both SDKs reproduce corpus byte-for-byte; replay green with coverage statement; BSIP package complete; no deliverable-to-code mismatches at Critical/Important severity.
 
 ### Round 6: Threat Model & Formal Verification (Phase 5 + continuous)
 
@@ -184,7 +186,7 @@ The audit follows the build topology from the spec and plan: process/governance 
 | WP-P0..P4 | py/pq* | 4.2 | `pqc-python-sdk-audit`, `pqc-wallet-v2-audit`, `pqc-brainkey-derivation` | AX-RP |
 | WP-X1 | x/cbom | 4.5 | `pqc-cbom-inventory` | AX-R20 |
 | WP-X2 | x/bsips | 4.4, 5.4 | `bsip-readiness-review` | AX-RD |
-| WP-X3 | x/interop | 1.7, 4.1, 4.2 | `pqc-interop-matrix` | AX-R3, AX-RJ, AX-RP |
+| WP-X3 | x/interop | 1.7, 4.1, 4.2 | `pqc-interop-matrix`, `deliverable-alignment-audit` | AX-R3, AX-RJ, AX-RP |
 | WP-X4 | x/testnet | 4.3 | `replay-soak-audit` | AX-R23 |
 
 **Cross-cutting (all WPs):** `code-elegance-audit` — runs in Round 0 (preflight) and Round 6 (continuous) on all new/changed code across all repos.

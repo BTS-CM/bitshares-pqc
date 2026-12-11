@@ -41,6 +41,7 @@ Contents
 27Appendix C. BSIP Cross-Reference
 27Appendix D. Verified Economics Computations
 28Appendix E. References
+30Appendix F. Domain separation strings
 
 
 ## Page 3
@@ -1280,4 +1281,47 @@ bitsharesjs-ws, python-bitshares (v0.7.1, May 2022), python-graphenelib; BitShar
 release notes.
 11. BitShares improvement proposals referenced: BSIP-0051 (confidential transactions), BSIP-44/64 (HTLC);
 graphene P2P documentation.
+
+
+## Page 30
+
+BitShares Post-Quantum Migration - Build Specification BTS-PQ-1
+Revision 1.0 - December 2026 30
+Appendix F. Domain separation strings
+
+F.4 Memo context strings (PQ memos, BSIP-139)
+
+The PQ memo module derives its AES-256-GCM key from the ML-KEM-1024 shared secret via HKDF-SHA-384 with an
+explicit domain-separation context string bound into the HKDF ``info`` parameter. The context string prevents
+key-unknown-key-share and re-encapsulation attacks by binding both public keys and the ciphertext into the
+derivation input.
+
+Canonical context strings (ASCII bytes):
+
+| Context | String | Use |
+|---------|--------|-----|
+| Memo envelope base | ``BTS-PQ-memo-v1`` | Base domain-separation prefix for all PQ memo key derivation |
+| Hybrid memo | ``BTS-PQ-memo-v1-hybrid`` | Hybrid-transition-window memos (classical ECDH + ML-KEM-1024 combiner) |
+| Pure PQ memo | ``BTS-PQ-memo-v1-pq`` | Post-sunset-T pure PQ memos (ML-KEM-1024 only) |
+
+Python reference (``repos/python-bitshares/bitsharesbase/pq/memo.py``, function ``_context``, lines 51-61):
+
+    h = hashlib.sha384()
+    h.update(b"BTS-PQ-memo-v1" + (b"-hybrid" if hybrid else b"-pq"))
+    h.update(sender_ek)
+    h.update(recipient_ek)
+    h.update(ciphertext)
+    return h.digest()
+
+The resulting digest is the HKDF ``info`` input:
+``backend.hkdf_sha384(ikm=shared_secret, salt=b"", info=context, length=32)``.
+
+Interop note: the C++ consensus implementation
+(``repos/bitshares-core/libraries/protocol/pq_memo.cpp``, lines 30-33 and 95-98) derives the key as
+``SHA-384(shared_secret || "BTS-PQ-MEMO/v1")[0:32]``, using a different context string (``BTS-PQ-MEMO/v1``)
+and a different construction (plain concatenation plus truncation vs. HKDF-SHA-384 with sender/recipient key
+and ciphertext binding). C++ and Python PQ memos therefore cannot decrypt each other today. Aligning the C++
+context string and KDF construction to this appendix is required before cross-client memo interop is claimed;
+this mismatch is tracked as FIXME-ses-20261211-000107 and must be resolved before any PQ memo interop claim is
+made.
 

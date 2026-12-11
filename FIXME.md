@@ -229,11 +229,59 @@ time. Items are checked off when resolved.
     - Next step: Change `enc.write(domain, 16)` to `enc.write(domain, 15)` in block.cpp:92 and block.cpp:114. Or update spec to acknowledge the NUL byte.
     - Tags: minor|documentation|bug|needs-human
 
-[ ] FIXME-ses-20261211-000125 Neither memo implementation combines classical ECDH leg (Minor/contextual)
-    - Context: Spec Section 5.2 requires `HKDF-SHA-384(ss_classical || ss_pq, info=context)` during hybrid window. Python `memo.py:105-108` calls only `be.mlkem_encapsulate(recipient_ek)` returning a single PQ shared secret. C++ `pq_memo.cpp` likewise uses only ML-KEM shared secret. No classical ECDH shared secret is combined.
-    - Impact: Neither implementation implements the hybrid combiner in the memo path, contradicting spec Section 5.2. This is a missing feature, not an interop break (both implementations are equally incomplete).
-    - Next step: Add classical ECDH shared secret combination to both C++ and Python memo encryption paths per spec Section 5.2.
-    - Tags: minor|feature|bug|needs-human
+[ ] FIXME-ses-20261211-000134 Python/JS missing domain-separated salt prefixes (Major)
+    - Context: Spec §7.2 requires BTS-PQ-LIGHT/v1/ || account and BTS-PQ-HIGH/v1/ || account salts. Python kdf.py new_salt() returns 16 random bytes via os.urandom(). JS argon2id.js newSalt() returns 16 random bytes via crypto.randomFillSync. No account name mixed into the salt. No domain-separation prefixes.
+    - Impact: Python and JS wallets use random salts not bound to account names, violating spec Section 7.2 domain separation requirement.
+    - Next step: Add account-bound domain-separated salt prefixes to Python kdf.py and JS argon2id.js.
+    - Tags: frontier|crypto|bug|consensus|cross-repo|needs-human
+
+[ ] FIXME-ses-20261211-000135 Governance invariant G1: disabled_pq_schemes doesn't OR with current state (Critical - consensus)
+    - Context: committee_member_evaluator.cpp:103-111 checks `if ((disabled & all_pq_schemes) == all_pq_schemes)` where `disabled` is only the proposed value, not `current_disabled | proposed_disabled`. If schemes 1,2,3 are already disabled (current = 0x0E) and a vote proposes disabling scheme 0 (disabled = 0x01), the check `(0x01 & 0x0F) == 0x0F` is false, so the change is accepted — but the cumulative result disables all schemes.
+    - Impact: A committee vote can disable the last remaining PQ family by splitting the disable across multiple votes, violating the consensus-enforced invariant.
+    - Next step: Change the check to compute `current_disabled | proposed_disabled` and reject if the result covers all approved PQ families.
+    - Tags: frontier|consensus|bug|governance|needs-human
+
+[ ] FIXME-ses-20261211-000136 Governance invariant G2: No post-sunset ECDSA re-enable prohibition (Critical - consensus)
+    - Context: Spec 10.3 item 2: "After sunset T, no parameter change or vote may re-enable an authority satisfiable by ECDSA alone." C++ code has no enforcement code in committee_member_evaluator.cpp or anywhere else. pq_authority_deadline parameter declared at chain_parameters.hpp:94 but never read or enforced.
+    - Impact: After sunset T, a committee vote can re-enable ECDSA-only authorities, undermining the legacy sunset.
+    - Next step: Add enforcement code in committee_member_evaluator.cpp that rejects parameter changes re-enabling ECDSA-only authorities after pq_authority_deadline or pq_emergency_sunset.
+    - Tags: frontier|consensus|bug|governance|needs-human
+
+[ ] FIXME-ses-20261211-000137 Governance invariant G3: Protected profile no enforcement code (Critical - consensus)
+    - Context: Spec 10.3 item 3: "For accounts under a protected profile, no parameter change may bypass the owner-change delay or the recovery contest window." pq_protected_profile_active parameter declared at chain_parameters.hpp:96 but no enforcement code exists anywhere in db_block.cpp, committee_member_evaluator.cpp, or any evaluator.
+    - Impact: No consensus rule prevents a parameter change from bypassing owner-change delay or recovery contest window for protected profiles.
+    - Next step: Add enforcement code in committee_member_evaluator.cpp that rejects parameter changes bypassing owner-change delay or recovery contest window for protected profiles.
+    - Tags: frontier|consensus|bug|governance|needs-human
+
+[ ] FIXME-ses-20261211-000138 Governance invariant G4: No forced-migration path (Critical - consensus)
+    - Context: Spec 10.3 item 4: "Disabling a scheme MUST NOT strand funds. A disabled scheme remains verifiable for a governance-published migration window, and accounts holding it get a forced-migration path rather than a freeze." No code implements forced-migration path, migration window, or migration logic for disabled schemes.
+    - Impact: A scheme can be disabled with no migration path for affected accounts, stranding funds.
+    - Next step: Add forced-migration path and migration window logic for disabled PQ schemes.
+    - Tags: frontier|consensus|bug|governance|needs-human
+
+[ ] FIXME-ses-20261211-000139 P2P bidirectional KEM broken: initiator never decapsulates responder ciphertext (Critical - consensus)
+    - Context: node.cpp:1741-1786 (responder side) encapsulates to initiator's key and stores shared secret as pq_session_secret, places ciphertext in conn_accepted.kem_ct_to_initiator. node.cpp:2006-2086 (initiator side) never decapsulates the responder's ciphertext; instead re-encapsulates to responder's key, creating a new unshared secret.
+    - Impact: The two peers derive different session keys. The responder knows only its R2I secret; the initiator knows only a freshly-generated (unshared) I2R secret. P2P encrypted communication between PQ-enabled peers fails.
+    - Next step: In on_connection_accepted_message (initiator side), decapsulate the responder's conn_accepted.kem_ct_to_initiator using the initiator's ML-KEM decapsulation key to derive the R2I shared secret, instead of re-encapsulating.
+    - Tags: frontier|crypto|bug|consensus|p2p|needs-human
+
+[ ] FIXME-ses-20261211-000140 P2P canonical ordering by secret bytes not public key (Important)
+    - Context: hybrid.cpp:186-198 orders shared secrets by comparing ss_i2r <= ss_r2i (secret bytes), not by public key bytes. Spec requires ordering by peer public key bytes so the canonical order is stable and independent of shared secret values. The function signature doesn't even accept public keys as input.
+    - Impact: Two peers could derive different session keys if shared secret byte ordering differs between them (though unlikely since both see same two byte strings). More importantly, the order is not canonical per spec — it depends on ephemeral shared secret values rather than stable public key identities.
+    - Next step: Change derive_p2p_session_key to accept both peers' public keys and order by public key bytes, not shared secret bytes.
+    - Tags: frontier|crypto|bug|consensus|p2p|needs-human
+
+[ ] FIXME-ses-20261211-000141 P2P no transcript-signed downgrade protection (Critical - consensus)
+    - Context: Spec 7.1 requires ML-DSA signatures over the handshake transcript for downgrade protection. node.cpp:1593-1621 only has classical secp256k1 signed_shared_secret signing the ECDH shared secret, not the full transcript. node.cpp:2049-2055 computes a transcript hash but no ML-DSA signature is created or verified over it.
+    - Impact: An active network attacker can strip or modify PQ negotiation fields without detection — no downgrade protection exists. A MITM can downgrade PQ nodes to classical-only or modify handshake parameters.
+    - Next step: Add ML-DSA signature over the full handshake transcript (hello + connection_accepted) bound to each node's PQ identity key, and verify it on both sides.
+    - Tags: frontier|crypto|bug|consensus|p2p|needs-human
+
+[ ] FIXME-ses-20261211-000142 C++ verify_account_authority not PQ-aware (Critical - client conformance)
+    - Context: Spec Section 13.1 requires verify_account_authority accepting PQ keys. C++ database_api.cpp:2646 has verify_account_authority but takes legacy public_key_type (secp256k1), not pq_public_key_type. JS and Python SDKs have no equivalent method at all.
+    - Impact: Client libraries cannot verify PQ authorities. Exchanges cannot check whether an account's authority is satisfied by PQ keys.
+    - Next step: Add PQ-aware verify_account_authority overload in C++ core accepting pq_public_key_type, and implement in JS and Python SDKs per Spec v2.0 Section 13.1.
+    - Tags: frontier|api|bug|consensus|cross-repo|needs-human
 
 [ ] FIXME-ses-20261211-000126 JS/Python client library missing most PQ-aware API surfaces (Critical - client conformance)
     - Context: Spec v2.0 Sections 4.14 and 13.1 require these SDK surfaces: getProtectionStatus(), getSchemeStatus(), getAnchorStatus(), getRequiredSignaturesPQ(), getPotentialSignaturesPQ(), verifyAccountAuthority (PQ-aware), create_witness_pq(), update_witness_pq(), import_key PQ memo-key import. Only add_pq_signature() exists in JS and Python (not C++ core).

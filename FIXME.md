@@ -42,9 +42,9 @@ time. Items are checked off when resolved.
     - Tags: deferred|needs-human|test-code
 
 [x] FIXME-ses-20261210-143000 Supply chain: LMS/ML-DSA dual release signing - ML-DSA implemented via liboqs-python
-    - Context: `tooling/release_sign.py` now has working LMS signing via pyhsslms (HSS/LMS with SHA-256, stateful key management) AND ML-DSA-87 signing via liboqs-python (FIPS 204 ML-DSA-87).
-    - Resolution: Integrated liboqs-python ML-DSA-87 for signing and verification. Both LMS and ML-DSA-87 signatures are now generated and verified correctly in dual signature format.
-    - Verification: `release_sign.py --verify` correctly validates both LMS and ML-DSA-87 signatures.
+    - Context: `tooling/release_sign.py` had placeholder implementations for LMS and ML-DSA-87 signing that raised NotImplementedError / returned placeholder bytes when pyhsslms and liboqs-python were unavailable.
+    - Resolution: Installed pyhsslms (HSS/LMS SHA-256/192 with stateful key management) and liboqs-python (FIPS 204 ML-DSA-87). `tooling/release_sign.py` now performs real LMS signing via `pyhsslms.HssLmsPrivateKey.sign()` with state persistence, and real ML-DSA-87 signing via `oqs.Signature("ML-DSA-87").sign()`. Created `tooling/verify_release.py` for standalone dual-signature verification.
+    - Verification: Signed `tooling/release_sign.py` with both keys; `release_sign.py --verify` and `verify_release.py` both report `dual_valid: true` with `lms_verified: true` and `mldsa87_verified: true`. Tampered artifact correctly fails (exit 1).
     - Tags: resolved|supply-chain
 
 [ ] FIXME-ses-20261210-153000 P2P node tests have pre-existing thread assertion failures
@@ -54,9 +54,9 @@ time. Items are checked off when resolved.
     - Tags: pre-existing|test-failure|p2p|needs-investigation
 
 [x] FIXME-ses-20261210-153001 ML-DSA-87 dual verification fails (placeholder)
-    - Context: `release_sign.py` verify_artifact reports dual_valid=false because mldsa87_verified=false (ML-DSA is placeholder).
-    - Resolution: Implemented ML-DSA-87 backend via liboqs-python. Both LMS and ML-DSA-87 signatures now verify correctly in dual signature format.
-    - Verification: `release_sign.py --verify` correctly validates both LMS and ML-DSA-87 signatures, dual_valid=true.
+    - Context: `release_sign.py` verify_artifact reported dual_valid=false because mldsa87_verified=false (ML-DSA was placeholder). `tooling/verify_release.py` did not exist.
+    - Resolution: Implemented ML-DSA-87 backend via liboqs-python in `release_sign.py` (sign + verify). Created `tooling/verify_release.py` implementing dual signature verification for both LMS (pyhsslms) and ML-DSA-87 (liboqs-python), with digest binding checks (SHA-256 + SHA-384) and fail-closed exit behavior.
+    - Verification: `release_sign.py --verify` and `verify_release.py` both validate both signatures, dual_valid=true. Tampered artifact correctly fails with exit code 1.
     - Tags: resolved|supply-chain|ml-dsa
 
 [ ] FIXME-ses-20261210-143001 Supply chain: Reproducible build verification needs Gitian integration
@@ -156,11 +156,12 @@ time. Items are checked off when resolved.
     - Next step: Document the exact hybrid digest hash algorithm in spec Appendix F.4. Ensure C++ and Python implementations use the same algorithm (preferably SHA-384 per CNSA alignment).
     - Tags: deferred|cross-repo|documentation|needs-verification
 
-[ ] FIXME-ses-20261211-000114 BSIP-145 describes state_anchor_ext struct that doesn't exist in code
-    - Context: BSIP-145 Section "History Anchor" shows `struct state_anchor_ext { fc::sha256 state_hash; uint32_t block_num; fc::time_point_sec timestamp; }`. Actual C++ code has `fc::raw::pq_gated< fc::sha256 > state_anchor` — just a SHA-256 hash, no wrapper struct with block_num and timestamp.
-    - Impact: Documentation mismatch. BSIP-145 describes a struct that doesn't exist. Cross-repo developers reading BSIP-145 will implement a different anchor format than what's deployed.
-    - Next step: Rewrite BSIP-145 to match actual implementation: state_anchor is `fc::pq_gated<fc::sha256>` containing just the state hash. No block_num or timestamp fields.
-    - Tags: deferred|documentation|needs-human
+[ x ] FIXME-ses-20261211-000114 BSIP-145 describes state_anchor_ext struct that doesn't exist in code
+    - Context: BSIP-145 Section "History Anchor" showed `struct state_anchor_ext { fc::sha256 state_hash; uint32_t block_num; fc::time_point_sec timestamp; }`. Actual C++ code has `fc::raw::pq_gated< fc::sha256 > state_anchor` — just a SHA-256 hash, no wrapper struct with block_num and timestamp.
+    - Impact: Documentation mismatch. BSIP-145 described a struct that doesn't exist. Cross-repo developers reading BSIP-145 would implement a different anchor format than what's deployed.
+    - Resolution: Rewrote BSIP-145 History Anchor section to match actual implementation: `state_anchor` is `fc::raw::pq_gated< fc::sha256 >` containing just the state hash. No `state_anchor_ext` struct, no `block_num`, no `timestamp`. Accessed via `.value`.
+    - Tags: resolved|documentation
+    - Resolved: 2026-12-11
 
 [ ] FIXME-ses-20261211-000115 Duplicate BSIP-149 files (BSIP-149-canary.md and BSIP-149-ecdsa-canary.md)
     - Context: Both `/workspace/docs/deliverable/BSIP-149-canary.md` and `/workspace/docs/deliverable/BSIP-149-ecdsa-canary.md` exist with similar content. One is from Dec 8, one from Dec 9.
@@ -501,6 +502,12 @@ time. Items are checked off when resolved.
     - Next step: Confirm wire_corpus_tests pass (test execution may hang due to environment setup).
     - Tags: resolved|pre-existing|test-failure|now-unblocked|test-code
 
+[ ] FIXME-ses-20261211-000135 replay_mainnet_log.py placeholder — no recorded mainnet block log exists
+    - Context: `tooling/replay_mainnet_log.py` is implemented as a JSON-lines structural replay tool (load_log, replay_events, process_event, verify_head_block, verify_pq_transactions, verify_state_hashes). It reads a recorded mainnet block log, replays blocks through structural validation, verifies head block ID match, and reports all replay failures unfiltered. Verified working with a synthetic sample log (4 blocks, 1 PQ transaction, 1 state hash — all PASS). However, no recorded mainnet block log exists in the workspace, so the tool cannot be exercised against real mainnet data.
+    - Impact: Replay testing (Task 4.3 / Replay Doctrine) cannot be run against historical mainnet blocks. Gate G1 replay validation is blocked until a recorded mainnet block log is obtained from a witness node.
+    - Next step: Obtain a recorded mainnet block log from a witness node, place it in the workspace (or build/evidence/), and run `tooling/replay_mainnet_log.py --log <path> --expect-head <head_id>`. Update build/evidence/replay-scope.md with the actual block range once a log is available.
+    - Tags: deferred|replay|needs-human|no-mainnet-log
+
 ---
 
 ## Frontier / Bow-Out Items
@@ -645,3 +652,57 @@ None open. The three frontier PQ backend items moved to Resolved Items on
     - Commit: bitshares-core e097161.
     - Verification: `authority_tests/irrelevant_signatures` passes; full authority_tests suite 26/26 passes.
     - Tags: resolved|pre-existing|test-failure|authority-logic
+
+[ ] FIXME-ses-20261211-000143 C++ transaction authority verification only checks PQ key_ref presence, not cryptographic PQ signature verification (Critical - consensus)
+    - Context: transaction.cpp:193-225 sign_state::check_authority iterates over auth.pq_key_auths.value and only checks `_pq_sigs->has_key_ref(key_ref)` (presence in store). No cryptographic verification of PQ signatures via pq_dual_verify. hybrid_leg_digest is computed in pq_authorization.cpp:84-105 but never used in verification.
+    - Impact: A transaction with a malformed or invalid PQ leg passes authority verification because only key reference presence is checked. The PQ leg of hybrid signatures is never cryptographically verified.
+    - Next step: Add cryptographic PQ signature verification in sign_state::check_authority using pq_dual_verify to look up the PQ public key from auth.pq_key_auths and verify the signature.
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000144 C++ account_migrate_pq does not enforce weight/threshold preservation (Critical - consensus)
+    - Context: account_evaluator.cpp:512-536 (do_apply) replaces authority wholesale with `authority new_owner = *o.owner;`. do_evaluate only checks num_auths() != 0 and is_impossible() but does NOT compare weight_threshold or per-key weights between old authority (acnt->owner/active) and new authority (o.owner/active).
+    - Impact: Migration allows arbitrary reweighting and threshold changes. Spec §3.3 states "Weights and thresholds are unchanged" but this is not enforced.
+    - Next step: In account_migrate_pq_evaluator::do_evaluate, compare weight_threshold and per-key weights of o.owner/o.active against acnt->owner/acnt->active, rejecting unauthorized changes.
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000145 C++ wallet V2 with Argon2id is absent in bitshares-core (Critical - wallet V2 non-functional)
+    - Context: wallet_structs.hpp:150-201 defines wallet_data without version field, no KDF identifier, no Argon2id params. wallet.cpp:676,735 uses fc::aes_decrypt (classical AES) instead of Argon2id+AES-256-GCM. wallet.hpp declares sign_memo_pq/read_memo_pq but no Wallet V2 format.
+    - Impact: C++ core wallet cannot use Argon2id+AES-256-GCM wallet format. Wallet V2 exists in Python SDK but not C++ core, creating cross-repo inconsistency.
+    - Next step: Implement Wallet V2 file format in wallet_data with version field, KDF identifier, Argon2id params, and update wallet.cpp encryption to use Argon2id+AES-256-GCM.
+    - Tags: frontier|wallet|bug|consensus|cross-repo|needs-human
+
+[ ] FIXME-ses-20261211-000146 C++ block validation never calls validate_pq_signee (Critical - consensus)
+    - Context: db_block.cpp:1073-1094 validate_block_header only calls validate_signee (classical). block.cpp:108-134 defines validate_pq_signee but it has ZERO callers in block acceptance path. witness_pq_signature is never validated.
+    - Impact: A classically signed block from a PQ-registered witness passes block validation. No block-level rejection of legacy-only block signatures exists.
+    - Next step: In validate_block_header, after checking witness has PQ signing key, call validate_pq_signee with the PQ key and block header. Reject classically signed blocks from PQ-registered witnesses.
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000147 C++ signed_block_header::sign produces only classical signature (Critical - consensus)
+    - Context: block.cpp:75-78 sign() produces classical compact signature. block.cpp:85-106 sign_pq() is a PLACEHOLDER that signs with classical key (signer.sign_compact) and wraps 65 bytes in pq_signature_type tag 0. Comment at line 102: "Placeholder - uses classical key for now until PQ key is available".
+    - Impact: Witness blocks are signed with classical secp256k1 signatures even when witness has PQ signing key. PQ witness signing is implemented inline in db_block.cpp:721 but not via the public sign() interface.
+    - Next step: Implement signed_block_header::sign to produce ML-DSA-87 PQ signature when witness has PQ signing key, using pq_dual_verify.
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000148 C++ Argon2id throws at runtime in OpenSSL backend (Critical - wallet V2 non-functional)
+    - Context: argon2id.cpp:24-27 openssl_argon2id_derive throws fc::exception("Argon2id not available in OpenSSL backend"). argon2id_derive() at line 66 always throws for OpenSSL backend (default FC_PQ_BACKEND_OPENSSL).
+    - Impact: Wallet V2 cannot derive keys using Argon2id. Any wallet creation or password derivation using Argon2id throws at runtime. Both C++ core wallet and client libraries depending on C++ Argon2id are non-functional for wallet V2.
+    - Next step: Implement Argon2id using libsodium or libcrypt, or provide a fail-closed fallback that doesn't throw at runtime. Update spec to document Argon2id backend requirement.
+    - Tags: frontier|crypto|bug|consensus|wallet|needs-human
+
+[ ] FIXME-ses-20261211-000149 C++ password entropy floor 8 chars instead of 12 (Major - security policy)
+    - Context: Spec §7.2 requires 12-character minimum for light tier. C++ argon2id.cpp:125-135 entropy_meets_floor() uses 8-character minimum (password.size() < 8 returns false).
+    - Impact: C++ wallet allows passwords shorter than the spec-mandated 12-character minimum for light tier.
+    - Next step: Change C++ entropy_meets_floor() minimum password length from 8 to 12 characters for light tier.
+    - Tags: frontier|security|bug|needs-human
+
+[ ] FIXME-ses-20261211-000150 Python/JS missing high tier (256 MiB) Argon2id (Major)
+    - Context: Spec §7.2 requires 256 MiB high tier. Python kdf.py and JS argon2id.js only implement 64 MiB light tier defaults. No high tier constant or tier parameter exists.
+    - Impact: Python and JS client libraries cannot create high-tier wallets with 256 MiB Argon2id.
+    - Next step: Add high tier constants and tier selection to Python kdf.py and JS argon2id.js.
+    - Tags: frontier|feature|bug|consensus|cross-repo|needs-human
+
+[ ] FIXME-ses-20261211-000151 Python/JS missing domain-separated salt prefixes (Major)
+    - Context: Spec §7.2 requires BTS-PQ-LIGHT/v1/ || account and BTS-PQ-HIGH/v1/ || account salts. Python kdf.py new_salt() returns 16 random bytes via os.urandom(). JS argon2id.js newSalt() returns 16 random bytes via crypto.randomFillSync. No account name mixed into salt. No domain-separation prefixes.
+    - Impact: Python and JS wallets use random salts not bound to account names, violating spec Section 7.2 domain separation requirement.
+    - Next step: Add account-bound domain-separated salt prefixes to Python kdf.py and JS argon2id.js.
+    - Tags: frontier|crypto|bug|consensus|cross-repo|needs-human

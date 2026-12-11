@@ -358,10 +358,16 @@ time. Items are checked off when resolved.
     - Tags: frontier|api|bug|consensus|cross-repo|needs-human
 
 [ ] FIXME-ses-20261211-000154 JS/Python missing PQ-aware verify_account_authority (Critical)
-    - Context: Spec v2.0 Section 13.1 requires verify_account_authority accepting PQ keys. C++ database_api.cpp:2646 has verify_account_authority but takes legacy public_key_type (secp256k1), not pq_public_key_type. JS and Python SDKs have no equivalent method at all.
-    - Impact: Client libraries cannot verify PQ authorities. Exchanges cannot check whether an account's authority is satisfied by PQ keys.
-    - Next step: Add PQ-aware verify_account_authority overload in C++ core accepting pq_public_key_type, and implement in JS and Python SDKs per Spec v2.0 Section 13.1.
-    - Tags: frontier|api|bug|consensus|cross-repo|needs-human
+    - Context: STALE LINE REFERENCES. The methods exist: JS TransactionBuilder.js:786 verifyAccountAuthority (PQ-aware, accepts PublicKeyVariant) + alias verify_account_authority:818; Python transactionbuilder.py:191 verify_account_authority (delegates to bitsharesbase/pq/authority.py:251). C++ core still lacks a pq_public_key_type overload (database_api.cpp takes legacy public_key_type).
+    - Impact: Not missing — but JS verifyAccountAuthority returns a flat array from the legacy RPC rather than {classical, pq}; Python is local-only (no RPC fallback). Conformance gaps, not absence.
+    - Next step: Re-scope this item from "add missing method" to "fix return shape {classical,pq} + add RPC fallback"; keep C++ pq_public_key_type overload separate.
+    - Tags: api|bug|consensus|cross-repo|needs-human|stale-fixme
+
+[ ] FIXME-ses-20261211-000155 JS/Python status methods stale-fixme reconciliation (Major)
+    - Context: FIXME-ses-20261211-000126 / -000127 / -000153 claim getProtectionStatus/getSchemeStatus/getAnchorStatus/create_witness_pq/update_witness_pq/import_key are missing. They exist: JS ChainStore.js:1834/1869/1906 (status), TransactionBuilder.js:836/867 (witness), WalletV2.js:261/273 (import_key); Python bitsharesnoderpc.py:81/95/108 (status RPC forwards), bitshares.py:1192/1224 (witness), bitshares.py:588 (import_key). Remaining issues are conformance-level: Python status methods are thin RPC forwards with no local computation (unlike JS pq-status.js); Python import_key routes PQ keys through classical PrivateKey(key) with no PQ branch; witness PQ key written to classical new_signing_key field.
+    - Impact: SDKs expose the surfaces but some do not behave as spec requires (return shape, PQ field, local vs RPC).
+    - Next step: Fix conformance gaps per audit report; do not re-file as "missing".
+    - Tags: api|bug|consensus|cross-repo|stale-fixme
 
 
 [ ] FIXME-ses-20261209-153001 chain_test cannot run new migration-ladder tests due to pre-existing link error
@@ -1444,3 +1450,153 @@ None open. The three frontier PQ backend items moved to Resolved Items on
     - Impact: Downgrade attacks not tested. P2P transport security unverified.
     - Next step: Add downgrade protection test case to p2p_pq_tests.cpp.
     - Tags: frontier|crypto|bug|consensus|testing|needs-human
+
+[ ] FIXME-ses-20261211-000211 C++ state_anchor compute_state_hash() does not match BSIP-145 — only hashes subset, not all persistent state objects (CONTRADICTS)
+    - Context: C++ `libraries/chain/db_block.cpp:1175-1230` — compute_state_hash() only hashes: head block header, chain parameters, witness schedule, committee members, top-100 assets by symbol, chain ID. Omits accounts, most assets, limit orders, call orders, proposals, balances, vesting balances, HTLCs, and every other persistent object class. Spec M.6 / BSIP-145 requires hashing ALL persistent state objects in deterministic order (protocol space first, then implementation space; ordered by type ID then object ID; with exclusion table for operation_history, transaction_history, account_history, node-local objects).
+    - Impact: State hash is not canonical per BSIP-145. AX-R10 cannot pass. Cross-node sync verification fails.
+    - Next step: Rewrite compute_state_hash() to iterate all object types in protocol space then implementation space, ordered by type ID then object ID, applying BSIP-145 exclusion table, serializing each object with fc::raw::pack under pq_format::current into a SHA-256 accumulator. Match tooling/state_hash_reference.py byte-for-byte.
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000212 C++ compute_state_hash_for_block() uses current state, not reconstructed historical state (GAP)
+    - Context: C++ `libraries/chain/db_block.cpp:1232-1264` — In-code comment admits: "For historical block state hash, we would need to reconstruct the state as of that block. This is a simplified version that uses current state." Returns current-state hashes for any block other than head.
+    - Impact: Non-deterministic across time. Cannot support snapshot-based sync (AX-R10 test 2).
+    - Next step: Implement state reconstruction from undo history for requested block number, OR document that compute_state_hash_for_block is head-only and does not satisfy BSIP-145 for historical blocks.
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000213 C++ No v1_history_root computed over pre-fork blocks (GAP - Spec M.6)
+    - Context: C++ `libraries/chain/db_block.cpp` state anchor functions and `libraries/protocol/block.cpp` — No v1_history_root computation exists anywhere. state_anchor carries only compute_state_hash() output. No history-root-over-pre-fork-blocks function, no second anchor value, no code signing both values with witness PQ keys.
+    - Impact: Spec M.6 requires v1_history_root computed over pre-fork blocks, both values emitted in first post-quantum-signed block at least ten minutes after fork activation, signed by witness PQ keys. Missing entirely.
+    - Next step: Implement compute_history_root() over pre-fork block IDs (per M.6), add as second gated field in signed_block_header, include both values in PQ block signing digest.
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000214 C++ pq_emergency_sunset does not trigger legacy-only rejection before HARDFORK_BTS_PQ_1_TIME (GAP)
+    - Context: C++ `libraries/chain/db_block.cpp:948-954` — Legacy rejection at line 948 checks only `head_block_time() >= HARDFORK_BTS_PQ_1_TIME`. Never reads get_pq_emergency_sunset(). BSIP-149: "Once set, all legacy-only transactions are rejected immediately (no waiting for original deadline T)." Flag is protected from clearing but has no enforcement teeth.
+    - Impact: If committee sets pq_emergency_sunset = true before compile-time floor, legacy-only transactions still accepted until HARDFORK_BTS_PQ_1_TIME arrives.
+    - Next step: Change condition at db_block.cpp:948 to: `if( head_block_time() >= HARDFORK_BTS_PQ_1_TIME || get_global_properties().parameters.get_pq_emergency_sunset() )`
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000215 C++ is_pq_serialization_active() ignores pq_emergency_sunset (GAP)
+    - Context: C++ `libraries/chain/db_block.cpp:113-121` — is_pq_serialization_active() returns true only if get_pq_serialization_active() set or head_block_time() >= HARDFORK_BTS_PQ_1_TIME. Never consults get_pq_emergency_sunset(). PQ-gated fields emit in legacy format even after emergency sunset set, until time floor passes.
+    - Impact: Emergency sunset does not activate PQ serialization format.
+    - Next step: Add `|| get_global_properties().parameters.get_pq_emergency_sunset()` to return condition in is_pq_serialization_active().
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000216 C++ tx_legacy_sig_rejected check gated behind skip_transaction_signatures (GAP)
+    - Context: C++ `libraries/chain/db_block.cpp:915-954` — tx_legacy_sig_rejected throw at line 951 nested inside `if( 0 == (skip & skip_transaction_signatures) )` at line 915. During normal block application, skip commonly includes skip_transaction_signatures, so legacy-only transactions inside blocks applied after fork are NOT rejected. Guard only runs for client-submitted transactions via push_transaction/validate_transaction.
+    - Impact: Legacy-only transactions can enter chain inside blocks when signature verification skipped. Fork-gate bypass.
+    - Next step: Move tx_legacy_sig_rejected check outside skip_transaction_signatures guard, OR apply in _apply_block/validate_block_header for all blocks after fork regardless of skip flags.
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000217 C++ chain_parameters::validate() does not check cumulative disabled_pq_schemes (GAP - G1 invariant)
+    - Context: C++ `libraries/protocol/chain_parameters.cpp:124-131` — validate() checks only proposed value in isolation: `if( (disabled & all_pq_schemes) == all_pq_schemes )`. Does NOT OR with current_params.get_disabled_pq_schemes(). Committee evaluator (committee_member_evaluator.cpp:105-114) does compute cumulative current|proposed, but validate() called independently (genesis load, parameter validation) and can admit state where all schemes disabled if current state already has some bits set.
+    - Impact: validate() enforces G1 invariant only against proposed value, not cumulative state. All schemes could be disabled if current has some bits set.
+    - Next step: In chain_parameters::validate(), accept current disabled mask as parameter (or read from global properties) and reject current|proposed == all_pq_schemes. Alternatively document validate() is structural check only and consensus invariant enforced solely in committee evaluator.
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000218 C++ account_migrate_pq does not enforce fork gate or emergency sunset (GAP)
+    - Context: C++ `libraries/chain/account_evaluator.cpp:456-506 (do_evaluate), 508-581 (do_apply)` — do_evaluate checks only num_auths()!=0, !is_impossible(), address-auth weight matching. Never checks head_block_time() >= HARDFORK_BTS_PQ_1_TIME, get_pq_emergency_sunset(), or get_pq_authority_deadline(). do_apply replaces a.owner/a.active wholesale with *o.owner/*o.active. After sunset, migration could install classical-only authority (zero PQ keys), violating sunset rule.
+    - Impact: After sunset, account_migrate_pq can install classical-only authority. Sunset bypass.
+    - Next step: In do_evaluate, after fork or emergency sunset, require any non-null o.owner/o.active contains at least one PQ key (pq_key_auths.value non-empty) unless authority is pq-only/and-hybrid. Reject classical-only authorities post-sunset with new exception.
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000219 C++ HARDFORK_BTS_PQ_1_TIME not checked in P2P path (GAP)
+    - Context: C++ `libraries/net/node.cpp:1495` — contains only a comment referencing hardfork time with no enforcement. P2P handshake does not reject legacy-only peers after fork based on chain time. HARDFORK_BTS_PQ_1_TIME checked in db_block.cpp, transfer_evaluator.cpp, balance_evaluator.cpp, htlc_evaluator.cpp, confidential_evaluator.cpp, db_maint.cpp — but not P2P.
+    - Impact: P2P transport path has no hardfork-time enforcement (only a comment). Legacy peers can connect after fork.
+    - Next step: Add P2P handshake enforcement: after HARDFORK_BTS_PQ_1_TIME, require peers to negotiate PQ capability (message range 5000-5099) or disconnect, per Spec 7.1 and mixed mesh rule (M.7).
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000220 C++ ECDSA canary has no published values and no C++ implementation (GAP)
+    - Context: C++ — BSIP-149 lines 37-39 state canary public key and signature "to be filled at BSIP ratification." No values exist in code. No tooling/pq_canary.py or C++ canary verification in repos/bitshares-core. AX-R17 (canary reproduced from seed in C++, JS, Python) cannot pass. pq_emergency_sunset flag exists as parameter but canary trigger path (publish break → governance vote → advance deadline) unimplemented.
+    - Impact: Canary values and verification code missing entirely. AX-R17 blocked.
+    - Next step: Publish canary seed, public key, signature in BSIP-149; implement tooling/pq_canary.py and C++ canary verification; wire canary trigger to pq_emergency_sunset setting.
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000221 C++ audit_consensus_hashes.py allow list incomplete (GAP - BSIP-151 / Spec M.9)
+    - Context: C++ `tooling/audit_consensus_hashes.py:21-34` — Allow list covers only header files and fc/src/crypto/*.cpp implementations. Does not list call sites in libraries/chain/*.cpp or libraries/protocol/*.cpp where sha1/sha224/ripemd160 used (block ID computation, address derivation, transaction ID, memo checksums). Many consensus-facing call sites unaudited.
+    - Impact: Weak hash call sites in consensus paths not audited. BSIP-151 hash-family separation incomplete.
+    - Next step: Run tooling/audit_consensus_hashes.py against full libraries/ tree. Enumerate every weak-hash call site in .cpp files. Add each to allow list with justification (block id, checksum, legacy compatibility) or remove/replace with SHA-256/SHA-384 per Spec M.9.
+    - Tags: frontend|crypto|bug|consensus|audit|needs-human
+
+[ ] FIXME-ses-20261211-000222 C++ state_anchor cleared before PQ signing digest — anchor not signed by PQ keys (CONTRADICTS - Spec M.6)
+    - Context: C++ `libraries/protocol/block.cpp:92-94` and `libraries/chain/db_block.cpp:569-570, 709-710` — block.cpp:pq_signing_digest() line 94: `copy.state_anchor.value = fc::sha256()` clears state anchor before computing header digest that feeds PQ signing digest. db_block.cpp:_generate_block() PQ overload sets state_anchor at lines 709-710 AFTER both sign() (line 692) and sign_pq() (lines 703-704). Result: neither classical nor ML-DSA-87 PQ signature binds to state_anchor value. Observer/attacker can modify state_anchor after signing without invalidating signatures.
+    - Impact: Spec M.6 requires state_hash and v1_history_root signed by witness PQ keys. Code signs header with anchor zeroed out and set after signing. Anchor tamper-proof guarantee void.
+    - Next step: Set state_anchor.value = compute_state_hash() BEFORE calling sign_pq(). Include state_anchor in pq_signing_digest() computation (remove clearing, or hash anchor into domain-separated digest alongside witness_signature and key_id).
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000223 C++ No stranded-funds check when disabling single PQ scheme (GAP - BSIP-148 Invariant 4)
+    - Context: C++ `libraries/chain/committee_member_evaluator.cpp:105-114` and `libraries/protocol/chain_parameters.cpp:124-131` — Code rejects disabling ALL schemes (cumulative OR check) but does not check whether disabling a SINGLE scheme would strand funds for accounts whose only PQ keys use that scheme. BSIP-148 Invariant 4 requires per-scheme stranded-funds validation. Error code pq_scheme_disable_would_strand_funds does not appear in codebase.
+    - Impact: Disabling a single PQ scheme can strand funds for accounts whose only PQ keys use that scheme. No pre-disable evaluation check.
+    - Next step: In committee_member_evaluator.cpp::do_evaluate, when disabled_pq_schemes proposed, iterate all accounts; for each account whose authority has PQ keys only in scheme(s) being newly disabled, reject with pq_scheme_disable_would_strand_funds.
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000224 C++ pq_public_key_type tag 1 (ML-DSA-65) not rejected in from_string (GAP - Appendix F.3)
+    - Context: C++ `libraries/protocol/pq_key.cpp` from_string() — FIXME #000149 notes from_string() accepts reserved tag 1 without rejection. Spec Appendix F.3: tag 1 (ML-DSA-65) is "Reserved, not implemented, reject with unsupported_pq_algorithm." expected_sig_size() in pq_authorization.cpp:36-46 returns 3309 for tag 1 (accepts rather than rejects).
+    - Impact: 1952-byte ML-DSA-65 key stored where no verification backend exists, causing downstream failures. Tag 1 should be rejected.
+    - Next step: In pq_public_key_type::from_string() and expected_sig_size(), reject tag 1 and any tag > 3 with unsupported_pq_algorithm.
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000225 C++ hybrid_leg_digest is dead code — never called in transaction verification (GAP - Spec 3.4 / M.4)
+    - Context: C++ `libraries/protocol/pq_authorization.cpp:84-105` hybrid_leg_digest() computes correct SHA-384 digest but never called from check_authority(). `libraries/protocol/transaction.cpp:216-236` verifies only tag 0 (ML-DSA-87) signatures via pq_dual_verify. Tag 2 (SLH-DSA) and tag 3 (hybrid) silently skipped (contribute zero weight). hybrid_leg_digest computed nowhere in verification path.
+    - Impact: Hybrid signatures not cryptographically verified. Only ML-DSA-87 tag 0 verified. Distinct from #000143/#000144 (key_ref presence checking) — this is about hybrid_leg_digest being dead code.
+    - Next step: Extend check_authority() to handle tag 2 (SLH-DSA via slhdsa_verify) and tag 3 (hybrid: split into 65-byte classical sig + 4627-byte ML-DSA-87 sig; compute hybrid_leg_digest; verify both legs). Call hybrid_leg_digest with classical signature bytes and key_ref.
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000226 C++ pq_signature_store::add() performs no cryptographic verification (GAP - Spec M.4 / R8)
+    - Context: C++ `libraries/protocol/pq_authorization.cpp:48-82` — add() checks tag validity, exact length, duplicate key_ref, count cap, byte cap — but performs ZERO cryptographic verification of signature bytes. All verification deferred to check_authority(), which only verifies tag 0 and only via key_ref presence for other tags.
+    - Impact: Malformed PQ signature with correct tag, length, key_ref passes store and (for non-tag-0) passes authority verification without cryptographic check. False authorizations possible. A3 defect D4: "PQ signature verification is absent."
+    - Next step: Add pq_signature_store::verify_all() calling pq_dual_verify (or appropriate per-tag verifier) on every stored signature. Invoke from transaction::verify_authority() before authority evaluation.
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000227 C++ chain_parameters validate() does not enforce pq_authority_deadline minimum at genesis (GAP - Spec 4.11)
+    - Context: C++ `libraries/protocol/chain_parameters.cpp:132-140` — validate() enforces minimum deadline (lines 136-139) but only when pq_authority_deadline explicitly set in parameter change. Initial genesis initial_parameters.extensions could set deadline earlier than activation + 2 years without passing through committee_member_evaluator::do_evaluate. No genesis-time validation of deadline minimum.
+    - Impact: Genesis parameters can set pq_authority_deadline earlier than PQ activation + 2 years.
+    - Next step: Add genesis-time validation of pq_authority_deadline and pq_witness_deadline minimums in database::open or genesis_object validation.
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000228 C++ Protected profile parameter has no enforcement code (GAP - already #000137, cross-reference)
+    - Context: C++ `libraries/protocol/include/graphene/protocol/chain_parameters.hpp:96` — pq_protected_profile_active declared but never read or enforced anywhere in db_block.cpp, committee_member_evaluator.cpp, or any evaluator. Spec 10.3 Invariant 3 / BSIP-150: for accounts under protected profile, no parameter change may bypass owner-change delay or recovery contest window.
+    - Impact: Flag exists, zero enforcement code.
+    - Next step: Add enforcement of protected profile in committee_member_evaluator.cpp and db_block.cpp per BSIP-150.
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000229 Python status methods are thin RPC forwards with no local computation (GAP - Spec §13.1)
+    - Context: Python `repos/python-bitshares/bitsharesapi/bitsharesnoderpc.py:81` get_protection_status, `:95` get_scheme_status, `:108` get_anchor_status — all are thin forwards: `return self.connection.get_protection_status(**kwargs)`. No local computation. Unlike JS `ChainStore.getProtectionStatus` (lib/chain/src/ChainStore.js:1834) which parses get_global_properties locally via pq-status.js, Python fails at runtime unless core exposes get_protection_status/get_scheme_status/get_anchor_status RPCs. Per FIXME-ses-20261211-000142, core's verify_account_authority lacks pq_public_key_type overload; status RPCs' existence in core unverified.
+    - Impact: Python client libraries cannot provide PQ status discovery without unverified core RPCs. Spec §13.1 requires these methods with local computation.
+    - Next step: Add local computation mirroring JS pq-status.js (readPqParameters, computeSchemeStatus, computeProtectionStatus, parseAnchorStatus) in bitsharesbase/pq/ so Python status methods don't depend on unverified core RPCs.
+    - Tags: frontier|api|bug|consensus|cross-repo|needs-human
+
+[ ] FIXME-ses-20261211-000230 Python import_key does not handle PQ keys — contradicts docstring (CONTRADICTS - Spec §13.1 item H)
+    - Context: Python `repos/python-bitshares/bitshares/bitshares.py:588-625` import_key docstring (lines 588-601) claims PQ keys recognized by base58 prefix (BTSMLD, BTSLHS, BTSCOM, BTSKEM) and stored so account can decrypt PQ memos. Implementation does NO PQ branching: line 605 `priv = PrivateKey(key)` (classical WIF parse), line 606 `pub = priv.get_public_key()`, line 614 `account["options"]["memo_key"] = str(pub)` sets classical memo key. BTSMLD... string never recognized as PQ; forced through classical PrivateKey. PQ memo-key import unimplemented despite docstring.
+    - Impact: Python cannot import PQ memo keys. Account cannot decrypt PQ memos via imported PQ key.
+    - Next step: Add PQ prefix branch: detect BTSMLD/BTSMLD65/BTSLHS/BTSCOM/BTSKEM via PublicKeyVariant.from_public_key_string, store PQ memo key, set memo_key to PQ encoding (not classical get_public_key() result).
+    - Tags: frontier|api|bug|consensus|cross-repo|needs-human
+
+[ ] FIXME-ses-20261211-000231 Python create_witness_pq/update_witness_pq write PQ key into classical new_signing_key field (GAP - Spec §13.1 item G)
+    - Context: Python `repos/python-bitshares/bitshares/bitshares.py:1192` create_witness_pq assigns PQ key to `new_signing_key` (line 1219) — the classical block_signing_key field (33 bytes secp256k1). Line 1249 update_witness_pq same. JS side correctly refuses to serialize without new_pq_signing_key field (TransactionBuilder.js:888-897). Python silently writes PQ base58 string into 33-byte secp256k1 field — will not round-trip.
+    - Impact: Python witness PQ key not serialized correctly. Will not round-trip through core. JS refuses this format.
+    - Next step: Route PQ key into new_pq_signing_key field matching core's gated field and JS serializer requirement. Verify against Python operations.Witness_update/Witness_create definition.
+    - Tags: frontier|api|bug|consensus|cross-repo|needs-human
+
+[ ] FIXME-ses-20261211-000232 JS getProtectionStatus only returns classical-only or and-hybrid, never mixed or pq-only (PARTIAL - Spec §13.1)
+    - Context: JS `repos/bitshares-js/lib/chain/src/ChainStore.js:1834` getProtectionStatus returns class computed in pq-status.js:130 as only and-hybrid (if serialization active) or classical-only. Spec §13.1 lists all four: classical-only, mixed, pq-only, and-hybrid. Comment at pq-status.js:69-70 acknowledges: "Without per-account authority data the network class is classical-only before activation and and-hybrid after."
+    - Impact: JS cannot report mixed or pq-only authority classes. Spec-conformance gap for protection status discovery.
+    - Next step: Extend pq-status.js to compute all four authority classes using per-account authority data from get_global_properties or account API.
+    - Tags: frontier|api|bug|consensus|cross-repo|needs-human
+
+[ ] FIXME-ses-20261211-000233 JS return shape for getRequiredSignaturesPQ/getPotentialSignaturesPQ is flat array, not {classical, pq} (PARTIAL - Spec §13.1 / BSIP-153)
+    - Context: JS `repos/bitshares-js/lib/chain/src/TransactionBuilder.js:743` getRequiredSignaturesPQ and `:762` getPotentialSignaturesPQ delegate to get_required_signatures legacy RPC, return flat array. BSIP-153 §"New PQ Discovery Methods" prescribes `{classical: [...], pq: [...]}` shape. Python returns correct shape (transactionbuilder.py:176, :163).
+    - Impact: JS return shape inconsistent with Python and with BSIP-153 spec. Clients cannot uniformly consume PQ signature discovery results across JS/Python.
+    - Next step: Once core exposes PQ RPC variants, change getRequiredSignaturesPQ/getPotentialSignaturesPQ to return {classical, pq} per BSIP-153.
+    - Tags: frontier|api|bug|consensus|cross-repo|needs-human
+
+[ ] FIXME-ses-20261211-000234 JS naming convention violation — snake_case methods in camelCase codebase (MINOR - Spec §4.14)
+    - Context: JS `repos/bitshares-js/lib/chain/src/TransactionBuilder.js:836` create_witness_pq, `:867` update_witness_pq, `:933` add_pq_signature — all snake_case in a camelCase codebase. Spec-mandated discovery methods ARE camelCase (getRequiredSignaturesPQ:743, getPotentialSignaturesPQ:762, verifyAccountAuthority:786). Codebase inconsistent: half camelCase, half snake_case.
+    - Impact: JS SDK naming inconsistent. Clients cannot rely on a single convention.
+    - Next step: Add camelCase aliases (createWitnessPq, updateWitnessPq, addPqSignature) or standardize on one convention; document canonical for clients.
+    - Tags: frontend|api|convention|needs-human
+
+[ ] FIXME-ses-20261211-000235 KEM prefix→tag conflation — BTSKEM mapped to KEY_TYPE_MLDSA_87 tag 0 (MINOR GAP - both repos)
+    - Context: JS `repos/bitshares-js/lib/ecc/src/PublicKeyVariant.js:53` TYPE_BY_PREFIX[PREFIX_KEM] = KEY_TYPE_MLDSA_87 and Python `repos/python-bitshares/bitsharesbase/pq/variants.py:76` same. Comments state KEM keys are "not part of the pq_public_key_type static_variant." Decoding bare BTSKEM... string via generic fromPublicKeyString path yields tag 0 (ML-DSA-87), conflating key-establishment key with signing key.
+    - Impact: KEM key deserialized as ML-DSA-87 public key. Semantic inconsistency in variant namespace. Could cause verification failures downstream.
+    - Next step: Remove TYPE_BY_PREFIX[PREFIX_KEM] entry or give KEM its own tag outside pq_public_key_type namespace. Document KEM keys use from_kem_string() path, not from_public_key_string().
+    - Tags: frontier|crypto|bug|consensus|cross-repo|needs-human

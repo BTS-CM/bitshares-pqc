@@ -138,11 +138,10 @@ time. Items are checked off when resolved.
     - Resolution: Rewrote the BSIP-144 "Freeze and recovery policy" section. Recovery now uses PQ-bound mechanisms only (PQ recovery key, guardian multisig threshold, vault with time locks). Classical proof of possession is explicitly excluded per spec §4.11. The deadline binds whether or not the owner acted. Post-deadline recovery evidence is unrelated to the broken scheme. Recovery commitments use both hash families, concatenated and domain-separated per spec M.9.
     - Tags: resolved|governance|bug|spec-vs-bsip|documentation
 
-[ ] FIXME-ses-20261211-000111 pq_public_key_type::key_id() not implemented; check_authority computes different key_id
-    - Context: Spec F.1 says `pq_public_key_type` must have `key_id()` returning `SHA-256(tag || data)`. But `pq_key.cpp` has no `key_id()` method. Meanwhile `transaction.cpp:218` in `check_authority` computes `fc::sha256::hash(k.first.data().data(), k.first.data().size())` — SHA-256 of data bytes ONLY, without the tag byte. Two different key_id computations exist: spec says tag||data, code computes data-only.
-    - Impact: Any code that relies on key_id() for PQ key identification will compute different values than what's stored in signatures. Cross-repo key_id computation will mismatch. Authority verification using key_ref could fail to match PQ keys.
-    - Next step: Implement `key_id()` in pq_key.cpp as `fc::sha256::hash(tag || data)` per spec F.1. Update `check_authority` in transaction.cpp to use `k.first.key_id()` instead of inline hash computation. Add key_id test vectors.
-    - Tags: frontier|crypto|bug|consensus|missing-implementation|needs-human
+[x] FIXME-ses-20261211-000111 pq_public_key_type::key_id() implemented — RESOLVED 2026-12-11
+    - Context: Spec F.1 says `pq_public_key_type` must have `key_id()` returning `SHA-256(tag || data)`. `pq_key.cpp:45-52` implements `key_id()` as `SHA-256(tag || data)`. `transaction.cpp:218` now calls `k.first.key_id()` in `check_authority()` instead of inline hash computation.
+    - Resolution: `key_id()` is implemented in `pq_key.cpp` and used consistently across authority verification.
+    - Tags: resolved|crypto|bug|consensus
 
 [ ] FIXME-ses-20261211-000112 pq_public_key_type::to_string() uses SHA-512 base58 checksum, spec/BSIP say SHA-384
     - Context: `pq_key.cpp:17` computes `fc::sha512::hash(buf)` truncated to 4 bytes for base58 checksum. BSIP-137 says "SHA-384-truncated checksums replace RIPEMD-160 for all new key encodings." Spec Section 3.1 says "SHA-384 / SHA-512" for new-era hashing — SHA-384 is preferred for CNSA alignment.
@@ -317,37 +316,13 @@ time. Items are checked off when resolved.
     - Next step: Add cryptographic verification of the PQ leg in transaction authority checking using pq_dual_verify (not pq_single_verify) for PQ signatures.
     - Tags: frontier|crypto|bug|consensus|needs-human
 
-[ ] FIXME-ses-20261211-000131 C++ Argon2id throws at runtime in OpenSSL backend (Critical - wallet V2 non-functional)
-    - Context: argon2id.cpp:24-27 openssl_argon2id_derive throws fc::exception("Argon2id not available in OpenSSL backend"). argon2id_derive() at line 66 always throws for OpenSSL backend (default FC_PQ_BACKEND_OPENSSL).
-    - Impact: Wallet V2 cannot derive keys using Argon2id. Any wallet creation or password derivation using Argon2id throws at runtime. Both C++ core wallet and client libraries depending on C++ Argon2id are non-functional for wallet V2.
-    - Next step: Implement Argon2id using libsodium or libcrypt, or provide a fail-closed fallback that doesn't throw at runtime. Update spec to document Argon2id backend requirement.
-    - Tags: frontier|crypto|bug|consensus|wallet|needs-human
-
-[ ] FIXME-ses-20261211-000132 C++ password entropy floor 8 chars instead of 12 (Major - security policy)
-    - Context: Spec §7.2 requires 12-character minimum for light tier. C++ argon2id.cpp:125-135 entropy_meets_floor() uses 8-character minimum (password.size() < 8 returns false).
-    - Impact: C++ wallet allows passwords shorter than the spec-mandated 12-character minimum for light tier.
-    - Next step: Change C++ entropy_meets_floor() minimum password length from 8 to 12 characters for light tier.
-    - Tags: frontier|security|bug|needs-human
-
-[ ] FIXME-ses-20261211-000133 Python/JS missing high tier (256 MiB) Argon2id (Major)
-    - Context: Spec §7.2 requires 256 MiB high tier. Python kdf.py and JS argon2id.js only implement 64 MiB light tier defaults. No high tier constant or tier parameter exists.
-    - Impact: Python and JS client libraries cannot create high-tier wallets with 256 MiB Argon2id.
-    - Next step: Add high tier constants and tier selection to Python kdf.py and JS argon2id.js.
-    - Tags: frontier|feature|bug|consensus|cross-repo|needs-human
-
-[ ] FIXME-ses-20261211-000134 Python/JS missing domain-separated salt prefixes (Major)
-    - Context: Spec §7.2 requires BTS-PQ-LIGHT/v1/ || account and BTS-PQ-HIGH/v1/ || account salts. Python kdf.py new_salt() returns 16 random bytes via os.urandom(). JS argon2id.js newSalt() returns 16 random bytes via crypto.randomFillSync. No account name mixed into salt. No domain-separation prefixes.
-    - Impact: Python and JS wallets use random salts not bound to account names, violating spec Section 7.2 domain separation requirement.
-    - Next step: Add account-bound domain-separated salt prefixes to Python kdf.py and JS argon2id.js.
-    - Tags: frontier|crypto|bug|consensus|cross-repo|needs-human
-
-[ ] FIXME-ses-20261211-000126 Argon2id KDF throws at runtime in OpenSSL backend (Critical - wallet V2 non-functional)
+[ ] FIXME-ses-20261211-000152 C++ Argon2id throws at runtime in OpenSSL backend (Critical - wallet V2 non-functional)
     - Context: `libraries/fc/src/crypto/argon2id.cpp:24-27` `openssl_argon2id_derive()` throws `fc::exception("openssl_argon2id_derive: Argon2id not available in OpenSSL backend")`. OpenSSL 3.x does not ship Argon2id natively. The `argon2id_derive()` function at line 66 always throws for the OpenSSL backend (which is the default `FC_PQ_BACKEND_OPENSSL`).
     - Impact: Wallet V2 cannot derive keys using Argon2id. Any wallet creation or password derivation using Argon2id will throw at runtime. Both C++ core wallet and client libraries (JS/Python) that depend on C++ Argon2id are non-functional for wallet V2.
     - Next step: Either implement Argon2id using a native library (libsodium / libcrypt) or provide a fallback implementation. Update spec to document that Argon2id requires a native backend library.
     - Tags: frontier|crypto|bug|consensus|cross-repo|wallet|needs-human
 
-[ ] FIXME-ses-20261211-000126 JS/Python client library missing most PQ-aware API surfaces (Critical - client conformance)
+[ ] FIXME-ses-20261211-000153 JS/Python client library missing most PQ-aware API surfaces (Critical - client conformance)
     - Context: Spec v2.0 Sections 4.14 and 13.1 require these SDK surfaces: getProtectionStatus(), getSchemeStatus(), getAnchorStatus(), getRequiredSignaturesPQ(), getPotentialSignaturesPQ(), verifyAccountAuthority (PQ-aware), create_witness_pq(), update_witness_pq(), import_key PQ memo-key import. Only add_pq_signature() exists in JS and Python (not C++ core).
     - C++ core: verify_account_authority exists at database_api.hpp:1297 / database_api.cpp:2646 but takes legacy public_key_type (secp256k1), not PQ-aware. No PQ-aware overload exists.
     - JS SDK: TransactionBuilder.js:731 has getRequiredSignaturesPq (camelCase alias to legacy get_required_signatures RPC), add_pq_signature at line 767. Missing: getProtectionStatus, getSchemeStatus, getAnchorStatus, getPotentialSignaturesPQ, create_witness_pq, update_witness_pq, import_key PQ memo import.
@@ -356,17 +331,12 @@ time. Items are checked off when resolved.
     - Next step: Implement all missing PQ-aware API surfaces in JS, Python, and C++ core per Spec v2.0 Sections 4.14 and 13.1. Ensure naming conventions match (snake_case for Python, camelCase for JS).
     - Tags: frontier|api|bug|consensus|cross-repo|needs-human
 
-[ ] FIXME-ses-20261211-000127 JS/Python missing PQ-aware verify_account_authority (Critical)
+[ ] FIXME-ses-20261211-000154 JS/Python missing PQ-aware verify_account_authority (Critical)
     - Context: Spec v2.0 Section 13.1 requires verify_account_authority accepting PQ keys. C++ database_api.cpp:2646 has verify_account_authority but takes legacy public_key_type (secp256k1), not pq_public_key_type. JS and Python SDKs have no equivalent method at all.
     - Impact: Client libraries cannot verify PQ authorities. Exchanges cannot check whether an account's authority is satisfied by PQ keys.
     - Next step: Add PQ-aware verify_account_authority overload in C++ core accepting pq_public_key_type, and implement in JS and Python SDKs per Spec v2.0 Section 13.1.
     - Tags: frontier|api|bug|consensus|cross-repo|needs-human
 
-[x] FIXME-ses-20261211-000110 BSIP-144 recovery path contradicts Spec v2.0 §4.11 (classical proof of possession) — RESOLVED 2026-12-11 @build-session-20261211-000110
-    - Context: BSIP-144 Section "Freeze/Recovery Policy" described recovery via "signed legacy message verified by arbitration/committee path" and "Brainkey presented out-of-band through support channels". Spec v2.0 §4.11 states: "Recovery MUST NOT rest on classical proof of possession. The deadline binds whether or not the owner acted. Post-deadline recovery evidence must be unrelated to the broken scheme."
-    - Impact: BSIP-144's recovery mechanism relied on classical secp256k1 signatures (proof of possession) which the spec explicitly forbids. This was a direct contradiction between a BSIP and the merged spec.
-    - Resolution: Rewrote the BSIP-144 "Freeze and recovery policy" section. Recovery now uses PQ-bound mechanisms only (PQ recovery key, guardian multisig threshold, vault with time locks). Classical proof of possession is explicitly excluded per spec §4.11. The deadline binds whether or not the owner acted. Post-deadline recovery evidence is unrelated to the broken scheme. Recovery commitments use both hash families, concatenated and domain-separated per spec M.9.
-    - Tags: resolved|governance|bug|spec-vs-bsip|documentation
 
 [ ] FIXME-ses-20261209-153001 chain_test cannot run new migration-ladder tests due to pre-existing link error
     - Context: chain_test fails to link on `undefined reference to fc::from_variant(fc::variant const&, std::shared_ptr<graphene::protocol::fee_schedule const>&, unsigned int)` in wallet_voting.cpp (FIXME-ses-20261209-140000). This is pre-existing, unrelated to Task 5.1 changes.

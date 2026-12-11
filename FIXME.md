@@ -1090,3 +1090,189 @@ None open. The three frontier PQ backend items moved to Resolved Items on
     - Impact: Python memo decryption computes key_id differently than C++. Sender_key_id computed by Python won't match key_id computed by C++ for same PQ key.
     - Next step: Update Python `pq_key_id()` to use `SHA-256(tag || data)` matching `pq_public_key_type::key_id()`.
     - Tags: frontier|crypto|bug|consensus|cross-repo|needs-human
+
+[ ] FIXME-ses_d9c848e8effexmNW82SHrSbQ2I-20261211-050835 F1: ML-DSA-87 from_seed() only implemented for OpenSSL backend (GAP - crypto)
+    - Context: `repos/bitshares-core/libraries/fc/src/crypto/mldsa.cpp:513-524`. `mldsa87_private_key::from_seed()` throws for AWSLC and LIBOQS backends. Spec §3.3 requires FIPS 204 deterministic key generation from 32-byte seed on all backends.
+    - Impact: Brainkey-derived ML-DSA-87 keys differ across backends; cross-backend key derivation is non-deterministic.
+    - Next step: Implement `aws_lc_mldsa87_keypair_from_seed()` and `liboqs_mldsa87_keypair_from_seed()` or route through a common seed-based keygen path.
+    - Tags: frontier|crypto|bug|consensus|gap
+
+[ ] FIXME-ses_d9c848e8effexmNW82SHrSbQ2I-20261211-050835 F2: ML-KEM-1024 from_seed() ignores seed for AWSLC/LIBOQS backends (CONTRADICTS - crypto)
+    - Context: `repos/bitshares-core/libraries/fc/src/crypto/mlkem.cpp:347-367`. AWSLC and LIBOQS paths in `from_seed()` discard the 64-byte seed and call `generate()`. Spec §3.3 requires FIPS 203 deterministic key generation from 64-byte seed.
+    - Impact: ML-KEM-1024 keys derived from brainkeys differ across backends; violates FIPS 203 deterministic keygen.
+    - Next step: Implement `aws_lc_mlkem1024_keypair_from_seed()` and `liboqs_mlkem1024_keypair_from_seed()` accepting the seed parameter.
+    - Tags: frontier|crypto|bug|consensus|contradicts
+
+[ ] FIXME-ses_d9c848e8effexmNW82SHrSbQ2I-20261211-050835 F3: No SLH-DSA key generation function exists (GAP - crypto)
+    - Context: `repos/bitshares-core/libraries/fc/src/crypto/slhdsa.cpp`. `slhdsa_sign()` and `slhdsa_verify()` exist but no `slhdsa_private_key::generate()` or `slhdsa_keypair()`. Keys must be constructed from raw data externally.
+    - Impact: SLH-DSA agility escape hatch cannot generate keys through the fc API.
+    - Next step: Add `slhdsa_private_key::generate(slhdsa_variant)` and/or `slhdsa_keypair(variant)` delegating to backend keygen.
+    - Tags: frontier|crypto|gap|feature
+
+[ ] FIXME-ses_d9c848e8effexmNW82SHrSbQ2I-20261211-050835 F4: hybrid_sp800_56c_combine() does not bind public keys/ciphertexts into info (CONTRADICTS - crypto)
+    - Context: `repos/bitshares-core/libraries/fc/src/crypto/hybrid.cpp:31-48`. The `context` parameter is passed through verbatim; no public key or ciphertext binding occurs inside the function. Spec §5.2 and §7.1 require info to "bind both public keys and both ciphertexts to prevent key-unknown-key-share and re-encapsulation attacks."
+    - Impact: Key-unknown-key-share and re-encapsulation attacks are possible during hybrid window.
+    - Next step: Construct info string to include both public keys and both ciphertexts, or accept them as parameters and bind internally.
+    - Tags: frontier|crypto|bug|consensus|contradicts
+
+[ ] FIXME-ses_d9c848e8effexmNW82SHrSbQ2I-20261211-050835 F5: hybrid.cpp:211 buffer overread in P2P info string (CONTRADICTS - crypto)
+    - Context: `repos/bitshares-core/libraries/fc/src/crypto/hybrid.cpp:211`. `const std::vector<char> info("BTS-PQ-P2P/v1", "BTS-PQ-P2P/v1" + 16)` reads 16 bytes from a 14-byte string literal (13 chars + NUL), overreading by 2 bytes and including trailing NUL. Spec Appendix F.4 says domain separation strings have "no trailing null."
+    - Impact: Undefined behavior (buffer overread); info vector contains trailing NUL byte violating Appendix F.4.
+    - Next step: Use `sizeof("BTS-PQ-P2P/v1") - 1` (= 13) to capture exactly the ASCII characters with no NUL.
+    - Tags: frontier|crypto|bug|consensus|contradicts|security
+
+[ ] FIXME-ses_d9c848e8effexmNW82SHrSbQ2I-20261211-050835 F6: dual_verification_available() returns true for single-backend builds (CONTRADICTS - crypto)
+    - Context: `repos/bitshares-core/libraries/fc/src/crypto/pq_verifier.cpp:101-137`. In OpenSSL-only builds, both `primary_backend_verify()` and `secondary_backend_verify()` call the same `mldsa87_verify()`. `available` is true and `agree()` always holds, but agreement is meaningless. Spec §8.3 requires two independent implementations.
+    - Impact: Dual verification provides false confidence; a bug in OpenSSL's ML-DSA affects both backends identically.
+    - Next step: `dual_verification_available()` should return true only when two genuinely independent backends are compiled. Enforce `FC_PQ_REQUIRE_DUAL_VERIFIER` implies backend independence.
+    - Tags: frontier|crypto|bug|consensus|contradicts
+
+[ ] FIXME-ses_d9c848e8effexmNW82SHrSbQ2I-20261211-050835 F7: pq_memo.cpp derive_memo_key() always passes empty classical secret (CONTRADICTS - crypto)
+    - Context: `repos/bitshares-core/libraries/protocol/pq_memo.cpp:53-64`. `derive_memo_key()` called with `/*classical=*/{}`. The `hybrid` parameter only changes the context string, not key derivation. Spec §5.2 requires HKDF-SHA-384(ss_classical || ss_pq) during hybrid window.
+    - Impact: Hybrid memo mode provides no actual hybrid protection; identical to pure-PQ mode. If lattices fall, hybrid memos are unprotected.
+    - Next step: Add `ss_classical` parameter to `derive_memo_key()` and `pq_memo_encrypt()`; compute classical ECDH shared secret in hybrid mode.
+    - Tags: frontier|crypto|bug|consensus|contradicts|memo
+
+[ ] FIXME-ses_d9c848e8effexmNW82SHrSbQ2I-20261211-050835 F8: check_authority() only verifies tag 0 (ML-DSA-87) signatures (CONTRADICTS - consensus)
+    - Context: `repos/bitshares-core/libraries/protocol/transaction.cpp:216-236`. Only `pq_sig->which() == 0` is verified. Tag 2 (SLH-DSA) and tag 3 (hybrid) signatures are silently skipped, contributing zero weight. Spec §3.4 requires both legs of hybrid signatures verified during transition window.
+    - Impact: Hybrid signatures from PQ-only authorities fail authority verification; hybrid transition path is broken.
+    - Next step: Extend verification block to handle tag 2 (SLH-DSA via slhdsa_verify) and tag 3 (hybrid: classical 65-byte sig + ML-DSA-87 leg).
+    - Tags: frontier|crypto|bug|consensus|contradicts
+
+[ ] FIXME-ses_d9c848e8effexmNW82SHrSbQ2I-20261211-050835 F9: pq_public_key_type::from_string() does not validate tag (GAP - minor)
+    - Context: `repos/bitshares-core/libraries/protocol/pq_key.cpp:22-43`. `from_string()` accepts any tag byte including reserved tag 1 (ML-DSA-65) without rejection. Spec Appendix F.3 says tag 1 is "Reserved, not implemented, reject with unsupported_pq_algorithm."
+    - Impact: Reserved tags can be deserialized, potentially causing downstream size mismatches or acceptance of unimplemented algorithms.
+    - Next step: Add tag validation in `from_string()` rejecting tags 1 and >3 with unsupported_pq_algorithm.
+    - Tags: minor|crypto|bug|consensus|gap
+
+[ ] FIXME-ses-20261211-000171 C++ pq_key.cpp:51-52 ML-DSA-87 KeyGen ignores seed parameter (CRITICAL - consensus)
+    - Context: fc::ecc::private_key::generate() and fc::ecc::mldsa87_private_key::generate() are called WITHOUT seed parameter in pq_makedsa87_private_key(). NIST FIPS 204 requires deterministic key generation from 32-byte seed. Implementation ignores seed and uses random generation.
+    - Impact: PQ keys are non-deterministic; key derivation from brainkey is broken; cross-repo key derivation fails; identical brainkeys do not produce identical keys.
+    - Next step: Implement seed-based key generation in mldsa87_private_key::generate(seed) that deterministically derives key from seed per FIPS 204 Section 5.1.
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000172 C++ pq_authorization.cpp:84-105 hybrid_leg_digest never called (CRITICAL - consensus)
+    - Context: hybrid_leg_digest() computes SHA-384("BTS-PQ-HYBRID/v1" || chain_id || tx_digest || classical_sig_bytes || key_ref) but is never called from transaction authority verification. check_authority() only checks _pq_sigs->has_key_ref(key_ref) (presence), never calls hybrid_leg_digest() or verify hybrid signature cryptographically.
+    - Impact: Hybrid PQ leg is never cryptographically verified. Any signature with matching key_ref passes, regardless of whether PQ leg is valid.
+    - Next step: Add cryptographic verification of PQ leg in authority verification: extract classical sig bytes and PQ sig bytes from pq_signature_type, compute hybrid_leg_digest(), call verify() on both legs.
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000143 C++ pq_authorization.cpp:48-82 pq_signature_store::add() does no cryptographic verification (Critical - consensus)
+    - Context: pq_signature_store::add() only checks tag validity (51-54), exact length (57-60), duplicate key_ref (63-65), count cap (68-70), byte cap (73-76). No cryptographic verification of PQ signature bytes is performed. All signature verification is deferred to check_authority() which only checks key_ref presence, not cryptographic validity.
+    - Impact: A transaction with a malformed PQ signature that has correct tag, length, and key_ref passes signature verification. False authorizations possible.
+    - Next step: Add pq_signature_store::verify_all() method that cryptographically verifies all stored PQ signatures using pq_dual_verify. Call it from transaction authority checking.
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000144 C++ transaction.cpp:215-225 PQ key_auths iterated without cryptographic verification (Critical - consensus)
+    - Context: transaction.cpp:215-225 authority checking iterates over auth.pq_key_auths.value and checks _pq_sigs->has_key_ref(key_ref) - only presence check, no cryptographic verification of PQ signature bytes.
+    - Impact: Transaction with malformed PQ signature but correct key_ref passes authority verification.
+    - Next step: Add cryptographic PQ signature verification in check_authority() using pq_dual_verify(). For each PQ key_ref, call pq_dual_verify(key.pubkey, tx_digest, sig_bytes) and require both legs to pass.
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000144 C++ Argon2id throws at runtime in OpenSSL backend (Critical - wallet V2 non-functional)
+    - Context: argon2id.cpp:24-27 openssl_argon2id_derive throws fc::exception("Argon2id not available in OpenSSL backend"). argon2id_derive() at line 66 always throws for OpenSSL backend (default FC_PQ_BACKEND_OPENSSL).
+    - Impact: Wallet V2 cannot derive keys using Argon2id. Any wallet creation or password derivation using Argon2id throws at runtime. Both C++ core wallet and client libraries depending on C++ Argon2id are non-functional for wallet V2.
+    - Next step: Implement Argon2id using libsodium or libcrypt, or provide a fail-closed fallback that doesn't throw at runtime. Update spec to document Argon2id backend requirement.
+    - Tags: frontier|crypto|bug|consensus|wallet|needs-human
+
+[ ] FIXME-ses-20261211-000132 C++ password entropy floor 8 chars instead of 12 (Major - security policy)
+    - Context: Spec §7.2 requires 12-character minimum for light tier. C++ argon2id.cpp:125-135 entropy_meets_floor() uses 8-character minimum (password.size() < 8 returns false).
+    - Impact: C++ wallet allows passwords shorter than spec-mandated 12-character minimum for light tier.
+    - Next step: Change C++ entropy_meets_floor() minimum password length from 8 to 12 characters for light tier.
+    - Tags: frontier|security|bug|needs-human
+
+[ ] FIXME-ses-20261211-000133 Python/JS missing high tier (256 MiB) Argon2id (Major)
+    - Context: Spec §7.2 requires 256 MiB high tier. Python kdf.py and JS argon2id.js only implement 64 MiB light tier defaults. No high tier constant or tier parameter exists.
+    - Impact: Python and JS client libraries cannot create high-tier wallets with 256 MiB Argon2id.
+    - Next step: Add high tier constants and tier selection to Python kdf.py and JS argon2id.js.
+    - Tags: resolved|feature|bug|consensus|cross-repo|needs-human
+
+[ ] FIXME-ses-20261211-000168 JS SDK missing raw binary payload encode for PQ memos (GAP - cross-repo interop)
+    - Context: JS `lib/ecc/src/pq_memo.js:112-160` `encodePQMemo()` returns only a dict `{message, nonce, version, from_ek, to_ek, ct}`. No JS function returns the canonical flat binary payload `version(1) || sender_ek(1568) || kem_ct(1568) || nonce(12) || ct+tag(var)`. Python `memo.py:69-120` `encode_memo()` returns raw bytes of exactly that flat layout; C++ `pq_memo.cpp:71-81` `serialize()` produces the same flat bytes.
+    - Impact: JS cannot produce raw bytes needed for PQ1 magic-prefix wrapping (`PQ1` + flat payload) or the `pq_ciphertext` field in `memo_data` (raw vector<char>). JS-encrypted memos cannot be decoded by C++/Python at the wire level.
+    - Next step: Add `encodePQMemoRaw(recipientEk, message, options)` returning a `Buffer` of `version || sender_ek || kem_ct || nonce || ct_and_tag`, mirroring Python `encode_memo()`. Export it alongside `encodePQMemo()`.
+    - Tags: frontier|crypto|bug|consensus|cross-repo|memo|needs-human
+
+[ ] FIXME-ses-20261211-000169 JS SDK decodePQMemo missing from_ek length validation (GAP - cross-repo interop)
+    - Context: JS `lib/ecc/src/pq_memo.js:195` decodes `fromEk = Buffer.from(memoDict.from_ek, "hex")` with no length check. Should be exactly `MLKEM_1024_EK_LEN` (1568) bytes. Python `memo.py:141-145` enforces minimum payload length; C++ `pq_memo.cpp:163` explicitly checks `sender_ek.size() != SENDER_EK_LEN`.
+    - Impact: Incorrectly sized sender ephemeral key feeds into `_context()` and produces wrong derived key, causing delayed GCM/auth failure instead of explicit upfront rejection.
+    - Next step: Add after line 196: `if (fromEk.length !== MLKEM_1024_EK_LEN) throw new PQMemoError(...)`.
+    - Tags: frontier|crypto|bug|consensus|cross-repo|memo|needs-human
+
+[ ] FIXME-ses-20261211-000170 Python memo.py decode lacks sender_key_id verification — no key_id() in Python (GAP - cross-repo interop)
+    - Context: Python `bitsharesbase/pq/memo.py:124-174` `decode_memo_payload` throws on short payload, bad version, GCM auth failure, checksum mismatch — fail-closed MATCH. But it never verifies `sender_key_id` against the sender's published PQ key. There is no `pq_key_id()` function anywhere in `repos/python-bitshares/bitsharesbase/pq/` (confirmed by grep). C++ `pq_memo.cpp:198-206` and `pq_key.cpp:45-52` compute `SHA-256(tag || data)`. Python `variants.py:246-249` `__eq__` compares type+data but has no `key_id()`.
+    - Impact: Python memo decryption cannot verify sender_key_id matches sender's PQ authority key. Cross-repo key_ref matching breaks.
+    - Next step: Add `PublicKeyVariant.key_id()` returning `hashlib.sha256(bytes([self.type]) + self._raw).digest()` and/or module-level `pq_key_id(type, data)`. Add sender verification step in `decode_memo_payload` checking `sender_ek` against sender's published PQ memo key_id.
+    - Tags: frontier|crypto|bug|consensus|cross-repo|memo|needs-human
+
+[ ] FIXME-ses-20261211-000171 Python exchange_parsers.py falls back to plaintext on PQ memo encryption failure (CONTRADICTS - fail-closed rule)
+    - Context: Python `bitsharesbase/pq/exchange_parsers.py:152-160` `build_withdrawal` catches `Exception` from `encode_memo()` and silently falls back to plaintext `memo.encode("utf-8")`. Spec §5.2 memo correctness rules: "Fail closed. If PQ memo encryption throws, the operation fails. It MUST NOT fall back to a classical memo when the recipient published a PQ memo key."
+    - Impact: Post-sunset, a withdrawal to a PQ-registered recipient with a failed PQ memo encryption would be sent in plaintext, silently bypassing fail-closed rule and exposing the memo on chain.
+    - Next step: Remove the try/except fallback at lines 154-160. Let `encode_memo()` exceptions propagate so the withdrawal fails. Or add `fail_closed: bool = True` parameter.
+    - Tags: frontier|crypto|bug|consensus|cross-repo|memo|needs-human
+
+[ ] FIXME-ses-20261211-000172 Python PQ_MEMO_MAGIC ("PQ1") defined but unused (GAP - cross-repo interop)
+    - Context: Python `bitsharesbase/pq/memo.py:38` defines `PQ_MEMO_MAGIC = b"PQ1"` with comment "no-fork interim prefix (BSIP-139 Section 5.3)". Zero usages found outside the definition. `encode_memo_dict()` (line 177-207) returns dict without PQ1 prefix. No code path wraps payload in `PQ1 || payload`.
+    - Impact: Python cannot produce PQ1-interim-format memos. C++ `pq_memo_envelope.cpp:15-18` serializes without PQ1 magic too. PQ memos cannot be distinguished from classical memos or detected as PQ1 format.
+    - Next step: Add `encode_pq1_memo()` prepending `PQ_MEMO_MAGIC` to `encode_memo()` output. Add `decode_pq1_memo_payload()` stripping and validating `PQ1` magic prefix before calling `decode_memo_payload()`.
+    - Tags: frontier|crypto|bug|consensus|cross-repo|memo|needs-human
+
+[ ] FIXME-ses-20261211-000173 Python has no key_id() implementation at all (GAP - cross-repo interop)
+    - Context: `grep` confirmed no `key_id`/`pq_key_id` anywhere in `repos/python-bitshares/bitsharesbase/pq/`. Spec V2.0 Appendix F.1: `key_id = SHA-256(tag || data)`. C++ `pq_public_key_type::key_id()` computes this correctly. Python `PublicKeyVariant.__eq__` compares type+data but no `key_id()` method.
+    - Impact: Python cannot compute key_id matching C++ for the same PQ key. Authority verification using key_ref will fail between Python clients and C++ core.
+    - Next step: Add `PublicKeyVariant.key_id()` returning `hashlib.sha256(bytes([self.type]) + self._raw).digest()` matching C++ `SHA-256(tag || data)`.
+    - Tags: frontier|crypto|bug|consensus|cross-repo|needs-human
+
+[ ] FIXME-ses-20261211-000174 Python exchange_parsers.py memo_key hex decoding is fragile (GAP - cross-repo interop)
+    - Context: Python `exchange_parsers.py:155`: `recipient_ek=bytes.fromhex(memo_key.replace("BTSKEM", ""))`. But `memo_key` from `registry_client.get_memo_key()` returns raw BTSKEM base58 string (e.g. `BTSKEMxxxx...`), not hex. `bytes.fromhex()` on base58 chars either garbage-decodes or throws. No base58 decode via `PublicKeyVariant.from_kem_string`.
+    - Impact: `build_withdrawal` mishandles BTSKEM base58 memo keys. Python cannot correctly extract the raw 1568-byte ML-KEM encapsulation key from a BTSKEM-prefixed base58 string.
+    - Next step: Use `PublicKeyVariant.from_kem_string(memo_key).data` to get raw 1568-byte EK instead of `bytes.fromhex(memo_key.replace("BTSKEM",""))`.
+    - Tags: frontier|crypto|bug|consensus|cross-repo|memo|needs-human
+
+[ ] FIXME-ses-20261211-000175 C++ check_authority() only verifies tag 0 (ML-DSA-87); tags 1,2,3 silently skipped (CONTRADICTS)
+    - Context: C++ `libraries/protocol/transaction.cpp:216-236` guard `pq_sig->which() == 0` means tags 1 (ML-DSA-65 reserved), 2 (SLH-DSA), 3 (Hybrid) are never cryptographically verified. Spec §3.3 defines four authority classes; §3.4/M.4 require both legs of hybrid verified. Tag 3 hybrid signatures required for and-hybrid authorities are never verified.
+    - Impact: Hybrid (tag 3) and SLH-DSA (tag 2) signatures pass authority verification without any cryptographic check. and-hybrid authorities can be satisfied by classical-only signatures when classical weight alone reaches threshold.
+    - Next step: Remove `which() == 0` restriction. Dispatch on tag: tag 0 → ML-DSA-87 verify, tag 2 → SLH-DSA verify, tag 3 → split into classical+PQ legs, verify both via hybrid_leg_digest + pq_dual_verify. Tag 1 rejected (reserved).
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000176 C++ pq_signature_store::add() performs cheap rejection only, no cryptographic verification (GAP)
+    - Context: C++ `libraries/protocol/src/pq_authorization.cpp:48-82` `add()` checks tag validity, exact length, duplicate key_ref, count cap, byte cap. Never calls `pq_dual_verify`, `hybrid_leg_digest`, or any verification. Spec §8.3/M.4 requires cryptographic verification of PQ signatures during consensus.
+    - Impact: Malformed but correctly-sized signature for valid key is stored. If check_authority() short-circuits (classical weight meets threshold), PQ signature is never cryptographically checked. False authorizations possible.
+    - Next step: Move cryptographic verification into `add()` so store only contains verified signatures. OR ensure check_authority() always verifies every PQ key_auth entry regardless of classical weight threshold.
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000177 C++ pq_key_id(vector<char>) in pq_memo.cpp hashes raw bytes without tag (CONTRADICTS — similar to #000117)
+    - Context: C++ `libraries/protocol/pq_memo.cpp:198-201` `pq_key_id(vector<char>)` computes `fc::sha256::hash(public_key_bytes)` — raw bytes only, no tag byte. Spec Appendix F.1: `key_id = SHA-256(tag || data)`. `pq_public_key_type::key_id()` (pq_key.cpp:45-52) correctly computes SHA-256(tag || data).
+    - Impact: Two different key_id computations exist in pq_memo.cpp vs pq_key.cpp for the same key data. Key_ref matching breaks between memo verification and authority verification.
+    - Next step: Change `pq_key_id(vector<char>)` overload to accept tag parameter computing SHA-256(tag || bytes), or deprecate in favor of `pq_public_key_type::key_id()`.
+    - Tags: frontier|crypto|bug|consensus|cross-repo|needs-human
+
+[ ] FIXME-ses-20261211-000178 C++ expected_sig_size(2) returns 7856 only, rejects valid SLH-DSA-256s (29792 bytes) (CONTRADICTS)
+    - Context: C++ `libraries/protocol/src/pq_authorization.cpp:36-46` `expected_sig_size()` case 2 returns 7856 (SLH-DSA 128s). Spec Appendix F.3 supports SLH-DSA-128s (0x03, total 7856 B) and SLH-DSA-256s (0x07, total 29792 B). `add()` rejects any tag-2 signature not exactly 7856 bytes as `pq_signature_over_length`.
+    - Impact: Valid 29792-byte SLH-DSA-256s signatures are rejected by the signature store. Wire format unpacker in pq_signature.hpp handles both parameter sets, but store size validator does not.
+    - Next step: Make `expected_sig_size()` for tag 2 accept a set {7856, 29792}, or move SLH-DSA size validation to mirror wire-format logic in pq_signature.hpp (read parameter-set byte, select size).
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000179 C++ verify_account_authority_pq() performs no cryptographic signature verification (CONTRADICTS)
+    - Context: C++ `libraries/app/database_api.cpp:2684-2722` `verify_account_authority_pq()` iterates `pq_key_auths`, checks if caller's key is present with sufficient weight, returns true. Never verifies any signature against tx digest, never checks `pq_signature_store`, never calls `pq_dual_verify`. Legacy `verify_account_authority` (line 2646) takes `flat_set<public_key_type>` and cannot accept PQ keys.
+    - Impact: Client libraries cannot verify PQ authorities cryptographically. Exchanges cannot check whether an account's authority is satisfied by PQ keys with actual signature verification.
+    - Next step: Implement actual PQ signature verification: construct `pq_signature_store` from provided PQ signatures, call check_authority equivalent with `pq_dual_verify` for tag 0 and hybrid verification for tag 3. Update/deprecate legacy verify_account_authority.
+    - Tags: frontier|api|bug|consensus|cross-repo|needs-human
+
+[ ] FIXME-ses-20261211-000180 C++ hybrid_leg_digest() defined but never called in production code (GAP)
+    - Context: C++ `libraries/protocol/src/pq_authorization.cpp:84-105` `hybrid_leg_digest()` computes `SHA-384("BTS-PQ-HYBRID/v1" || chain_id || tx_digest || classical_sig || key_id)`. Only invoked in tests (`tests/tests/pq_authorization_tests.cpp`). `transaction.cpp:216-236` `check_authority()` never calls it.
+    - Impact: Tag 3 hybrid signatures (4692 bytes = 65-byte classical sig + 4627-byte ML-DSA-87 sig) cannot be verified as hybrid. Both legs cannot be bound and verified per Spec §3.4/M.4.
+    - Next step: Add tag 3 handling in `check_authority()`: extract classical leg (65 bytes) and PQ leg (4627 bytes) from sig.sig(), compute `hybrid_leg_digest()` to bind them, verify classical ECDSA leg against tx digest, verify PQ leg via `pq_dual_verify` against hybrid digest. Both legs must pass.
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000181 C++ No and-hybrid authority logic — classical weight alone can satisfy hybrid authority (CONTRADICTS)
+    - Context: C++ `libraries/protocol/transaction.cpp:200-236` classical key loop and PQ key loop are independent. No authority-class detection. For and-hybrid authority where neither family reaches threshold individually, no combination of separate classical-only + PQ-only signatures can pass — only tag 3 hybrid works, but tag 3 not handled (Finding #000175).
+    - Impact: and-hybrid security property violated: classical weight alone reaching threshold returns true without requiring any PQ signature. Hybrid (tag 3) signatures required for and-hybrid authorities are never verified.
+    - Next step: Add authority-class detection before signature loops. For and-hybrid authorities, require at least one tag 3 hybrid signature where both legs verify, and require both families' weights to contribute.
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000182 C++ No requirement that all PQ key_auths entries have corresponding verified signatures (GAP)
+    - Context: C++ `libraries/protocol/transaction.cpp:216-236` iterates `auth.pq_key_auths.value`, calls `_pq_sigs->find_signature(key_ref)`. If no signature exists for a PQ key in authority, that key contributes zero weight — no error raised. Spec §3.4: "A missing, malformed or mismatched leg rejects the signature."
+    - Impact: Authority with PQ keys but no corresponding PQ signatures may still pass if other keys meet threshold. For and-hybrid authorities where PQ signatures are mandatory, this is critical.
+    - Next step: After signature loops, if authority contains PQ keys, require at least one PQ signature found and verified. For and-hybrid authorities, require every PQ key in authority to have corresponding verified hybrid signature.
+    - Tags: frontier|crypto|bug|consensus|needs-human

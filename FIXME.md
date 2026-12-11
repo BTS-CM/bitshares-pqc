@@ -1048,3 +1048,45 @@ None open. The three frontier PQ backend items moved to Resolved Items on
     - Impact: JS SDK cannot encode/decode PQ memos. A memo encrypted by JS cannot be decrypted by C++/Python and vice versa. Cross-repo PQ memo interop is impossible from JS.
     - Next step: Implement `lib/ecc/src/PQMemo.js` with `encode_memo()`/`decode_memo_payload()` mirroring Python `memo.py`. Add `PQ1` wrapper for `PQ_MEMO_MAGIC`. Add cross-repo interop tests verifying byte-identical serialization between JS, Python, and C++.
     - Tags: frontier|crypto|bug|consensus|cross-repo|memo|needs-human
+
+[ ] FIXME-ses-20261211-000161 Python memo.py doesn't combine classical ECDH leg (CRITICAL - cross-repo interop)
+    - Context: Python `libraries/python-bitshares/bitsharesbase/pq/memo.py:105-108` calls `be.mlkem_encapsulate(recipient_ek)` returning only `ss_pq`. `python-bitshares/bitsharesbase/pq/memo.py:51-61` `_context()` uses `b"BTS-PQ-memo-v1" + (b"-hybrid" if hybrid else b"-pq")` but no classical ECDH shared secret is combined.
+    - Impact: Python memo encryption uses same key for hybrid and pure-PQ modes. A memo encrypted by Python during hybrid window cannot be decrypted by C++ which combines classical ECDH + ML-KEM shared secrets per spec 5.2.
+    - Next step: Add `ss_classical: Optional[bytes] = None` parameter to `encode_memo()` and `decode_memo_payload()`. When `hybrid=True`, require `ss_classical` and compute `shared_secret = ss_classical + ss_pq`. Alternatively, implement ECDH in Python backend and pass classical shared secret from caller.
+    - Tags: frontier|crypto|bug|consensus|cross-repo|memo|needs-human
+
+[ ] FIXME-ses-20261211-000162 Python memo.py encodes nonce as decimal string, not raw bytes (Critical - cross-repo interop)
+    - Context: Python `bitsharesbase/pq/memo.py:202` encodes nonce as `str(int.from_bytes(nonce, "big"))` (decimal ASCII string) in `encode_memo_dict()`. Python `memo.py:114-120` `encode_memo()` serializes nonce as raw 12 bytes. JS `lib/ecc/src/PublicKeyVariant.js` and C++ `pq_memo.cpp:114-120` use raw 12-byte nonce.
+    - Impact: Python `encode_memo_dict()` output cannot be concatenated with other hex fields to reconstruct canonical wire format. Cross-repo decode fails when nonce is included as decimal string instead of raw bytes.
+    - Next step: Change `encode_memo_dict()` to use `nonce.hex()` (raw hex bytes) matching `from_ek`/`to_ek`/`ct` fields. Add `decode_memo_dict()` that reconstructs canonical payload from dict fields.
+    - Tags: frontier|crypto|bug|consensus|cross-repo|memo|needs-human
+
+[ ] FIXME-ses-20261211-000163 Python memo.py defines PQ_MEMO_MAGIC but never uses it (Critical - cross-repo interop)
+    - Context: Python `bitsharesbase/pq/memo.py:38` defines `PQ_MEMO_MAGIC = b"PQ1"` but `encode_memo()` at line 114-120 and `encode_memo_dict()` at line 202-207 never prepend it. `decode_memo_payload()` at line 124-144 does not detect or strip `PQ1` magic prefix.
+    - Impact: C++ `pq_memo_envelope.cpp:15-18` serializes `version_byte || recipient_key_id(32) || sender_key_id(32) || kem_ct(1568) || nonce(12) || AEAD_ct(var)` without `PQ1` magic prefix. Python `memo.py:114-120` `encode_memo()` also serializes without `PQ1` magic. C++ and Python PQ memos cannot detect each other's format.
+    - Next step: Add `encode_pq1_memo()` that prepends `PQ_MEMO_MAGIC` to `encode_memo()` output. Add `decode_pq1_memo_payload()` that strips and validates `PQ1` magic prefix before calling `decode_memo_payload()`.
+    - Tags: frontier|crypto|bug|consensus|cross-repo|memo|needs-human
+
+[ ] FIXME-ses-20261211-000164 Python exchange_parsers.py falls back to plaintext on PQ memo encryption failure (Critical - cross-repo interop)
+    - Context: Python `libraries/python-bitshares/bitsharesbase/pq/exchange_parsers.py:154-160` catches `Exception` from `encrypt_memo()` and silently falls back to plaintext. Per S-5, if PQ encryption throws, operation MUST fail - it MUST NOT fall back to classical memo.
+    - Impact: Post-sunset, a transaction from a PQ-registered recipient with a failed PQ memo encryption would be sent in plaintext, silently bypassing fail-closed rule.
+    - Next step: Remove `try/except` fallback at lines 154-160. Let `encode_memo()` exceptions propagate so caller handles explicitly. Or add `fail_closed: bool = True` parameter to enforce strict PQ memo encryption.
+    - Tags: frontier|crypto|bug|consensus|cross-repo|memo|needs-human
+
+[ ] FIXME-ses-20261211-000165 Python variants.py maps BTSKEM prefix to ML-DSA-87 tag (Critical - cross-repo interop)
+    - Context: Python `bitsharesbase/pq/variants.py:76` maps `BTSKEM` prefix to `KEY_TYPE_MLDSA_87` (tag 0). Spec Appendix F.3 and Python `pq_public_key_type` tag 0 = ML-DSA-87 (a signature key type, not KEM encapsulation key). ML-KEM encapsulation keys are NOT public keys and should not share tag namespace with PQ public keys.
+    - Impact: If a BTSKEM-prefixed key is deserialized via `from_public_key_string()`, it will be assigned `ML-DSA-87` tag and interpreted as a 2592-byte ML-DSA-87 public key, but raw data is 1568-byte ML-KEM encapsulation key. Verification will fail with size mismatch.
+    - Next step: Either put `BTSKEM` prefix in separate tag (e.g., reserved KEM tag) or remove `BTSKEM` from `TYPE_BY_PREFIX` so `from_public_key_string()` rejects BTSKEM-prefixed keys. Document that KEM keys use `from_kem_string()` path, not `from_public_key_string()`.
+    - Tags: frontier|crypto|bug|consensus|cross-repo|needs-human
+
+[ ] FIXME-ses-20261211-000166 No JS PQ memo implementation (Critical - cross-repo interop)
+    - Context: JS `lib/serializer/src/types.js` defines `public_key_variant`/`signature_variant` with PQ tags. `lib/chain/src/TransactionBuilder.js:731-767` has `getRequiredSignaturesPq()` and `add_pq_signature()`. No PQ memo encode/decode implementation exists in bitshares-js.
+    - Impact: JS SDK cannot encode/decode PQ memos. A memo encrypted by JS cannot be decrypted by C++/Python and vice versa. Cross-repo PQ memo interop is impossible from JS.
+    - Next step: Implement `lib/ecc/src/PQMemo.js` with `encode_memo()`/`decode_memo_payload()` mirroring Python `memo.py`. Add `PQ1` wrapper for `PQ_MEMO_MAGIC`. Add cross-repo interop tests verifying byte-identical serialization between JS, Python, and C++.
+    - Tags: frontier|crypto|bug|consensus|cross-repo|memo|needs-human
+
+[ ] FIXME-ses-20261211-000167 Python memo.py doesn't check key_ref match for sender during decryption (Critical - cross-repo interop)
+    - Context: Python `libraries/python-bitshares/bitsharesbase/pq/memo.py:124-144` `pq_key_id()` computes `SHA-256(raw_bytes)` without tag byte. C++ `pq_public_key_type::key_id()` computes `SHA-256(tag || data)`. Sender_key_id computed by Python won't match key_id computed by C++ for same PQ key.
+    - Impact: Python memo decryption computes key_id differently than C++. Sender_key_id computed by Python won't match key_id computed by C++ for same PQ key.
+    - Next step: Update Python `pq_key_id()` to use `SHA-256(tag || data)` matching `pq_public_key_type::key_id()`.
+    - Tags: frontier|crypto|bug|consensus|cross-repo|needs-human

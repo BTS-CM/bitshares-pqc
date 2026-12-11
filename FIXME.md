@@ -1794,3 +1794,69 @@ None open. The three frontier PQ backend items moved to Resolved Items on
     - Impact: Developers must manually replicate REQUIREMENTS.md command line. Error-prone.
     - Next step: Add CMakePresets.json with release preset encoding REQUIRED flags from REQUIREMENTS.md §193-206, including Boost_NO_BOOST_CMAKE=ON and CMAKE_POLICY_VERSION_MINIMUM=3.5.
     - Tags: frontend|build|cmake|needs-human
+
+[ ] FIXME-ses-20261211-000292 BSIP-139 memo KDF double-hash — C++ vs Python/JS mismatch (CRITICAL - cross-repo interop)
+    - Context: BSIP-139 Section "Shared Secret": `shared_secret = HKDF-SHA-384(ss_classical || ss_pq, info=context, L=derived_key_length)`. C++ `libraries/protocol/pq_memo.cpp:27-51` computes `memo_context()` as `SHA-384("BTS-PQ-memo-v1-hybrid/pq" || sender_ek || recipient_ek || kem_ct)`, then `derive_memo_key()` at line 58 calls `fc::hybrid_sp800_56c_combine({}, ikm, context, {}, {}, 32)`. Inside `hybrid_sp800_56c_combine` (`libraries/fc/src/crypto/hybrid.cpp:57-63`), context is hashed again: `info_digest = SHA-384(context || "" || "")`. So C++ HKDF `info = SHA-384(SHA-384(...))` — double-hashed. Python `memo.py:51-61` and JS `pq_memo.js:87-94` single-hash: `info = context` directly.
+    - Impact: C++ and Python/JS PQ memos use different HKDF info values. A memo encrypted by Python cannot be decrypted by C++ and vice versa. Cross-repo interop broken. Previously documented as FIXME-ses-20261211-000116 (claimed resolved but code still double-hashes).
+    - Next step: Align C++ to Python/JS — either call `hkdf_sha384_derive(ikm, {}, context, 32)` directly bypassing `hybrid_sp800_56c_combine`'s extra hash, or change Python/JS to double-hash. Option (a) matches BSIP-139 `info=context`.
+    - Tags: frontier|crypto|bug|consensus|cross-repo|memo|needs-human
+
+[ ] FIXME-ses-20261211-000293 BSIP-138 missing brainkey→PQ-key derivation (GAP — unimplemented in all repos)
+    - Context: BSIP-138 Section "Normative Pseudocode": `mldsa_seed = HKDF-SHA384(ikm=brainkey_bytes, salt=chain_id, info=role_info, L=32)`, `mlkem_seed = HKDF-SHA384(ikm=brainkey_bytes, salt=chain_id, info=role_info, L=64)`, `role_info = 'BTS-PQ-v1' || varuint(account_index) || role`. No implementation exists in C++ `libraries/fc/src/crypto/argon2id.cpp` (Argon2id wallet KDF only), JS `lib/ecc/src/argon2id.js` (Argon2id only), or Python `bitsharesbase/pq/kdf.py` (Argon2id only).
+    - Impact: The core UX mechanism (derive PQ keys from existing brainkey, no re-backup) is entirely unimplemented. Users cannot migrate PQ keys from brainkeys.
+    - Next step: Implement `derive_pq_keys_from_brainkey(brainkey_bytes, chain_id, account_index, role)` using HKDF-SHA-384 per BSIP-138 in all three repos, with cross-repo golden test vectors.
+    - Tags: frontier|crypto|bug|consensus|cross-repo|needs-human
+
+[ ] FIXME-ses-20261211-000294 BSIP-144 sunset rejection at wrong time — uses is_pq_serialization_active() instead of sunset deadline (CONTRADICTS)
+    - Context: BSIP-144 Section "Gate G2": "Legacy-only signatures on new transactions are rejected" at sunset T (Gate G2), separate from PQ activation (Fork 1). C++ `libraries/chain/db_block.cpp:955-961` rejects `has_only_legacy_signatures()` whenever `is_pq_serialization_active()` is true, which returns true at PQ activation (Fork 1) — potentially years before sunset T.
+    - Impact: Legacy-only transactions rejected at Fork 1 activation instead of Gate G2 sunset T. Conflicts with spec's separate activation vs sunset timeline.
+    - Next step: Change `db_block.cpp:955` to check against actual sunset deadline (`pq_authority_deadline` or `pq_emergency_sunset`), not `is_pq_serialization_active()`.
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000295 BSIP-145 state hash scope — only 6 object classes, not all state (GAP)
+    - Context: BSIP-145 Section "State Hash Definition": `compute_state_hash()` computes SHA-256 over ALL persistent state objects in deterministic order: protocol space (1.x.x) first, then implementation space (2.x.x), ordered by object type ID then object ID, with explicit exclusion table. C++ `libraries/chain/db_block.cpp:1181-1236` only hashes: head block header, chain parameters, witness schedule, committee members, top 100 assets, chain ID. `compute_state_hash_for_block` (line 1238) admits it's a "simplified version."
+    - Impact: State hash not canonical per BSIP-145. AX-R10 cannot pass. Cross-node sync verification fails.
+    - Next step: Implement full state hash over all protocol/implementation space objects per BSIP-145, with exclusion table and deterministic ordering by object type ID then object ID.
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000296 BSIP-149 ECDSA canary — no implementation anywhere (GAP)
+    - Context: BSIP-149 Section "Canary Definition": Defines `CANARY_SEED[]`, `CANARY_MESSAGE[]` with reproducible verification in C++, JS, Python. No `pq_canary.cpp`, no constants, no verification in `block.cpp`, `transaction.cpp`, or `db_block.cpp`. `tooling/pq_canary.py` referenced in AX-R17 does not exist.
+    - Impact: Canary values and verification code missing entirely. AX-R17 cannot pass.
+    - Next step: Implement canary seed, message derivation, verification in C++ and Python (`tooling/pq_canary.py`). Add canary verification to block validation path per Spec M.4.
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000297 BSIP-148 missing strand-funds check for per-scheme disable (GAP - Invariant 4)
+    - Context: BSIP-148 Invariant 4: "Before disabling a PQ scheme, the evaluator verifies no active account has an authority where the only PQ keys are of the scheme being disabled. If such accounts exist, reject with `pq_scheme_disable_would_strand_funds`." C++ `libraries/chain/committee_member_evaluator.cpp:105-113` only checks cumulative all-disabled. No per-scheme check. No `pq_scheme_disable_would_strand_funds` exception exists.
+    - Impact: Disabling a single PQ scheme can strand funds for accounts whose only PQ keys use that scheme. No pre-disable evaluation check.
+    - Next step: In `committee_member_evaluator.cpp::do_evaluate`, when `disabled_pq_schemes` is proposed, iterate all accounts; for each account whose authority has PQ keys only in scheme(s) being newly disabled, reject with `pq_scheme_disable_would_strand_funds`.
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000298 BSIP-141 exit window hardcoded to fork+365d, not from vote to disable (CONTRADICTS)
+    - Context: BSIP-141 Section "Phase 2": "A mandatory unblinding exit window of no less than 12 months from vote to disable." C++ `libraries/chain/confidential_evaluator.cpp:199`: `auto exit_window_end = HARDFORK_BTS_PQ_1_TIME + fc::days(365);` — exit window hardcoded to 365 days after hard fork time, not 12 months from governance vote that disables confidential ops.
+    - Impact: Exit window not parameterized by vote time. No governance-recorded window start.
+    - Next step: Make exit window configurable from governance vote time, not hardcoded to fork+365d.
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000299 bsip-index.json BSIP-141 gate mapped to G2, spec says Fork 3 (CONTRADICTS)
+    - Context: `docs/deliverable/bsip-index.json:55`: BSIP-141 `"gate": "G2"`. Spec Appendix C (line 994): BSIP-141 → "Fork 3 vote". Gate G2 is legacy sunset (BSIP-144). Confidential-op disable is Fork 3 governance-gated enforcement per spec Section 10.1.
+    - Impact: Wrong gate mapping for BSIP-141. Confidential ops disable incorrectly associated with legacy sunset gate.
+    - Next step: Change BSIP-141 gate from "G2" to "Fork 3" (or introduce G3 gate for Fork 3 enforcement).
+    - Tags: frontend|documentation|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000300 JS BTSKEM prefix mapped to KEY_TYPE_MLDSA_87 tag 0 — violates separate memo key namespace (CONTRADICTS - BSIP-137)
+    - Context: BSIP-137 line 55: "BTSKEM: ML-KEM-1024 encapsulation keys for memos (no `pq_public_key_type` tag; a separate memo key namespace)." JS `lib/ecc/src/PublicKeyVariant.js:53`: `TYPE_BY_PREFIX[PREFIX_KEM] = KEY_TYPE_MLDSA_87;` — BTSKEM mapped to tag 0 (ML-DSA-87), violating the rule. A BTSKEM-encoded key would be deserialized as ML-DSA-87 authority key with wrong length validation.
+    - Impact: BTSKEM-encoded ML-KEM key created in JS cannot be correctly decoded by C++ or Python. Semantic inconsistency in variant namespace.
+    - Next step: Remove `TYPE_BY_PREFIX[PREFIX_KEM] = KEY_TYPE_MLDSA_87` from PublicKeyVariant.js:53. BTSKEM keys use separate namespace.
+    - Tags: frontier|crypto|bug|consensus|cross-repo|needs-human
+
+[ ] FIXME-ses-20261211-000301 BSIP-146 dual verifier default build lacks second backend (GAP)
+    - Context: BSIP-146 Section "Consensus Build Requirement": "When `FC_PQ_REQUIRE_DUAL_VERIFIER` is defined (mandatory for `witness_node`): Missing second backend = compile error." C++ `libraries/fc/src/crypto/pq_verifier.cpp:101-113`: `dual_verification_available()` returns true only when both `FC_PQ_BACKEND_OPENSSL` AND (`FC_PQ_BACKEND_LIBOQS` or `FC_PQ_BACKEND_AWSLC`) defined. Default OpenSSL-only build returns false.
+    - Impact: Default build compiles without independent second backend. Dual verification provides false confidence when FC_PQ_REQUIRE_DUAL_VERIFIER not causing compile error.
+    - Next step: Make default build include truly independent second backend, or make `FC_PQ_REQUIRE_DUAL_VERIFIER` cause compile error when only one backend available.
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000302 BSIP-146 primary/secondary role reversal (minor - CONTRADICTS)
+    - Context: BSIP-146 Section "Dual Verifier Architecture": Primary = "Vendored pinned C implementation (FIPS 204)", Secondary = "OpenSSL 3.5 `EVP_DigestSign/Verify` or AWS-LC." C++ `libraries/fc/src/crypto/pq_verifier.cpp:15-21`: Primary backend = `mldsa87_verify` (OpenSSL). Secondary = liboqs or AWS-LC. Roles reversed from spec.
+    - Impact: Documentation/spec mismatch on which backend is primary. Functional impact minor but spec-alignment issue.
+    - Next step: Correct primary/secondary role documentation or swap implementations to match spec.
+    - Tags: frontend|documentation|bug|consensus|needs-human

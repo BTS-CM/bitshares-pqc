@@ -46,13 +46,15 @@ The new type `pq_public_key_type` carries PQ keys as a tag byte followed by exac
 
 PQ keys are stored in `authority.pq_key_auths`, a gated field appended after `address_auths`. The legacy `key_auths` map is never touched by PQ keys. `pq_key_auths` emits zero bytes in legacy format and packs normally in current format.
 
-New address prefixes use SHA-384-truncated checksums and replace RIPEMD-160 checksums for all new key encodings:
+New address prefixes use SHA-384-truncated checksums and replace RIPEMD-160 checksums for all new key encodings. Each prefix maps to one `pq_public_key_type` tag from the table above, and the prefixes below carry the same tag numbers as `pq_public_key_type::_tag` in `types.hpp` and `KEY_TYPE_*` in `variants.py`:
 
-- `BTSMLD`: ML-DSA-87 public key (tag 1 in Python's `PublicKeyVariant` namespace)
-- `BTSMLD65`: ML-DSA-65 public key (tag 2)
-- `BTSLHS`: SLH-DSA public key (tag 3)
-- `BTSCOM`: SHA-256 key commitment public key (tag 4)
-- `BTSKEM`: ML-KEM-1024 encapsulation keys for memos
+- `BTSMLD`: ML-DSA-87 public key (tag 0)
+- `BTSMLD65`: ML-DSA-65 public key (tag 1)
+- `BTSLHS`: SLH-DSA public key (tag 2)
+- `BTSCOM`: SHA-256 key commitment public key (tag 3)
+- `BTSKEM`: ML-KEM-1024 encapsulation keys for memos (no `pq_public_key_type` tag; a separate memo key namespace)
+
+Legacy secp256k1 keys keep the `BTS` prefix and their frozen 33-byte `public_key_type` encoding. They hold no tag in the `pq_public_key_type` namespace, and tag 0 is ML-DSA-87, never secp256k1.
 
 ### S-2: pq_signature_type
 

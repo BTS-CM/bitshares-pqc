@@ -30,23 +30,25 @@ The hash is computed by serializing each object with `fc::raw::pack` under `pq_f
 
 ### History Anchor
 
-`signed_block_header` gains a gated field (appended last in reflection):
+`signed_block_header` carries a gated field declared in `block.hpp` and appended last in reflection:
 
 ```cpp
-fc::pq_gated<state_anchor_ext> state_anchor;
+/** BTS-PQ-1 Task 3.3: Post-quantum state anchor (gated: zero bytes in legacy format).
+ *  Emitted 10 minutes after PQ serialization activation. */
+fc::raw::pq_gated< fc::sha256 > state_anchor;
 ```
 
-Where `state_anchor_ext` contains:
+`FC_REFLECT_DERIVED` lists it after `witness_signature` and `witness_pq_signature`:
 
 ```cpp
-struct state_anchor_ext {
-    fc::sha256 state_hash;        // compute_state_hash() at this block
-    uint32_t block_num;           // block number of this anchor
-    fc::time_point_sec timestamp; // block timestamp
-};
+FC_REFLECT_DERIVED( graphene::protocol::signed_block_header, (graphene::protocol::block_header), (witness_signature)(witness_pq_signature)(state_anchor) )
 ```
 
-**Emission rule:** The first PQ-signed block at least 10 minutes after `pq_serialization_active` latch emits the anchor. Subsequent blocks may optionally include it.
+`state_anchor` holds one value: the SHA-256 state hash from `compute_state_hash()`. The payload is a plain `fc::sha256`, 32 bytes, with no surrounding struct, no block number, and no timestamp. The block that carries the anchor already identifies itself through `block_header.timestamp` and `block_header.previous`.
+
+`pq_gated<T>` emits zero bytes in legacy format and packs `T` normally in current format. Code reads or writes the hash through `.value`.
+
+**Emission rule:** The block generator sets `pending_block.state_anchor.value = compute_state_hash()` whenever PQ serialization is active. The first PQ-signed block at least 10 minutes after activation emits the anchor. Subsequent blocks may include it.
 
 ### Independent Reference Implementation
 

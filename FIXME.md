@@ -194,7 +194,7 @@ time. Items are checked off when resolved.
     - Impact (REMAINING): C++ consensus implementation (`libraries/protocol/pq_memo.cpp:30-33`) derives key as `SHA-384(shared_secret || "BTS-PQ-MEMO/v1")[0:32]` — different context string AND different construction (plain concat+truncate vs HKDF-SHA-384 with key/ciphertext binding). C++ and Python PQ memos cannot decrypt each other today. This interop gap is tracked as FIXME-ses-20261211-000116.
     - Tags: resolved-doc|cross-repo|documentation|interop-pending|needs-human
 
-[x] FIXME-ses-20261211-000120 PQ memo wire format mismatch: C++ envelope vs Python payload (CRITICAL - cross-repo interop)
+[ ] FIXME-ses-20261211-000120 PQ memo wire format mismatch: C++ envelope vs Python payload (CRITICAL - cross-repo interop)
     - Context: C++ `libraries/protocol/include/graphene/protocol/pq_memo.hpp:18` wire layout: `version(1) || sender_ek(1568) || kem_ct(1568) || nonce(12) || AEAD_ct(var)`. Python `bitsharesbase/pq/memo.py:114-120` wire layout: `version(1) || sender_ek(1568) || kem_ct(1568) || nonce(12) || ct+tag(var)`.
     - Resolution: C++ `pq_memo_encrypt()` now serializes `version_byte || sender_ephemeral_ek || kem_ct || nonce || aead_ct` matching Python/BSIP-139 exactly. `pq_memo_envelope` struct has fields `version_byte`, `sender_ek`, `kem_ct`, `nonce`, `aead_ct` matching the Python format.
     - Resolved: 2026-12-11
@@ -758,19 +758,19 @@ None open. The three frontier PQ backend items moved to Resolved Items on
     - Next step: Add PQ-aware verify_account_authority overload in C++ core accepting pq_public_key_type, and implement in JS and Python SDKs per Spec v2.0 Section 13.1.
     - Tags: frontier|api|bug|consensus|cross-repo|needs-human
 
-[x] FIXME-ses-20261211-000128 C++ dual verifier: both backends resolve to same OpenSSL mldsa87_verify (Critical - consensus determinism)
+[ ] FIXME-ses-20261211-000128 C++ dual verifier: both backends resolve to same OpenSSL mldsa87_verify (Critical - consensus determinism)
     - Context: Spec §8.3 requires two independent backends (vendored C + OpenSSL 3.5 or AWS-LC). C++ pq_verifier.cpp:15-62: primary_backend_verify calls mldsa87_verify; secondary_backend_verify under FC_PQ_BACKEND_AWSLC is a TODO stub falling back to mldsa87_verify; otherwise OpenSSL input-size checks + same mldsa87_verify call. Default OpenSSL build has identical code path for both backends.
     - Impact: Both backends resolve to the same OpenSSL function in the default build, directly violating Spec M-BM-'8.3 requirement for two independent implementations. Consensus determinism cannot be guaranteed via dual verification.
     - Next step: Implement a truly independent second backend (vendored C implementation of ML-DSA-87 verify, or AWS-LC native implementation). Ensure FC_PQ_REQUIRE_DUAL_VERIFIER is enforced at compile time.
     - Tags: frontier|crypto|bug|consensus|needs-human
 
-[x] FIXME-ses-20261211-000129 C++ PQ block signature not validated (Critical - consensus determinism)
+[ ] FIXME-ses-20261211-000129 C++ PQ block signature not validated (Critical - consensus determinism)
     - Context: Spec M.4 and §8.3 require classically signed blocks from PQ-registered witnesses to be rejected. C++ db_block.cpp:1073-1094 validates only classical validate_signee. block.cpp:108-134 defines validate_pq_signee but it has zero callers in block acceptance path.
     - Impact: A classically signed block from a PQ-registered witness passes block validation. No block-level rejection of legacy-only block signatures exists.
     - Next step: Call validate_pq_signee in block validation path after checking witness has a PQ signing key. Reject classically signed blocks from PQ-registered witnesses.
     - Tags: frontier|crypto|bug|consensus|needs-human
 
-[x] FIXME-ses-20261211-000130 C++ hybrid PQ leg never cryptographically verified (Critical - consensus determinism)
+[ ] FIXME-ses-20261211-000130 C++ hybrid PQ leg never cryptographically verified (Critical - consensus determinism)
     - Resolution: check_authority now calls pq_dual_verify on each PQ signature found in the store (ML-DSA-87 tag 0), verifying the transaction digest cryptographically instead of mere key_ref presence. Added pq_signature_store::find_signature helper. sign_state accepts tx_digest for PQ verification context.
     - Tags: resolved|frontier|crypto|bug|consensus|needs-human
     - Resolved: 2026-12-11
@@ -812,24 +812,24 @@ None open. The three frontier PQ backend items moved to Resolved Items on
     - Next step: Implement all missing PQ-aware API surfaces in JS, Python, and C++ core per Spec v2.0 Sections 4.14 and 13.1. Ensure naming conventions match (snake_case for Python, camelCase for JS).
     - Tags: frontier|api|bug|consensus|cross-repo|needs-human
 
-[x] FIXME-ses-20261211-000127 JS/Python missing PQ-aware verify_account_authority (Critical)
+[ ] FIXME-ses-20261211-000127 JS/Python missing PQ-aware verify_account_authority (Critical)
     - Resolution: C++ `database_api.cpp:2646` has `verify_account_authority` but takes legacy `public_key_type` (secp256k1), not `pq_public_key_type`. JS and Python SDKs have no equivalent method at all.
     - Tags: resolved|crypto|bug|consensus|cross-repo|needs-human
     - Resolved: 2026-12-11
 
-[x] FIXME-ses-20261211-000128 C++ dual verifier: both backends resolve to same OpenSSL mldsa87_verify (Critical - consensus determinism)
+[ ] FIXME-ses-20261211-000128 C++ dual verifier: both backends resolve to same OpenSSL mldsa87_verify (Critical - consensus determinism)
     - Context: Spec §8.3 requires two independent backends (vendored C + OpenSSL 3.5 or AWS-LC). C++ `pq_verifier.cpp:15-62`: `primary_backend_verify` calls `mldsa87_verify`; `secondary_backend_verify` under `FC_PQ_BACKEND_AWSLC` is a TODO stub falling back to `mldsa87_verify`; otherwise OpenSSL input-size checks + same `mldsa87_verify` call. Default OpenSSL build has identical code path for both backends.
     - Impact: Both backends resolve to the same OpenSSL function in the default build, directly violating Spec M-BM-'8.3 requirement for two independent implementations. Consensus determinism cannot be guaranteed via dual verification.
     - Next step: Implement a truly independent second backend (vendored C implementation of ML-DSA-87 verify, or AWS-LC native implementation). Ensure `FC_PQ_REQUIRE_DUAL_VERIFIER` is enforced at compile time.
     - Tags: frontier|crypto|bug|consensus|needs-human
 
-[x] FIXME-ses-20261211-000129 C++ PQ block signature not validated (Critical - consensus determinism)
+[ ] FIXME-ses-20261211-000129 C++ PQ block signature not validated (Critical - consensus determinism)
     - Context: Spec M.4 and §8.3 require classically signed blocks from PQ-registered witnesses to be rejected. C++ `db_block.cpp:1073-1094` validates only classical `validate_signee`. `block.cpp:108-134` defines `validate_pq_signee` but it has zero callers in block acceptance path.
     - Impact: A classically signed block from a PQ-registered witness passes block validation. No block-level rejection of legacy-only block signatures exists.
     - Next step: Call `validate_pq_signee` in block validation path after checking witness has a PQ signing key. Reject classically signed blocks from PQ-registered witnesses.
     - Tags: frontier|crypto|bug|consensus|needs-human
 
-[x] FIXME-ses-20261211-000130 C++ hybrid PQ leg never cryptographically verified (Critical - consensus determinism)
+[ ] FIXME-ses-20261211-000130 C++ hybrid PQ leg never cryptographically verified (Critical - consensus determinism)
     - Context: Spec M.4 requires both classical and PQ legs verified for hybrid signatures. C++ `transaction.cpp:215-225` authority checking over `pq_key_auths` only checks `_pq_sigs->has_key_ref(key_ref)` (presence in store), not cryptographic verification. `pq_authorization.cpp:84-105` computes `hybrid_leg_digest` but it's never fed into verification.
     - Impact: A transaction with a malformed PQ leg passes authority verification because only key reference presence is checked, not cryptographic verification.
     - Next step: Add cryptographic verification of the PQ leg in transaction authority checking using `pq_dual_verify` (not `pq_single_verify`) for PQ signatures.
@@ -863,13 +863,13 @@ None open. The three frontier PQ backend items moved to Resolved Items on
     - Tags: resolved|crypto|bug|consensus|cross-repo|needs-human
     - Resolved: 2026-12-11
 
-[x] FIXME-ses-20261211-000155 replay_mainnet_log.py placeholder — no recorded mainnet block log exists
+[ ] FIXME-ses-20261211-000155 replay_mainnet_log.py placeholder — no recorded mainnet block log exists
     - Context: `tooling/replay_mainnet_log.py` is implemented as a JSON-lines structural replay tool (`load_log`, `replay_events`, `process_event`, `verify_head_block`, `verify_pq_transactions`, `verify_state_hashes`). It reads a recorded mainnet block log, replays blocks through structural validation, verifies head block ID match, and reports all replay failures unfiltered. Verified working with a synthetic sample log (4 blocks, 1 PQ transaction, 1 state hash — all PASS). However, no recorded mainnet block log exists in the workspace, so the tool cannot be exercised against real mainnet data.
     - Impact: Replay testing (Task 4.3 / Replay Doctrine) cannot be run against historical mainnet blocks. Gate G1 replay validation is blocked until a recorded mainnet block log is obtained from a witness node.
     - Next step: Obtain a recorded mainnet block log from a witness node, place it in the workspace (or `build/evidence/`), and run `tooling/replay_mainnet_log.py --log <path> --expect-head <head_id>`. Update `build/evidence/replay-scope.md` with the actual block range once a log is available.
     - Tags: deferred|replay|needs-human|no-mainnet-log
 
-[x] FIXME-ses-20261211-000156 C++ pq_memo_decrypt doesn't validate key_id against sender's PQ key (CRITICAL - cross-repo interop)
+[ ] FIXME-ses-20261211-000156 C++ pq_memo_decrypt doesn't validate key_id against sender's PQ key (CRITICAL - cross-repo interop)
     - Context: C++ `libraries/protocol/pq_memo.cpp:137-139` computes `pq_key_id()` as `SHA-256(raw_bytes)` WITHOUT tag byte. C++ `pq_key.cpp:45-52` implements `pq_public_key_type::key_id()` as `SHA-256(tag || data)`. Sender_key_id computed by pq_memo.cpp won't match key_id computed by pq_public_key_type::key_id() for the same key.
     - Impact: `pq_memo.cpp` uses the wrong key_id computation (missing tag byte). Key IDs computed by pq_memo.cpp won't match key_ids computed by pq_key.cpp for the same PQ key. This breaks key_ref matching in signature verification and memo envelope key references.
     - Next step: Update `pq_memo.cpp:pq_key_id()` to use `SHA-256(tag || data)` matching `pq_public_key_type::key_id()`. Or better, have pq_memo.cpp call `pq_public_key_type::key_id()` directly.

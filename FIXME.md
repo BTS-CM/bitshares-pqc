@@ -322,11 +322,12 @@ time. Items are checked off when resolved.
     - Next step: Add PQ-aware verify_account_authority overload in C++ core accepting pq_public_key_type, and implement in JS and Python SDKs per Spec v2.0 Section 13.1.
     - Tags: frontier|api|bug|consensus|cross-repo|needs-human
 
-[ ] FIXME-ses-20261211-000128 C++ dual verifier: both backends resolve to same OpenSSL mldsa87_verify (Critical - consensus determinism)
+[x] FIXME-ses-20261211-000128 C++ dual verifier: both backends resolve to same OpenSSL mldsa87_verify (Critical - consensus determinism)
     - Context: Spec §8.3 requires two independent backends (vendored C + OpenSSL 3.5 or AWS-LC). C++ pq_verifier.cpp:15-62: primary_backend_verify calls mldsa87_verify; secondary_backend_verify under FC_PQ_BACKEND_AWSLC is a TODO stub falling back to mldsa87_verify; otherwise OpenSSL input-size checks + same mldsa87_verify call. Default OpenSSL build has identical code path for both backends.
     - Impact: Both backends resolve to the same OpenSSL function in the default build, directly violating Spec §8.3 requirement for two independent implementations. Consensus determinism cannot be guaranteed via dual verification.
-    - Next step: Implement a truly independent second backend (vendored C implementation of ML-DSA-87 verify, or AWS-LC native implementation). Ensure FC_PQ_REQUIRE_DUAL_VERIFIER is enforced at compile time.
-    - Tags: frontier|crypto|bug|consensus|needs-human
+    - Resolution: Added liboqs secondary backend (FC_PQ_BACKEND_LIBOQS) using OQS_SIG_verify for ML-DSA-87. When FC_PQ_REQUIRE_DUAL_VERIFIER is set, liboqs include and library are linked into fc. Secondary backend now uses truly independent liboqs implementation instead of falling back to mldsa87_verify.
+    - Tags: resolved|crypto|bug|consensus|needs-human
+    - Resolved: 2026-12-11
 
 [ ] FIXME-ses-20261211-000129 C++ PQ block signature not validated (Critical - consensus determinism)
     - Resolution: validate_block_header calls validate_pq_signee when witness has PQ signing key and PQ serialization is active; rejects classically-signed blocks from PQ-registered witnesses. Uses dual verification for ML-DSA-87 block signatures.
@@ -764,11 +765,12 @@ None open. The three frontier PQ backend items moved to Resolved Items on
     - Next step: Add PQ-aware verify_account_authority overload in C++ core accepting pq_public_key_type, and implement in JS and Python SDKs per Spec v2.0 Section 13.1.
     - Tags: frontier|api|bug|consensus|cross-repo|needs-human
 
-[ ] FIXME-ses-20261211-000128 C++ dual verifier: both backends resolve to same OpenSSL mldsa87_verify (Critical - consensus determinism)
+[x] FIXME-ses-20261211-000128 C++ dual verifier: both backends resolve to same OpenSSL mldsa87_verify (Critical - consensus determinism)
     - Context: Spec §8.3 requires two independent backends (vendored C + OpenSSL 3.5 or AWS-LC). C++ pq_verifier.cpp:15-62: primary_backend_verify calls mldsa87_verify; secondary_backend_verify under FC_PQ_BACKEND_AWSLC is a TODO stub falling back to mldsa87_verify; otherwise OpenSSL input-size checks + same mldsa87_verify call. Default OpenSSL build has identical code path for both backends.
     - Impact: Both backends resolve to the same OpenSSL function in the default build, directly violating Spec M-BM-'8.3 requirement for two independent implementations. Consensus determinism cannot be guaranteed via dual verification.
-    - Next step: Implement a truly independent second backend (vendored C implementation of ML-DSA-87 verify, or AWS-LC native implementation). Ensure FC_PQ_REQUIRE_DUAL_VERIFIER is enforced at compile time.
-    - Tags: frontier|crypto|bug|consensus|needs-human
+    - Resolution: Added liboqs secondary backend (FC_PQ_BACKEND_LIBOQS) using OQS_SIG_verify for ML-DSA-87. When FC_PQ_REQUIRE_DUAL_VERIFIER is set, liboqs include and library are linked into fc. Secondary backend now uses truly independent liboqs implementation instead of falling back to mldsa87_verify.
+    - Tags: resolved|crypto|bug|consensus|needs-human
+    - Resolved: 2026-12-11
 
 [ ] FIXME-ses-20261211-000129 C++ PQ block signature not validated (Critical - consensus determinism)
     - Context: Spec M.4 and §8.3 require classically signed blocks from PQ-registered witnesses to be rejected. C++ db_block.cpp:1073-1094 validates only classical validate_signee. block.cpp:108-134 defines validate_pq_signee but it has zero callers in block acceptance path.
@@ -823,11 +825,12 @@ None open. The three frontier PQ backend items moved to Resolved Items on
     - Tags: resolved|crypto|bug|consensus|cross-repo|needs-human
     - Resolved: 2026-12-11
 
-[ ] FIXME-ses-20261211-000128 C++ dual verifier: both backends resolve to same OpenSSL mldsa87_verify (Critical - consensus determinism)
+[x] FIXME-ses-20261211-000128 C++ dual verifier: both backends resolve to same OpenSSL mldsa87_verify (Critical - consensus determinism)
     - Context: Spec §8.3 requires two independent backends (vendored C + OpenSSL 3.5 or AWS-LC). C++ `pq_verifier.cpp:15-62`: `primary_backend_verify` calls `mldsa87_verify`; `secondary_backend_verify` under `FC_PQ_BACKEND_AWSLC` is a TODO stub falling back to `mldsa87_verify`; otherwise OpenSSL input-size checks + same `mldsa87_verify` call. Default OpenSSL build has identical code path for both backends.
     - Impact: Both backends resolve to the same OpenSSL function in the default build, directly violating Spec M-BM-'8.3 requirement for two independent implementations. Consensus determinism cannot be guaranteed via dual verification.
-    - Next step: Implement a truly independent second backend (vendored C implementation of ML-DSA-87 verify, or AWS-LC native implementation). Ensure `FC_PQ_REQUIRE_DUAL_VERIFIER` is enforced at compile time.
-    - Tags: frontier|crypto|bug|consensus|needs-human
+    - Resolution: Added liboqs secondary backend (FC_PQ_BACKEND_LIBOQS) using OQS_SIG_verify for ML-DSA-87. When FC_PQ_REQUIRE_DUAL_VERIFIER is set, liboqs include and library are linked into fc. Secondary backend now uses truly independent liboqs implementation instead of falling back to mldsa87_verify.
+    - Tags: resolved|crypto|bug|consensus|needs-human
+    - Resolved: 2026-12-11
 
 [ ] FIXME-ses-20261211-000129 C++ PQ block signature not validated (Critical - consensus determinism)
     - Context: Spec M.4 and §8.3 require classically signed blocks from PQ-registered witnesses to be rejected. C++ `db_block.cpp:1073-1094` validates only classical `validate_signee`. `block.cpp:108-134` defines `validate_pq_signee` but it has zero callers in block acceptance path.
@@ -1600,3 +1603,153 @@ None open. The three frontier PQ backend items moved to Resolved Items on
     - Impact: KEM key deserialized as ML-DSA-87 public key. Semantic inconsistency in variant namespace. Could cause verification failures downstream.
     - Next step: Remove TYPE_BY_PREFIX[PREFIX_KEM] entry or give KEM its own tag outside pq_public_key_type namespace. Document KEM keys use from_kem_string() path, not from_public_key_string().
     - Tags: frontier|crypto|bug|consensus|cross-repo|needs-human
+
+[ ] FIXME-ses-20261211-000236 C++ wallet has no version field — no versioned header v2 (GAP - Section 7.2)
+    - Context: C++ `libraries/wallet/include/graphene/wallet/wallet_structs.hpp:150-201` (wallet_data), `:39-43` (plain_keys) — wallet_data has no version field, no magic bytes, no format identifier. load_wallet_file (wallet_api_impl.cpp:357-371) checks only chain ID; no version migration logic.
+    - Impact: Wallet file format cannot be versioned. Section 7.2 requires versioned header v2. Cannot migrate wallet format across versions.
+    - Next step: Add uint32_t wallet_version = 2 field to wallet_data, reflect it in FC_REFLECT block at line 336-348, add version-check/migration logic in load_wallet_file.
+    - Tags: frontier|api|bug|consensus|wallet|needs-human
+
+[ ] FIXME-ses-20261211-000237 C++ wallet encryption uses SHA-512 + legacy AES-CBC, not Argon2id + AES-256-GCM (CONTRADICTS - Section 7.2)
+    - Context: C++ `libraries/wallet/wallet.cpp:1267-1277` (unlock), `:1279-1285` (set_password), `wallet_sign.cpp:120-130` (encrypt_keys) — unlock() computes pw = fc::sha512::hash(password) then calls fc::aes_decrypt(pw, cipher_keys). set_password() stores sha512 hash. encrypt_keys() calls fc::aes_encrypt(checksum, plain_txt). fc::aes_encrypt/fc::aes_decrypt use legacy AES-CBC with checksum — not AES-256-GCM. Wallet never calls aes_256_gcm_seal/aes_256_gcm_open.
+    - Impact: Directly contradicts Section 7.2 requirement for Argon2id + AES-256-GCM. Cross-language wallet V2 incompatibility (JS/Python use Argon2id + AES-GCM).
+    - Next step: Rewrite encrypt_keys() to derive key via argon2id_hash(password, account, tier), then seal with aes_256_gcm_seal(key, plaintext, aad). Rewrite unlock() similarly. Store nonce and tag with ciphertext.
+    - Tags: frontier|crypto|bug|consensus|wallet|needs-human
+
+[ ] FIXME-ses-20261211-000238 C++ wallet never calls Argon2id despite library being complete (GAP - Section 7.2)
+    - Context: C++ `libraries/fc/src/crypto/argon2id.cpp` implements argon2id_derive() (line 78-109), argon2id_hash() (line 111-130), entropy_meets_floor() (line 132-164). Vendored vendor/argon2 compiled into fc (CMakeLists.txt:184-190). Zero calls to argon2id_derive/argon2id_hash/entropy_meets_floor in wallet.cpp or wallet_sign.cpp.
+    - Impact: Argon2id primitive exists and works, but wallet does not use it. Wallet encryption remains SHA-512 + AES-CBC.
+    - Next step: Include fc/crypto/argon2id.hpp in wallet.cpp and wallet_sign.cpp. Replace fc::sha512::hash(password) with argon2id_hash(password, account_name, tier). Include fc/crypto/aes_gcm.hpp and replace fc::aes_encrypt/fc::aes_decrypt with aes_256_gcm_seal/aes_256_gcm_open.
+    - Tags: frontier|crypto|bug|consensus|wallet|needs-human
+
+[ ] FIXME-ses-20261211-000239 C++ Argon2id tiers match spec in library but wallet never selects tier (GAP - Section 7.2)
+    - Context: C++ `libraries/fc/include/fc/crypto/argon2id.hpp:14-17` ARGON2ID_DEFAULT_TIME_COST=3, MEMORY_COST=65536 KiB (64 MiB), PARALLELISM=1. argon2_tier::high uses 262144 KiB (256 MiB) (line 123). Parameters match spec Table M.8 exactly. But wallet never calls argon2id_hash, so no tier selected.
+    - Impact: Wallet cannot use tiered Argon2id. Light tier (64 MiB) and high tier (256 MiB) both unusable through wallet.
+    - Next step: When wallet adopts Argon2id (finding #000238), pass argon2_tier::light or argon2_tier::high based on protection profile. Enforce high tier for protected profiles.
+    - Tags: frontier|crypto|bug|consensus|wallet|needs-human
+
+[ ] FIXME-ses-20261211-000240 C++ domain-separated salts match spec in library but wallet never constructs salts (GAP - Section 7.2)
+    - Context: C++ `libraries/fc/include/fc/crypto/argon2id.hpp:28-31` argon2_salt_prefix returns "BTS-PQ-LIGHT/v1/" for light, "BTS-PQ-HIGH/v1/" for high (line 30). argon2id.cpp:115-116 salt_str = prefix + account. Matches spec Appendix F.4. Wallet never calls argon2id_hash.
+    - Impact: No account-bound salt ever created for wallet encryption. Salts not bound to account names.
+    - Next step: Pass account name to argon2id_hash() when deriving wallet encryption key, so salt binds key to account per spec.
+    - Tags: frontier|crypto|bug|consensus|wallet|needs-human
+
+[ ] FIXME-ses-20261211-000241 C++ entropy floor defined but never enforced by wallet (GAP - Section 7.2)
+    - Context: C++ `libraries/fc/include/fc/crypto/argon2id.hpp:36-37` ARGON2ID_LIGHT_TIER_ENTROPY_FLOOR_BITS=60, HIGH=80. argon2id.cpp:132-164 entropy_meets_floor requires >=12 chars. wallet.cpp:1279-1285 set_password only hashes password and calls lock() — never calls entropy_meets_floor().
+    - Impact: No entropy check anywhere in wallet password path. Weak passwords accepted without floor enforcement.
+    - Next step: Call entropy_meets_floor(password, ARGON2ID_HIGH_TIER_ENTROPY_FLOOR_BITS) in set_password() when high tier. Enforce 12-char minimum for light tier. Reject below-floor passwords with FC_THROW.
+    - Tags: frontier|security|bug|consensus|wallet|needs-human
+
+[ ] FIXME-ses-20261211-000242 C++ No brainkey PQ derivation (HKDF-SHA-384) in wallet (GAP - BSIP-138 Section 3.3)
+    - Context: C++ `libraries/wallet/wallet.cpp:99-120` derive_owner_keys_from_brain_key calls derive_private_key(brain_key, i) using fc::sha512::hash(prefix + " " + sequence) then fc::sha256::hash(h) (wallet_sign.cpp:60-61). Legacy secp256k1 derivation only. No HKDF-SHA-384 call, no chain_id salt, no role_info, no ML-DSA/ML-KEM seed derivation. BSIP-138 claims "IMPLEMENTED" but code locations are protocol/fc layers only — none in wallet.
+    - Impact: Cannot derive PQ keys from brainkey. Users cannot migrate PQ keys via brainkey.
+    - Next step: Implement derive_pq_keys_from_brain_key(brain_key, chain_id, account_index) using HKDF-SHA-384 per BSIP-138: mldsa_seed = HKDF-SHA384(brainkey, chain_id, role_info, L=32), mlkem_seed = HKDF-SHA384(brainkey, chain_id, role_info, L=64), role_info = 'BTS-PQ-v1' || varuint(account_index) || role.
+    - Tags: frontier|crypto|bug|consensus|wallet|needs-human
+
+[ ] FIXME-ses-20261211-000243 C++ PQ keys exist in memory only — never persisted to wallet file (GAP - Section M.8)
+    - Context: C++ `libraries/wallet/wallet_api_impl.hpp:424-427` (_pq_keys, _pq_memo_keys are member variables, not wallet_data fields). wallet_sign.cpp:124-128 encrypt_keys packs only _keys and _checksum into plain_keys — PQ keys excluded. import_pq_key() (line 632) and import_pq_memo_key() (line 646) write to in-memory maps only. PQ keys lost on wallet restart.
+    - Impact: PQ key material not persisted. Cannot decrypt PQ memos after wallet restart. Section M.8 requires PQ memo key generation persists secret to wallet file before broadcasting account update.
+    - Next step: Add PQ key fields to wallet_data (or separate encrypted PQ key store), reflect them, include in encrypt_keys()/unlock(). Serialize PQ public keys with variant tags. Persist _pq_memo_keys.
+    - Tags: frontier|crypto|bug|consensus|wallet|needs-human
+
+[ ] FIXME-ses-20261211-000244 C++ plain_keys stores only secp256k1 keys — no PQ key storage, no variant tags (GAP - BSIP-137 / Appendix F.3)
+    - Context: C++ `libraries/wallet/include/graphene/wallet/wallet_structs.hpp:39-43` plain_keys contains map<public_key_type, string> keys and fc::sha512 checksum. public_key_type is 33-byte secp256k1 wrapper. No field for pq_public_key_type or pq_signature_type. No variant tag anywhere in wallet key storage.
+    - Impact: Cannot store PQ keys with variant tags (ML-DSA-87=0, ML-DSA-65=1, SLH-DSA=2, SHA-256 commitment=3).
+    - Next step: Add pq_plain_keys struct (or extend plain_keys) with map<pq_public_key_type, string> pq_keys using variant-tagged serialization. Reflect it and include in encrypted wallet blob.
+    - Tags: frontier|crypto|bug|consensus|wallet|needs-human
+
+[ ] FIXME-ses-20261211-000245 C++ AES-GCM implemented but unused by wallet (GAP - Section 7.2)
+    - Context: C++ `libraries/fc/include/fc/crypto/aes_gcm.hpp:16-30` aes_gcm_sealed_box, aes_256_gcm_seal, aes_256_gcm_open. aes_gcm.cpp:11-100 implements seal with random 12-byte nonce from RAND_bytes, 16-byte GCM tag, AAD support. open verifies authentication. wallet_sign.cpp:128 calls fc::aes_encrypt() (legacy CBC), not aes_256_gcm_seal().
+    - Impact: Correct AES-256-GCM exists in fc but wallet does not call it. Wallet uses legacy CBC.
+    - Next step: Replace fc::aes_encrypt(checksum, plain_txt) with aes_256_gcm_seal(derived_key, plain_txt, aad). Store aes_gcm_sealed_box (nonce + ciphertext + tag) in cipher_keys. Replace fc::aes_decrypt() with aes_256_gcm_open().
+    - Tags: frontier|crypto|bug|consensus|wallet|needs-human
+
+[ ] FIXME-ses-20261211-000246 C++ Cross-language wallet V2 incompatibility — C++ wallet does not use Argon2id at all (GAP - Section 7.2)
+    - Context: C++ wallet uses SHA-512 + AES-CBC. JS/Python building Argon2id-based wallet V2 formats. Section 7.2 requires wallet v2 identical across cli_wallet, bitsharesjs, python-bitshares. C++-encrypted wallet cannot be opened by JS/Python and vice versa.
+    - Impact: No cross-language wallet V2 interoperability.
+    - Next step: Align all three repos on same wallet v2 format: Argon2id KDF (tiered, domain-separated salt) + AES-256-GCM sealed box + versioned header. Share golden vectors via build/fixtures/.
+    - Tags: frontier|crypto|bug|consensus|wallet|cross-repo|needs-human
+
+[ ] FIXME-ses-20261211-000247 C++ import_pq_key hard-codes tag 0 (ML-DSA-87) with no tag agility (GAP - BSIP-137 / Appendix F.3)
+    - Context: C++ `libraries/wallet/wallet_sign.cpp:630` `chain::pq_public_key_type pq_pub_key( 0, pub_key.data() );` — always assumes ML-DSA-87 tag. No detection of key algorithm from private key type. No tag parameter.
+    - Impact: SLH-DSA or future PQ keys assigned wrong tag, breaking key_id() computation and authority verification.
+    - Next step: Detect key algorithm from private key type (or accept tag parameter) and construct pq_public_key_type with correct tag. Reject unknown algorithms.
+    - Tags: frontier|crypto|bug|consensus|wallet|needs-human
+
+[ ] FIXME-ses-20261211-000248 C++ get_pq_private_key returns fc::mldsa87_private_key only — no ML-KEM or SLH-DSA support (GAP - Crypto-agility)
+    - Context: C++ `libraries/wallet/wallet_api_impl.hpp:181` get_pq_private_key returns fc::mldsa87_private_key. wallet_sign.cpp:593-607 deserializes stored WIF as fc::mldsa87_private_key (line 606). No branch for ML-KEM decapsulation keys or SLH-DSA keys.
+    - Impact: PQ key retrieval is ML-DSA-only. Cannot retrieve ML-KEM or SLH-DSA keys from wallet.
+    - Next step: Change return type to variant over PQ key types, or add separate accessors for ML-KEM decapsulation keys and SLH-DSA keys. Store algorithm tag alongside each key.
+    - Tags: frontend|crypto|bug|consensus|wallet|needs-human
+
+[ ] FIXME-ses-20261211-000249 C++ No zeroization of expanded PQ key material after use (GAP - Section M.8 line 1662)
+    - Context: C++ `libraries/wallet/wallet_sign.cpp:593-607` get_pq_private_key deserializes key into fc::variant and returns by value (line 606). Key material remains in _pq_keys map and returned object. No memset/sodium_memzero wipe after use. No test asserts wipe.
+    - Impact: PQ key material remains in memory after use. Side-channel exposure risk. Section M.8 requires wipe after use with test asserting wipe not optimized away.
+    - Next step: Add explicit memory zeroization (fc::secure_zero or memset_s) after PQ key material used. Add unit test verifying buffer wiped (volatile access to prevent optimization).
+    - Tags: frontier|crypto|bug|consensus|wallet|needs-human
+
+[ ] FIXME-ses-20261211-000250 C++ local_memo_store not encrypted — plaintext memo copies stored unencrypted (GAP - Section 7.2)
+    - Context: C++ `libraries/wallet/include/graphene/wallet/wallet_structs.hpp:200` local_memo_store maps pair<account_id_type, fc::sha256> to plaintext memo strings. Part of wallet_data, reflected at line 347. save_wallet_file serializes wallet_data to JSON (line 438) — memo plaintexts written in plaintext, NOT inside encrypted cipher_keys blob.
+    - Impact: Plaintext memo copies exposed in wallet file. Section 7.2 requires wallet encryption to protect all stored key material.
+    - Next step: Move local_memo_store into encrypted key blob (encrypt along with plain_keys), or exclude from wallet_data reflection and store separately in encrypted form.
+    - Tags: frontend|crypto|bug|consensus|wallet|needs-human
+
+[ ] FIXME-ses-20261211-000251 C++ Blind/CA hard-fork disable lacks chain-parameter gating — only time-based (CONTRADICTS - §10.2 / BSIP-141)
+    - Context: C++ `libraries/chain/confidential_evaluator.cpp:39-40`, `:89-90`, `:137-138` — transfer_to_blind_evaluator, transfer_from_blind_evaluator, blind_transfer_evaluator all reject when head_block_time() >= HARDFORK_BTS_PQ_1_TIME. Purely time-based check. No governance vote or chain parameter gating the disable. Spec §6.1 hard-fork disable; §10.2/M.11 confidential-operation disable is Fork 3 "on its own vote." BSIP-141: "governed 12-month+ unblinding exit window ... from vote to disable."
+    - Impact: Disable activates automatically by wall clock, not governance-gated as spec requires.
+    - Next step: Gate disable behind chain parameter (e.g. pq_confidential_ops_disabled bit in disabled_pq_schemes or dedicated extension), settable only by committee_member_update_global_parameters_operation via vote. Keep time check as backstop but require parameter set first.
+    - Tags: frontend|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000252 C++ Exit window hardcoded to 365 days, no chain parameter or on-chain notice (GAP - BSIP-141 Phase 2)
+    - Context: C++ `libraries/chain/confidential_evaluator.cpp:199` — unblind_to_pq_account_evaluator computes exit_window_end = HARDFORK_BTS_PQ_1_TIME + fc::days(365) inline. No chain parameter for exit window duration. No governance vote records window start. No on-chain notice mechanism. BSIP-141: "exit window of no less than 12 months from vote to disable, with clear on-chain notice and wallet messaging."
+    - Impact: Exit window not parameterized. No on-chain notice. No governance-recorded window start.
+    - Next step: Add pq_confidential_exit_window_seconds chain parameter (default ≥ 365 days). Record window start via governance vote. Emit on-chain notice object when window opens/closes. Wire unblind_to_pq_account_evaluator to read parameter instead of computing inline.
+    - Tags: frontend|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000253 C++ unblind_to_pq_account_operation not gated to exit window — no PQ-destination requirement (GAP - BSIP-141)
+    - Context: C++ `libraries/chain/confidential_evaluator.cpp:193-244` — unblind_to_pq_account_evaluator checks only exit_window_end (head_block_time() < exit_window_end). No hard-fork gate. No check that destination account o.to holds PQ authority. BSIP-141: "Users must unblind to transparent PQ accounts during this window."
+    - Impact: Unblinding possible before fork. No requirement that destination has PQ authority. Can unblind to classical-only accounts.
+    - Next step: Add FC_ASSERT(d.head_block_time() >= HARDFORK_BTS_PQ_1_TIME) at start of do_evaluate. In do_apply, verify destination account's active authority is PQ-satisfiable (has pq_key_auths meeting threshold, or pq-only/and-hybrid per Spec M.12 classes). Reject unblind to classical-only accounts.
+    - Tags: frontend|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000254 C++ secp256k1-zkp library NOT frozen — all crypto_api methods still exposed and active (CONTRADICTS - §6.1 / BSIP-141 Phase 3)
+    - Context: C++ `libraries/app/include/graphene/app/api.hpp:468-542` (crypto_api blind/verify_sum/verify_range/range_proof_sign/verify_range_proof_rewind), `libraries/protocol/include/graphene/protocol/types.hpp:148-150` (commitment_type, range_proof_type, range_proof_info), `libraries/fc/include/fc/crypto/elliptic.hpp:204-227` (blind, verify_sum, verify_range, range_proof_sign, verify_range_proof_rewind). All zkp methods callable post-fork with zero deprecation markers, no fork gating, no "historical replay only" restriction.
+    - Impact: secp256k1-zkp API remains fully active post-fork. Spec requires frozen for historical replay only.
+    - Next step: Mark crypto_api zkp methods as deprecated with fork-gated exceptions: throw "secp256k1-zkp frozen for historical replay only" when head_block_time() >= HARDFORK_BTS_PQ_1_TIME and call is not part of replay/validation of historical block.
+    - Tags: frontend|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000255 C++ get_blinded_balances API not deprecated — returns confidential data post-fork (GAP - BSIP-141)
+    - Context: C++ `libraries/app/database_api.cpp:2860-2879`, `libraries/app/include/graphene/app/database_api.hpp:1343-1347` — get_blinded_balances() returns blinded_balance_object data (commitments, owners) with no fork gate, no deprecation. After fork disables new blind ops, API still leaks confidential balance data.
+    - Impact: Confidential balance data accessible post-fork via API. Contradicts freeze posture.
+    - Next step: Add fork gate: if head_block_time() >= HARDFORK_BTS_PQ_1_TIME, throw deprecation exception or return empty. Mark method deprecated in header docs.
+    - Tags: frontend|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000256 C++ has_only_legacy_signatures() incorrect — only checks PQ signature list emptiness (CONTRADICTS - §10.2 Gate G2)
+    - Context: C++ `libraries/protocol/transaction.cpp:393-399` — has_only_legacy_signatures() returns pq_signatures.value.empty(). Transaction with zero signatures (neither classical nor PQ) classified as "legacy-only" and rejected post-fork by db_block.cpp:950. Doesn't verify classical sigs are actually present.
+    - Impact: Empty-signature transactions rejected as legacy-only. Doesn't distinguish "has classical sigs, no PQ sigs" (reject post-fork) from "has PQ sigs" (allow).
+    - Next step: Reimplement: signatures non-empty AND pq_signatures.value.empty() → true (legacy-only). Both empty → false (malformed). PQ non-empty → false.
+    - Tags: frontend|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000257 C++ No pq_confidential_ops_disabled chain parameter — disable cannot be governed (GAP - §10.3 / BSIP-141)
+    - Context: C++ `libraries/protocol/include/graphene/protocol/chain_parameters.hpp` — no such parameter. chain_parameters.cpp — no validation. Chain parameters have disabled_pq_schemes, pq_authority_deadline, pq_witness_deadline, pq_emergency_sunset, pq_serialization_active, pq_protected_profile_active — but no parameter to disable confidential operations via governance. Hard-fork disable in confidential_evaluator.cpp purely time-based. Spec §10.3/M.10 requires governance-gated enforcement; BSIP-141 requires vote.
+    - Impact: Confidential-op disable cannot be governed. Automatic by time only.
+    - Next step: Add disabled_confidential_ops (bool) or bit in disabled_pq_schemes to chain_parameters.hpp. Add validate() checks. Gate confidential_evaluator.cpp checks on parameter being set (time as backstop). Add committee_member_evaluator.cpp enforcement that parameter can only be set via vote.
+    - Tags: frontend|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000258 C++ pq_emergency_sunset enforcement incomplete — no ECDSA re-enable prohibition beyond deadline clearing (CONTRADICTS - §10.3 item 2)
+    - Context: C++ `libraries/chain/committee_member_evaluator.cpp:119-136` — pq_ecdsa_reenable_prohibited check rejects extending or clearing pq_authority_deadline after sunset. Does NOT reject proposal that adds ECDSA keys to authority or lowers weight_threshold such that ECDSA alone reaches threshold after sunset. Spec 10.3 item 2: "After sunset T, no parameter change or vote may re-enable an authority satisfiable by ECDSA alone."
+    - Impact: Authority re-weighting to ECDSA-only after sunset not blocked. ECDSA can be re-enabled via authority composition changes.
+    - Next step: In committee_member_evaluator.cpp (or account_update_evaluator.cpp), after sunset, reject any account_update resulting in authority satisfiable by classical keys alone (classical key_auths weight ≥ threshold with no PQ keys, or PQ keys removed such that classical alone suffices).
+    - Tags: frontend|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000259 C++ No Gate G2 enforcement — no 90% migration check anywhere (CONTRADICTS - §10.2 Gate G2)
+    - Context: C++ Searched db_block.cpp, db_maint.cpp, committee_member_evaluator.cpp — no 90% active-account-value migration check exists. has_only_legacy_signatures() rejection at HARDFORK_BTS_PQ_1_TIME (Fork 1 activation), not at sunset T. No mechanism to measure or enforce 90% migration threshold. Legacy-only signature rejection tied to fork activation time regardless of migration progress.
+    - Impact: Legacy-only rejection not tied to Gate G2 / 90% migration / sunset T. Occurs at fork activation regardless of migration progress.
+    - Next step: Add migration metrics tracking (active accounts with PQ-only/and-hybrid authorities by value). Add Gate G2 enforcement: only reject legacy-only transactions after (a) sunset time T AND (b) ≥90% migration verified. Current HARDFORK_BTS_PQ_1_TIME check should be for Fork 1 (PQ activation), not sunset.
+    - Tags: frontend|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000260 C++ No code marks secp256k1-zkp as "linked but not used for new operations" (CONTRADICTS - BSIP-141 Phase 3)
+    - Context: C++ `libraries/chain/db_init.cpp:123-125` — blind evaluators registered unconditionally. `libraries/app/include/graphene/app/api.hpp:468-542` — crypto_api methods unconditionally exposed. secp256k1-zkp library (commitment_type, range_proof_type, blind_factor_type) used in confidential.hpp operation definitions with no #if guard for post-fork freeze. BSIP-141 Phase 3: "secp256k1-zkp code is frozen for historical replay only."
+    - Impact: secp256k1-zkp fully active, not frozen. Blind operations active post-fork.
+    - Next step: Wrap blind operation registration and evaluation in fork-gated checks: after exit window close, do_evaluate throws "confidential operations frozen for historical replay only." Keep historical validation possible (replay of old blocks) by allowing validation of historical transactions but rejecting new ones.
+    - Tags: frontend|crypto|bug|consensus|needs-human

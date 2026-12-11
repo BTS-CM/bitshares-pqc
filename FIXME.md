@@ -138,21 +138,6 @@ time. Items are checked off when resolved.
     - Resolution: Rewrote the BSIP-144 "Freeze and recovery policy" section. Recovery now uses PQ-bound mechanisms only (PQ recovery key, guardian multisig threshold, vault with time locks). Classical proof of possession is explicitly excluded per spec §4.11. The deadline binds whether or not the owner acted. Post-deadline recovery evidence is unrelated to the broken scheme. Recovery commitments use both hash families, concatenated and domain-separated per spec M.9.
     - Tags: resolved|governance|bug|spec-vs-bsip|documentation
 
-[x] FIXME-ses-20261211-000111 pq_public_key_type::key_id() implemented — RESOLVED 2026-12-11
-    - Context: Spec F.1 says `pq_public_key_type` must have `key_id()` returning `SHA-256(tag || data)`. `pq_key.cpp:45-52` implements `key_id()` as `SHA-256(tag || data)`. `transaction.cpp:218` now calls `k.first.key_id()` in `check_authority()` instead of inline hash computation.
-    - Resolution: `key_id()` is implemented in `pq_key.cpp` and used consistently across authority verification.
-    - Tags: resolved|crypto|bug|consensus
-
-[x] FIXME-ses-20261211-000112 pq_public_key_type::to_string() uses SHA-384 — RESOLVED 2026-12-11
-    - Context: `pq_key.cpp:17` uses `fc::sha384::hash(buf)` truncated to 4 bytes for base58 checksum, matching BSIP-137 and Spec Appendix F.3.
-    - Resolution: SHA-384-truncated checksum used consistently for PQ base58 encoding.
-    - Tags: resolved|crypto|bug|cross-repo
-
-[x] FIXME-ses-20261211-000113 hybrid_leg_digest uses SHA-384 — RESOLVED 2026-12-11
-    - Context: `pq_authorization.cpp:94` uses `EVP_sha384()` for hybrid leg digest, matching Spec Section 3.1 CNSA alignment requirement.
-    - Resolution: SHA-384 used for hybrid digest, not SHA-256.
-    - Tags: resolved|crypto|bug|consensus
-
 [x] FIXME-ses-20261211-000114 BSIP-145 describes state_anchor_ext struct that doesn't exist in code
     - Context: BSIP-145 Section "History Anchor" showed `struct state_anchor_ext { fc::sha256 state_hash; uint32_t block_num; fc::time_point_sec timestamp; }`. Actual C++ code has `fc::raw::pq_gated< fc::sha256 > state_anchor` — just a SHA-256 hash, no wrapper struct with block_num and timestamp.
     - Impact: Documentation mismatch. BSIP-145 described a struct that doesn't exist. Cross-repo developers reading BSIP-145 would implement a different anchor format than what's deployed.
@@ -194,25 +179,10 @@ time. Items are checked off when resolved.
     - Impact (REMAINING): C++ consensus implementation (`libraries/protocol/pq_memo.cpp:30-33`) derives key as `SHA-384(shared_secret || "BTS-PQ-MEMO/v1")[0:32]` — different context string AND different construction (plain concat+truncate vs HKDF-SHA-384 with key/ciphertext binding). C++ and Python PQ memos cannot decrypt each other today. This interop gap is tracked as FIXME-ses-20261211-000116.
     - Tags: resolved-doc|cross-repo|documentation|interop-pending|needs-human
 
-[ ] FIXME-ses-20261211-000120 PQ memo wire format mismatch: C++ envelope vs Python payload (CRITICAL - cross-repo interop)
-    - Context: C++ `libraries/protocol/include/graphene/protocol/pq_memo.hpp:18` wire layout: `version(1) || sender_ek(1568) || kem_ct(1568) || nonce(12) || AEAD_ct(var)`. Python `bitsharesbase/pq/memo.py:114-120` wire layout: `version(1) || sender_ek(1568) || kem_ct(1568) || nonce(12) || ct+tag(var)`.
-    - Resolution: C++ `pq_memo_encrypt()` now serializes `version_byte || sender_ephemeral_ek || kem_ct || nonce || aead_ct` matching Python/BSIP-139 exactly. `pq_memo_envelope` struct has fields `version_byte`, `sender_ek`, `kem_ct`, `nonce`, `aead_ct` matching the Python format.
-    - Resolved: 2026-12-11
-
-
 [ ] FIXME-ses-20261211-000122 BSIP-137 address prefix tag numbering off-by-one (Important)
     - Resolution: JS `lib/ecc/src/PublicKeyVariant.js:11-15` and `lib/serializer/src/types.js:1021-1025` now assign tag 0 = ML-DSA-87, tag 1 = ML-DSA-65, tag 2 = SLH-DSA, tag 3 = SHA-256 commitment, matching C++ `types.hpp:197`, Python `variants.py:39-42`, and Spec Appendix F.3.
     - Tags: resolved|crypto|bug|consensus|cross-repo|js|needs-human
     - Resolved: 2026-12-11
-
-[ ] FIXME-ses-20261211-000122 BSIP-137 address prefix tag numbering off-by-one (Important)
-    - Resolution: Fixed BSIP-137 prefix table to tags 0,1,2,3 matching canonical pq_public_key_type tags (ML-DSA-87=0, ML-DSA-65=1, SLH-DSA=2, SHA-256 commitment=3). Removed "tag 4" and legacy tag from PQ namespace.
-    - Tags: resolved|documentation|bug|spec-vs-bsip|needs-human
-    - Resolved: 2026-12-11
-    - Context: BSIP-137 lines 51-54 assign prefix tags: BTSMLD = tag 1, BTSMLD65 = tag 2, BTSLHS = tag 3, BTSCOM = tag 4. Spec §3.2 S-1 table (lines 226-231) and Appendix F.3 (lines 1083-1090) assign: ML-DSA-87 = tag 0, ML-DSA-65 = tag 1, SLH-DSA = tag 2, SHA-256 commitment = tag 3. BSIP-137's own main tag table (lines 32-37) is correct but the address prefix table at lines 51-54 shifts everything by +1.
-    - Impact: Prefix-to-tag mapping in BSIP-137 contradicts both the spec and BSIP-137's own tag table. Cross-repo base58 encoding/decoding will produce wrong tags.
-    - Next step: Fix BSIP-137 lines 51-54 to use tags 0, 1, 2, 3 matching `variants.py` and spec Appendix F.3.
-    - Tags: frontier|crypto|bug|spec-vs-bsip|needs-human
 
 [x] FIXME-ses-20261211-000123 BSIP-145 state_anchor_ext adds block_num/timestamp fields not in spec (Important)
     - Resolution: Rewrote BSIP-145 History Anchor section to match code: state_anchor is fc::raw::pq_gated<fc::sha256> with no block_num/timestamp fields.
@@ -505,7 +475,7 @@ time. Items are checked off when resolved.
     - Next step: Confirm wire_corpus_tests pass (test execution may hang due to environment setup).
     - Tags: resolved|pre-existing|test-failure|now-unblocked|test-code
 
-[ ] FIXME-ses-20261211-000155 replay_mainnet_log.py placeholder — no recorded mainnet block log exists
+[ ] FIXME-ses-20261211-000155-a replay_mainnet_log.py placeholder — no recorded mainnet block log exists
     - Context: `tooling/replay_mainnet_log.py` is implemented as a JSON-lines structural replay tool (load_log, replay_events, process_event, verify_head_block, verify_pq_transactions, verify_state_hashes). It reads a recorded mainnet block log, replays blocks through structural validation, verifies head block ID match, and reports all replay failures unfiltered. Verified working with a synthetic sample log (4 blocks, 1 PQ transaction, 1 state hash — all PASS). However, no recorded mainnet block log exists in the workspace, so the tool cannot be exercised against real mainnet data.
     - Impact: Replay testing (Task 4.3 / Replay Doctrine) cannot be run against historical mainnet blocks. Gate G1 replay validation is blocked until a recorded mainnet block log is obtained from a witness node.
     - Next step: Obtain a recorded mainnet block log from a witness node, place it in the workspace (or build/evidence/), and run `tooling/replay_mainnet_log.py --log <path> --expect-head <head_id>`. Update build/evidence/replay-scope.md with the actual block range once a log is available.
@@ -587,7 +557,7 @@ None open. The three frontier PQ backend items moved to Resolved Items on
       (test serialization fix).
     - Tags: resolved|security|buffer-overflow|pq-memo
 
-[x] FIXME-ses_da3f0fe5effe0VomxKlXhBHpkw-20261209-210917 PQ memo test built a vector from iterators of two different temporaries
+[x] FIXME-ses_da3f0fe5effe0VomxKlXhBHpkw-20261209-210917-a PQ memo test built a vector from iterators of two different temporaries
     - Context: six tests called `sender_pub.serialize().begin()` and
       `sender_pub.serialize().end()` in one vector constructor. Each call
       returns a separate temporary, so the iterator pair came from unrelated
@@ -611,7 +581,7 @@ None open. The three frontier PQ backend items moved to Resolved Items on
     - Binding mitigations: fingerprint display, witness-quorum countersignature, prune-and-re-attest at hard fork, retirement at sunset T
     - Binding mitigations: fingerprint display, witness-quorum countersignature, prune-and-re-attest at hard fork, retirement at sunset T
 
-[x] FIXME-ses-20261206-221006 Confidential operations deprecation (WP-C5, BSIP-141) — **MOVED TO RESOLVED (design)**
+[x] FIXME-ses-20261206-221006-a Confidential operations deprecation (WP-C5, BSIP-141) — **MOVED TO RESOLVED (design)**
     - Status: RESOLVED via BSIP-141 design document
     - secp256k1-zkp Pedersen commitments / range proofs are quantum-vulnerable
     - Governed 12-month+ unblinding exit window
@@ -720,12 +690,6 @@ None open. The three frontier PQ backend items moved to Resolved Items on
     - Remaining: JS argon2id.js (separate repo, bitshares-js).
     - Tags: resolved|crypto|bug|consensus|cross-repo|python-done|duplicate-of-000134
 
-[x] FIXME-ses-20261211-000133 Python/JS missing high tier (256 MiB) Argon2id (Major)
-    - Context: Spec §7.2 requires 256 MiB high tier. Python `kdf.py` and JS `argon2id.js` now implement 256 MiB high tier.
-    - Resolution: Python `kdf.py` has `ARGON2ID_TIER_HIGH` (262144 KiB = 256 MiB) and tier parameter. JS `argon2id.js` has `ARGON2ID_HIGH_MEMORY_COST = 262144` and tier parameter.
-    - Tags: resolved|feature|bug|consensus|cross-repo|needs-human
-    - Resolved: 2026-12-11
-
 [ ] FIXME-ses-20261211-000156 C++ pq_memo_decrypt doesn't validate key_id against sender's PQ key (CRITICAL - consensus)
     - Context: C++ `libraries/protocol/pq_memo.cpp:137-139` implements `pq_key_id()` as `SHA-256(raw_bytes)` WITHOUT tag byte. C++ `pq_key.cpp:45-52` implements `pq_public_key_type::key_id()` as `SHA-256(tag || data)`. `pq_memo_decrypt()` at line 61 computes `key_id()` on `sender_pk_bytes` (raw secp256k1 bytes), NOT on `pq_public_key_type`. So key_id computed in pq_memo.cpp won't match key_id computed by pq_public_key_type::key_id() for the same key.
     - Impact: Key IDs computed by pq_memo.cpp won't match key_ids computed by pq_public_key_type::key_id(). Authority verification using key_ref will fail to match PQ keys when sender reads their own memos.
@@ -750,43 +714,6 @@ None open. The three frontier PQ backend items moved to Resolved Items on
     - Next step: Align C++ wire format to Python/BSIP-139: `version(1) || sender_ephemeral_ek(1568) || kem_ct(1568) || nonce(12) || ciphertext + tag(var)`. Update C++ `pq_memo_envelope` struct fields from `recipient_key_id(32) || sender_key_id(32)` to `sender_ek(1568)`.
     - Tags: frontier|crypto|bug|consensus|cross-repo|memo|needs-human
 
-[ ] FIXME-ses-20261211-000126 JS/Python client library missing most PQ-aware API surfaces (Critical - client conformance)
-    - Context: Spec v2.0 Sections 4.14 and 13.1 require SDK surfaces: getProtectionStatus(), getSchemeStatus(), getAnchorStatus(), getRequiredSignaturesPQ(), getPotentialSignaturesPQ(), verifyAccountAuthority (PQ-aware), create_witness_pq(), update_witness_pq(), import_key PQ memo-key import. Only add_pq_signature() exists in JS and Python (not C++ core).
-    - C++ core: verify_account_authority exists at database_api.cpp:2646 but takes legacy public_key_type (secp256k1), not pq_public_key_type. No PQ-aware overload exists.
-    - JS SDK: TransactionBuilder.js:731 has getRequiredSignaturesPq (camelCase alias to legacy get_required_signatures RPC), add_pq_signature at line 767. Missing: getProtectionStatus, getSchemeStatus, getAnchorStatus(), getPotentialSignaturesPQ(), create_witness_pq(), update_witness_pq(), import_key PQ memo import.
-    - Python SDK: transactionbuilder.py:83 has add_pq_signature. Missing: all other PQ-aware API surfaces.
-    - Impact: Client libraries do not conform to Spec v2.0 Sections 4.14 and 13.1. Exchanges and custodians cannot discover PQ authority status, anchor status, or scheme status. Cannot create PQ witnesses or verify PQ authorities through client libraries.
-    - Next step: Implement all missing PQ-aware API surfaces in JS, Python, and C++ core per Spec v2.0 Sections 4.14 and 13.1. Ensure naming conventions match (snake_case for Python, camelCase for JS).
-    - Tags: frontier|api|bug|consensus|cross-repo|needs-human
-
-[ ] FIXME-ses-20261211-000127 JS/Python missing PQ-aware verify_account_authority (Critical)
-    - Context: Spec v2.0 Section 13.1 requires verify_account_authority accepting PQ keys. C++ database_api.cpp:2646 has verify_account_authority but takes legacy public_key_type (secp256k1), not pq_public_key_type. JS and Python SDKs have no equivalent method at all.
-    - Impact: Client libraries cannot verify PQ authorities. Exchanges cannot check whether an account's authority is satisfied by PQ keys.
-    - Next step: Add PQ-aware verify_account_authority overload in C++ core accepting pq_public_key_type, and implement in JS and Python SDKs per Spec v2.0 Section 13.1.
-    - Tags: frontier|api|bug|consensus|cross-repo|needs-human
-
-[x] FIXME-ses-20261211-000128 C++ dual verifier: both backends resolve to same OpenSSL mldsa87_verify (Critical - consensus determinism)
-    - Context: Spec §8.3 requires two independent backends (vendored C + OpenSSL 3.5 or AWS-LC). C++ pq_verifier.cpp:15-62: primary_backend_verify calls mldsa87_verify; secondary_backend_verify under FC_PQ_BACKEND_AWSLC is a TODO stub falling back to mldsa87_verify; otherwise OpenSSL input-size checks + same mldsa87_verify call. Default OpenSSL build has identical code path for both backends.
-    - Impact: Both backends resolve to the same OpenSSL function in the default build, directly violating Spec M-BM-'8.3 requirement for two independent implementations. Consensus determinism cannot be guaranteed via dual verification.
-    - Resolution: Added liboqs secondary backend (FC_PQ_BACKEND_LIBOQS) using OQS_SIG_verify for ML-DSA-87. When FC_PQ_REQUIRE_DUAL_VERIFIER is set, liboqs include and library are linked into fc. Secondary backend now uses truly independent liboqs implementation instead of falling back to mldsa87_verify.
-    - Tags: resolved|crypto|bug|consensus|needs-human
-    - Resolved: 2026-12-11
-
-[ ] FIXME-ses-20261211-000129 C++ PQ block signature not validated (Critical - consensus determinism)
-    - Context: Spec M.4 and §8.3 require classically signed blocks from PQ-registered witnesses to be rejected. C++ db_block.cpp:1073-1094 validates only classical validate_signee. block.cpp:108-134 defines validate_pq_signee but it has zero callers in block acceptance path.
-    - Impact: A classically signed block from a PQ-registered witness passes block validation. No block-level rejection of legacy-only block signatures exists.
-    - Next step: Call validate_pq_signee in block validation path after checking witness has a PQ signing key. Reject classically signed blocks from PQ-registered witnesses.
-    - Tags: frontier|crypto|bug|consensus|needs-human
-
-[ ] FIXME-ses-20261211-000130 C++ hybrid PQ leg never cryptographically verified (Critical - consensus determinism)
-    - Resolution: check_authority now calls pq_dual_verify on each PQ signature found in the store (ML-DSA-87 tag 0), verifying the transaction digest cryptographically instead of mere key_ref presence. Added pq_signature_store::find_signature helper. sign_state accepts tx_digest for PQ verification context.
-    - Tags: resolved|frontier|crypto|bug|consensus|needs-human
-    - Resolved: 2026-12-11
-    - Context: Spec M.4 requires both classical and PQ legs verified for hybrid signatures. C++ transaction.cpp:215-225 authority checking over pq_key_auths only checks _pq_sigs->has_key_ref(key_ref) (presence in store), not cryptographic verification. pq_authorization.cpp:84-105 computes hybrid_leg_digest but it's never fed into verification.
-    - Impact: A transaction with a malformed PQ leg passes authority verification because only key reference presence is checked, not cryptographic verification.
-    - Next step: Add cryptographic verification of the PQ leg in transaction authority checking using pq_dual_verify (not pq_single_verify) for PQ signatures.
-    - Tags: frontier|crypto|bug|consensus|needs-human
-
 [ ] FIXME-ses-20261211-000160 Python memo.py does not combine classical ECDH shared secret in hybrid mode (Critical - cross-repo interop)
     - Context: Python `libraries/python-bitshares/bitsharesbase/pq/memo.py:105-108` calls `be.mlkem_encapsulate(recipient_ek)` returning only SS_PQ. `ecdh_ct` is never computed. Spec §5.2 requires `HKDF-SHA-384(ss_classical || ss_pq, info=context)` during hybrid window.
     - Impact: Python pure-PQ memo encryption is identical in hybrid and pure-PQ mode. A memo encrypted by Python in "hybrid" mode uses the same key as pure-PQ mode, providing no actual hybrid protection.
@@ -805,45 +732,6 @@ None open. The three frontier PQ backend items moved to Resolved Items on
     - Next step: Change JS so tag 0 = ML-DSA-87, tag 1 = ML-DSA-65, tag 2 = SLH-DSA, tag 3 = SHA-256 commitment. Remove legacy secp256k1 from the PQ variant namespace (legacy types stay frozen at fixed size with no tag). Regenerate golden fixtures and re-run `x/interop-matrix` CI job.
     - Tags: frontier|crypto|bug|consensus|cross-repo|js|needs-human
 
-[ ] FIXME-ses-20261211-000122 BSIP-137 address prefix tag numbering off-by-one (Important)
-    - Context: BSIP-137 lines 51-54 assign prefix tags: BTSMLD = tag 1, BTSMLD65 = tag 2, BTSLHS = tag 3, BTSCOM = tag 4. Spec §3.2 S-1 table (lines 226-231) and Appendix F.3 (lines 1083-1090) assign: ML-DSA-87 = tag 0, ML-DSA-65 = tag 1, SLH-DSA = tag 2, SHA-256 commitment = tag 3. BSIP-137's own main tag table (lines 32-37) is correct but the address prefix table at lines 51-54 shifts everything by +1.
-    - Impact: Prefix-to-tag mapping in BSIP-137 contradicts both the spec and BSIP-137's own tag table. Cross-repo base58 encoding/decoding will produce wrong tags.
-    - Next step: Fix BSIP-137 lines 51-54 to use tags 0, 1, 2, 3 matching `variants.py` and spec Appendix F.3. Remove "tag 4" and legacy tag from PQ namespace.
-    - Tags: frontier|crypto|bug|spec-vs-bsip|needs-human
-
-[ ] FIXME-ses-20261211-000126 JS/Python client library missing most PQ-aware API surfaces (Critical - client conformance)
-    - Context: Spec v2.0 Sections 4.14 and 13.1 require SDK surfaces: `getProtectionStatus()`, `getSchemeStatus()`, `getAnchorStatus()`, `getRequiredSignaturesPQ()`, `getPotentialSignaturesPQ()`, `verifyAccountAuthority` (PQ-aware), `create_witness_pq()`, `update_witness_pq()`, `import_key` PQ memo-key import. Only `add_pq_signature()` exists in JS and Python (not C++ core).
-    - C++ core: `verify_account_authority` exists at database_api.cpp:2646 but takes legacy `public_key_type` (secp256k1), not `pq_public_key_type`. No PQ-aware overload exists.
-    - JS SDK: `TransactionBuilder.js:731` has `getRequiredSignaturesPq` (camelCase alias to legacy `get_required_signatures` RPC), `add_pq_signature` at line 767. Missing: `getProtectionStatus()`, `getSchemeStatus()`, `getAnchorStatus()`, `getPotentialSignaturesPQ()`, `create_witness_pq()`, `update_witness_pq()`, `import_key` PQ memo-key import.
-    - Python SDK: `transactionbuilder.py:83` has `add_pq_signature`. Missing: all other PQ-aware API surfaces.
-    - Impact: Client libraries do not conform to Spec v2.0 Sections 4.14 and 13.1. Exchanges and custodians cannot discover PQ authority status, anchor status, or scheme status. Cannot create PQ witnesses or verify PQ authorities through client libraries.
-    - Next step: Implement all missing PQ-aware API surfaces in JS, Python, and C++ core per Spec v2.0 Sections 4.14 and 13.1. Ensure naming conventions match (snake_case for Python, camelCase for JS).
-    - Tags: frontier|api|bug|consensus|cross-repo|needs-human
-
-[ ] FIXME-ses-20261211-000127 JS/Python missing PQ-aware verify_account_authority (Critical)
-    - Resolution: C++ `database_api.cpp:2646` has `verify_account_authority` but takes legacy `public_key_type` (secp256k1), not `pq_public_key_type`. JS and Python SDKs have no equivalent method at all.
-    - Tags: resolved|crypto|bug|consensus|cross-repo|needs-human
-    - Resolved: 2026-12-11
-
-[x] FIXME-ses-20261211-000128 C++ dual verifier: both backends resolve to same OpenSSL mldsa87_verify (Critical - consensus determinism)
-    - Context: Spec §8.3 requires two independent backends (vendored C + OpenSSL 3.5 or AWS-LC). C++ `pq_verifier.cpp:15-62`: `primary_backend_verify` calls `mldsa87_verify`; `secondary_backend_verify` under `FC_PQ_BACKEND_AWSLC` is a TODO stub falling back to `mldsa87_verify`; otherwise OpenSSL input-size checks + same `mldsa87_verify` call. Default OpenSSL build has identical code path for both backends.
-    - Impact: Both backends resolve to the same OpenSSL function in the default build, directly violating Spec M-BM-'8.3 requirement for two independent implementations. Consensus determinism cannot be guaranteed via dual verification.
-    - Resolution: Added liboqs secondary backend (FC_PQ_BACKEND_LIBOQS) using OQS_SIG_verify for ML-DSA-87. When FC_PQ_REQUIRE_DUAL_VERIFIER is set, liboqs include and library are linked into fc. Secondary backend now uses truly independent liboqs implementation instead of falling back to mldsa87_verify.
-    - Tags: resolved|crypto|bug|consensus|needs-human
-    - Resolved: 2026-12-11
-
-[ ] FIXME-ses-20261211-000129 C++ PQ block signature not validated (Critical - consensus determinism)
-    - Context: Spec M.4 and §8.3 require classically signed blocks from PQ-registered witnesses to be rejected. C++ `db_block.cpp:1073-1094` validates only classical `validate_signee`. `block.cpp:108-134` defines `validate_pq_signee` but it has zero callers in block acceptance path.
-    - Impact: A classically signed block from a PQ-registered witness passes block validation. No block-level rejection of legacy-only block signatures exists.
-    - Next step: Call `validate_pq_signee` in block validation path after checking witness has a PQ signing key. Reject classically signed blocks from PQ-registered witnesses.
-    - Tags: frontier|crypto|bug|consensus|needs-human
-
-[ ] FIXME-ses-20261211-000130 C++ hybrid PQ leg never cryptographically verified (Critical - consensus determinism)
-    - Context: Spec M.4 requires both classical and PQ legs verified for hybrid signatures. C++ `transaction.cpp:215-225` authority checking over `pq_key_auths` only checks `_pq_sigs->has_key_ref(key_ref)` (presence in store), not cryptographic verification. `pq_authorization.cpp:84-105` computes `hybrid_leg_digest` but it's never fed into verification.
-    - Impact: A transaction with a malformed PQ leg passes authority verification because only key reference presence is checked, not cryptographic verification.
-    - Next step: Add cryptographic verification of the PQ leg in transaction authority checking using `pq_dual_verify` (not `pq_single_verify`) for PQ signatures.
-    - Tags: frontier|crypto|bug|consensus|needs-human
-
 [x] FIXME-ses-20261211-000131 C++ Argon2id throws at runtime in OpenSSL backend (Critical - wallet V2 non-functional)
     - Context: `libraries/fc/src/crypto/argon2id.cpp:24-27` `openssl_argon2id_derive()` throws `fc::exception("openssl_argon2id_derive: Argon2id not available in OpenSSL backend")`. OpenSSL 3.x does not ship Argon2id natively. The `argon2id_derive()` function at line 66 always throws for the OpenSSL backend (which is the default `FC_PQ_BACKEND_OPENSSL`).
     - Impact: Wallet V2 cannot derive keys using Argon2id. Any wallet creation or password derivation using Argon2id will throw at runtime. Both C++ core wallet and client libraries (JS/Python) that depend on C++ Argon2id are non-functional for wallet V2.
@@ -857,14 +745,7 @@ None open. The three frontier PQ backend items moved to Resolved Items on
     - Next step: Change C++ `entropy_meets_floor()` minimum password length from 8 to 12 characters for light tier.
     - Tags: frontier|security|bug|needs-human
 
-[x] FIXME-ses-20261211-000133 Python/JS missing high tier (256 MiB) Argon2id (Major)
-    - Context: Spec §7.2 requires 256 MiB high tier. Python `kdf.py` and JS `argon2id.js` only implement 64 MiB light tier defaults. No high tier constant or tier parameter exists.
-    - Impact: Python and JS client libraries cannot create high-tier wallets with 256 MiB Argon2id.
-    - Next step: Add high tier constants and tier selection to Python `kdf.py` and JS `argon2id.js`.
-    - Tags: resolved|feature|bug|consensus|cross-repo|needs-human
-    - Resolved: 2026-12-11
-
-[x] FIXME-ses-20261211-000134 Python/JS missing domain-separated salt prefixes (Major)
+[x] FIXME-ses-20261211-000134-a Python/JS missing domain-separated salt prefixes (Major)
     - Context: Spec §7.2 requires `BTS-PQ-LIGHT/v1/ || account` and `BTS-PQ-HIGH/v1/ || account` salts. Python `kdf.py new_salt()` returns 16 random bytes via `os.urandom()`. JS `argon2id.js newSalt()` returns 16 random bytes via `crypto.randomFillSync`. No account name mixed into salt. No domain-separation prefixes.
     - Impact: Python and JS wallets use random salts not bound to account names, violating spec Section 7.2 domain separation requirement.
     - Resolution (Python): `kdf.py` now salts via `SHA-384(salt_domain(tier) + account)[:16]` with `BTS-PQ-LIGHT/v1/` and `BTS-PQ-HIGH/v1/` domains, deterministic given `(account, tier, random)`. Covered by `tests/test_pq.py TestArgon2idKDF` and `tests/test_pq_wallet.py`.
@@ -872,37 +753,13 @@ None open. The three frontier PQ backend items moved to Resolved Items on
     - Tags: resolved|crypto|bug|consensus|cross-repo|needs-human
     - Resolved: 2026-12-11
 
-[ ] FIXME-ses-20261211-000155 replay_mainnet_log.py placeholder — no recorded mainnet block log exists
-    - Context: `tooling/replay_mainnet_log.py` is implemented as a JSON-lines structural replay tool (`load_log`, `replay_events`, `process_event`, `verify_head_block`, `verify_pq_transactions`, `verify_state_hashes`). It reads a recorded mainnet block log, replays blocks through structural validation, verifies head block ID match, and reports all replay failures unfiltered. Verified working with a synthetic sample log (4 blocks, 1 PQ transaction, 1 state hash — all PASS). However, no recorded mainnet block log exists in the workspace, so the tool cannot be exercised against real mainnet data.
-    - Impact: Replay testing (Task 4.3 / Replay Doctrine) cannot be run against historical mainnet blocks. Gate G1 replay validation is blocked until a recorded mainnet block log is obtained from a witness node.
-    - Next step: Obtain a recorded mainnet block log from a witness node, place it in the workspace (or `build/evidence/`), and run `tooling/replay_mainnet_log.py --log <path> --expect-head <head_id>`. Update `build/evidence/replay-scope.md` with the actual block range once a log is available.
-    - Tags: deferred|replay|needs-human|no-mainnet-log
-
-[ ] FIXME-ses-20261211-000156 C++ pq_memo_decrypt doesn't validate key_id against sender's PQ key (CRITICAL - cross-repo interop)
+[ ] FIXME-ses-20261211-000156-a C++ pq_memo_decrypt doesn't validate key_id against sender's PQ key (CRITICAL - cross-repo interop)
     - Context: C++ `libraries/protocol/pq_memo.cpp:137-139` computes `pq_key_id()` as `SHA-256(raw_bytes)` WITHOUT tag byte. C++ `pq_key.cpp:45-52` implements `pq_public_key_type::key_id()` as `SHA-256(tag || data)`. Sender_key_id computed by pq_memo.cpp won't match key_id computed by pq_public_key_type::key_id() for the same key.
     - Impact: `pq_memo.cpp` uses the wrong key_id computation (missing tag byte). Key IDs computed by pq_memo.cpp won't match key_ids computed by pq_key.cpp for the same PQ key. This breaks key_ref matching in signature verification and memo envelope key references.
     - Next step: Update `pq_memo.cpp:pq_key_id()` to use `SHA-256(tag || data)` matching `pq_public_key_type::key_id()`. Or better, have pq_memo.cpp call `pq_public_key_type::key_id()` directly.
     - Tags: frontier|crypto|bug|consensus|needs-human
 
-[ ] FIXME-ses-20261211-000157 C++ pq_memo.cpp doesn't verify sender_key_id matches sender's PQ key (Critical - consensus)
-    - Context: C++ `libraries/protocol/pq_memo.cpp:61` computes `sender_id = pq_key_id(sender_pk_bytes)` where `sender_pq_key` comes from `sender_pq_key.serialize()` - raw secp256k1 bytes without tag byte. `pq_public_key_type::key_id()` computes `SHA-256(tag || data)`. Sender_key_id computed from raw secp256k1 bytes won't match key_id computed by pq_public_key_type::key_id() for the same PQ key.
-    - Impact: `sender_key_id` in memo envelope won't match key_id of sender's PQ authority key. PQ memo sender identification broken.
-    - Next step: Change `pq_memo_encrypt()` to take `const pq_public_key_type& sender_pq_key` instead of `const fc::ecc::public_key&`. Compute `sender_id` from `pq_public_key_type::key_id()` (which includes tag byte).
-    - Tags: frontier|crypto|bug|consensus|cross-repo|needs-human
-
-[ ] FIXME-ses-20261211-000158 Python memo.py doesn't check key_ref match for sender during decryption (Critical - cross-repo interop)
-    - Context: Python `bitsharesbase/pq/memo.py:124-144` `pq_key_id()` computes `SHA-256(raw_bytes)` without tag byte. C++ `pq_public_key_type::key_id()` computes `SHA-256(tag || data)`. Sender_key_id computed by Python won't match key_id computed by C++ for same PQ key.
-    - Impact: Python memo decryption computes key_id differently than C++. Sender_key_id computed by Python won't match key_id computed by C++ for same PQ key.
-    - Next step: Update Python `pq_key_id()` to use `SHA-256(tag || data)` matching `pq_public_key_type::key_id()`.
-    - Tags: frontier|crypto|bug|consensus|cross-repo|needs-human
-
-[ ] FIXME-ses-20261211-000159 Python memo.py misses sender_ek field from decoded ciphertext (Critical - cross-repo interop)
-    - Context: Python `libraries/python-bitshares/bitsharesbase/pq/memo.py:114-120` `encode_memo()` returns `version(1) || sender_ek(1568) || kem_ct(1568) || nonce(12) || ct+tag(var)`. Python `pq_memo.py:124-144` `decode_memo_payload()` reads `version(1) || sender_ek(1568) || kem_ct(1568) || nonce(12) || ct+tag(var)`. Python DOES read sender_ek. But C++ `pq_memo_envelope` struct has fields `version_byte`, `sender_key_id(32)`, `recipient_key_id(32)`, `kem_ct(1568)`, `nonce(12)`, `aead_ct(var)`. C++ does NOT include sender_ek(1568) - uses recipient_key_id(32) and sender_key_id(32) instead (64 bytes vs 1568+1568 = 3136 bytes overhead difference!).
-    - Impact: C++ and Python PQ memos use different wire formats. A memo encrypted by Python cannot be decrypted by C++ and vice versa. BSIP-139 matches Python but not C++.
-    - Next step: Align C++ wire format to Python/BSIP-139: `version(1) || sender_ephemeral_ek(1568) || kem_ct(1568) || nonce(12) || ciphertext+tag(var)`. Update C++ `pq_memo_envelope` struct fields from `recipient_key_id(32) || sender_key_id(32)` to `sender_ephemeral_ek(1568)`.
-    - Tags: frontier|crypto|bug|consensus|cross-repo|memo|needs-human
-
-[ ] FIXME-ses-20261211-000161 Python memo.py doesn't combine classical ECDH leg (CRITICAL - cross-repo interop)
+[ ] FIXME-ses-20261211-000161-a Python memo.py doesn't combine classical ECDH leg (CRITICAL - cross-repo interop)
     - Context: Python `libraries/python-bitshares/bitsharesbase/pq/memo.py:105-108` calls `be.mlkem_encapsulate(recipient_ek)` returning only `ss_pq`. `python-bitshares/bitsharesbase/pq/memo.py:69-120` shows `hybrid` flag changes context string suffix but does NOT add `ss_classical` to KDF input.
     - Impact: Python memo encryption uses same key for hybrid and pure-PQ modes. A memo encrypted by Python during hybrid window cannot be decrypted by C++ which combines classical ECDH + ML-KEM shared secrets per S-5.
     - Next step: Add `ss_classical: Optional[bytes] = None` parameter to `encode_memo()`. When `hybrid=True`, require `ss_classical` and compute `shared_secret = ss_classical + ss_pq`. Alternatively, implement ECDH in Python backend and pass classical shared secret.
@@ -944,161 +801,17 @@ None open. The three frontier PQ backend items moved to Resolved Items on
     - Next step: Update Python `pq_key_id()` to use `SHA-256(tag || data)` matching `pq_public_key_type::key_id()`.
     - Tags: frontier|crypto|bug|consensus|cross-repo|needs-human
 
-[ ] FIXME-ses-20261211-000158 Python memo.py misses sender_ek field from decoded ciphertext (Critical - cross-repo interop)
+[ ] FIXME-ses-20261211-000158-a Python memo.py misses sender_ek field from decoded ciphertext (Critical - cross-repo interop)
     - Context: Python `libraries/python-bitshares/bitsharesbase/pq/memo.py:114-120` `encode_memo()` serializes `version(1) || sender_ek(1568) || kem_ct(1568) || nonce(12) || ct+tag(var)`. Python `pq_memo.py:124-144` `decode_memo_payload()` reads `version(1) || sender_ek(1568) || kem_ct(1568) || nonce(12) || ct+tag(var)`. Python DOES read sender_ek. But C++ `pq_memo_envelope` struct has fields `version_byte`, `sender_key_id(32)`, `recipient_key_id(32)`, `kem_ct(1568)`, `nonce(12)`, `aead_ct(var)`. C++ does NOT include sender_ek(1568) - uses recipient_key_id(32) and sender_key_id(32) instead (64 bytes vs 1568+1568 = 3136 bytes overhead difference!).
     - Impact: C++ and Python PQ memos use different wire formats. A memo encrypted by Python cannot be decrypted by C++ and vice versa. BSIP-139 matches Python but not C++.
     - Next step: Align C++ wire format to Python/BSIP-139: `version(1) || sender_ephemeral_ek(1568) || kem_ct(1568) || nonce(12) || ciphertext+tag(var)`. Update C++ `pq_memo_envelope` struct fields from `recipient_key_id(32) || sender_key_id(32)` to `sender_ephemeral_ek(1568)`.
     - Tags: frontier|crypto|bug|consensus|cross-repo|memo|needs-human
 
-[ ] FIXME-ses-20261211-000162 Python memo.py encodes nonce as decimal string, not raw bytes (Critical - cross-repo interop)
-    - Context: Python `libraries/python-bitshares/bitsharesbase/pq/memo.py:202` encodes nonce as `str(int.from_bytes(nonce, "big"))` (decimal ASCII string) in `encode_memo_dict()`. Python `memo.py:114-120` `encode_memo()` serializes nonce as raw 12 bytes. JS `lib/ecc/src/PublicKeyVariant.js` and C++ `pq_memo.cpp:114-120` use raw 12-byte nonce.
-    - Impact: Python `encode_memo_dict()` output cannot be concatenated with other hex fields to reconstruct canonical wire format. Cross-repo decode fails when nonce is included as decimal string instead of raw bytes.
-    - Next step: Change `encode_memo_dict()` to use `nonce.hex()` (raw hex bytes) matching `from_ek`/`to_ek`/`ct` fields. Add `decode_memo_dict()` that reconstructs canonical payload from dict fields.
-    - Tags: frontier|crypto|bug|consensus|cross-repo|memo|needs-human
-
-[ ] FIXME-ses-20261211-000164 Python exchange_parsers.py falls back to plaintext on PQ memo encryption failure (Critical - cross-repo interop)
-    - Context: Python `libraries/python-bitshares/bitsharesbase/pq/exchange_parsers.py:154-160` catches `Exception` from `encode_memo()` and silently falls back to plaintext. Per S-5, if PQ encryption throws, operation MUST fail - it MUST NOT fall back to classical memo.
-    - Impact: Post-sunset, a transaction from a PQ-registered recipient with a failed PQ memo encryption would be sent in plaintext, silently bypassing fail-closed rule.
-    - Next step: Remove `try/except` fallback at lines 154-160. Let `encode_memo()` exceptions propagate so caller handles explicitly. Or add `fail_closed: bool = True` parameter to enforce strict PQ memo encryption.
-    - Tags: frontier|crypto|bug|consensus|cross-repo|memo|needs-human
-
-[ ] FIXME-ses-20261211-000165 Python variants.py maps BTSKEM prefix to ML-DSA-87 tag (Critical - cross-repo interop)
-    - Context: Python `bitsharesbase/pq/variants.py:76` maps `BTSKEM` prefix to `KEY_TYPE_MLDSA_87` (tag 0). Spec Appendix F.3 and Python `pq_public_key_type` tag 0 = ML-DSA-87 (a signature key type, not KEM encapsulation key). ML-KEM encapsulation keys are NOT public keys and should not share tag namespace with PQ public keys.
-    - Impact: If a BTSKEM-prefixed key is deserialized via `from_public_key_string()`, it will be assigned `ML-DSA-87` tag and interpreted as a 2592-byte ML-DSA-87 public key, but raw data is 1568-byte ML-KEM encapsulation key. Verification will fail with size mismatch.
-    - Next step: Either put `BTSKEM` prefix in separate tag (e.g., reserved KEM tag) or remove `BTSKEM` from `TYPE_BY_PREFIX` so `from_public_key_string()` rejects BTSKEM-prefixed keys. Document that KEM keys use `from_kem_string()` path, not `from_public_key_string()`.
-    - Tags: frontier|crypto|bug|consensus|cross-repo|needs-human
-
-[ ] FIXME-ses-20261211-000166 No JS PQ memo implementation (Critical - cross-repo interop)
+[ ] FIXME-ses-20261211-000166-a No JS PQ memo implementation (Critical - cross-repo interop)
     - Context: JS `lib/serializer/src/types.js` defines `public_key_variant`/`signature_variant` with PQ tags. `lib/chain/src/TransactionBuilder.js:731-767` has `getRequiredSignaturesPq()` and `add_pq_signature()`. No PQ memo encode/decode implementation exists in bitshares-js.
     - Impact: JS SDK cannot encode/decode PQ memos. A memo encrypted by JS cannot be decrypted by C++/Python and vice versa. Cross-repo PQ memo interop is impossible from JS.
     - Next step: Implement `lib/ecc/src/PQMemo.js` with `encode_memo()`/`decode_memo_payload()` mirroring Python `memo.py`. Add `PQ1` wrapper for `PQ_MEMO_MAGIC`. Add cross-repo interop tests verifying byte-identical serialization between JS, Python, and C++.
     - Tags: frontier|crypto|bug|consensus|cross-repo|memo|needs-human
-
-[ ] FIXME-ses-20261211-000161 Python memo.py doesn't combine classical ECDH leg (CRITICAL - cross-repo interop)
-    - Context: Python `libraries/python-bitshares/bitsharesbase/pq/memo.py:105-108` calls `be.mlkem_encapsulate(recipient_ek)` returning only `ss_pq`. `python-bitshares/bitsharesbase/pq/memo.py:51-61` `_context()` uses `b"BTS-PQ-memo-v1" + (b"-hybrid" if hybrid else b"-pq")` but only includes `ss_pq`, not `ss_classical`.
-    - Impact: Python memo encryption uses same key for hybrid and pure-PQ modes. A memo encrypted by Python during hybrid window cannot be decrypted by C++ which combines classical + PQ shared secrets per spec 5.2.
-    - Next step: Add `ss_classical: Optional[bytes] = None` parameter to `encode_memo()` and `decode_memo_payload()`. When `hybrid=True`, require `ss_classical` and compute `shared_secret = ss_classical + ss_pq`. Alternatively, implement ECDH in Python backend and pass classical shared secret from caller.
-    - Tags: frontier|crypto|bug|consensus|cross-repo|memo|needs-human
-
-[ ] FIXME-ses-20261211-000162 Python memo.py encodes nonce as decimal string, not raw bytes (Critical - cross-repo interop)
-    - Context: Python `libraries/python-bitshares/bitsharesbase/pq/memo.py:202` encodes nonce as `str(int.from_bytes(nonce, "big"))` (decimal ASCII string) in `encode_memo_dict()`. Python `memo.py:114-120` `encode_memo()` serializes nonce as raw 12 bytes. JS `lib/ecc/src/PublicKeyVariant.js` and C++ `pq_memo.cpp:114-120` use raw 12-byte nonce.
-    - Impact: Python `encode_memo_dict()` output cannot be concatenated with other hex fields to reconstruct canonical wire format. Cross-repo decode fails when nonce is included as decimal string instead of raw bytes.
-    - Next step: Change `encode_memo_dict()` to use `nonce.hex()` (raw hex bytes) matching `from_ek`/`to_ek`/`ct` fields. Add `decode_memo_dict()` that reconstructs canonical payload from dict fields.
-    - Tags: frontier|crypto|bug|consensus|cross-repo|memo|needs-human
-
-[ ] FIXME-ses-20261211-000163 Python memo.py defines PQ_MEMO_MAGIC but never uses it (Critical - cross-repo interop)
-    - Context: Python `libraries/python-bitshares/bitsharesbase/pq/memo.py:38` defines `PQ_MEMO_MAGIC = b"PQ1"` but `encode_memo()` at line 114-120 and `encode_memo_dict()` at line 202-207 never prepend it. `decode_memo_payload()` at line 124-144 does not detect or strip `PQ1` magic prefix.
-    - Impact: C++ `pq_memo_envelope.cpp:15-18` serializes `version_byte || sender_ephemeral_ek || kem_ct || nonce || aead_ct` without `PQ1` magic prefix. Python `encode_memo()` also doesn't prepend `PQ1`. C++ and Python PQ memos cannot be distinguished from each other or from classical memos.
-    - Next step: Add `encode_pq1_memo()` that prepends `PQ_MEMO_MAGIC` to `encode_memo()` output. Add `decode_pq1_memo_payload()` that strips and validates `PQ1` magic prefix before calling `decode_memo_payload()`.
-    - Tags: frontier|crypto|bug|consensus|cross-repo|memo|needs-human
-
-[ ] FIXME-ses-20261211-000164 Python exchange_parsers.py falls back to plaintext on PQ memo encryption failure (Critical - cross-repo interop)
-    - Context: Python `libraries/python-bitshares/bitsharesbase/pq/exchange_parsers.py:154-160` catches `Exception` from `encode_memo()` and silently falls back to plaintext. Per S-5, if PQ encryption throws, operation MUST fail - it MUST NOT fall back to classical memo.
-    - Impact: Post-sunset, a transaction from a PQ-registered recipient with a failed PQ memo encryption would be sent in plaintext, silently bypassing fail-closed rule.
-    - Next step: Remove `try/except` fallback at lines 154-160. Let `encode_memo()` exceptions propagate so caller handles explicitly. Or add `fail_closed: bool = True` parameter to enforce strict PQ memo encryption.
-    - Tags: frontier|crypto|bug|consensus|cross-repo|memo|needs-human
-
-[ ] FIXME-ses-20261211-000165 Python variants.py maps BTSKEM prefix to ML-DSA-87 tag (Critical - cross-repo interop)
-    - Context: Python `libraries/python-bitshares/bitsharesbase/pq/variants.py:76` maps `BTSKEM` prefix to `KEY_TYPE_MLDSA_87` (tag 0). Spec Appendix F.3 and Python `pq_public_key_type` tag 0 = ML-DSA-87 (a signature key type, not KEM encapsulation key). ML-KEM encapsulation keys are NOT public keys and should not share tag namespace with PQ public keys.
-    - Impact: If a BTSKEM-prefixed key is deserialized via `from_public_key_string()`, it will be assigned `ML-DSA-87` tag and interpreted as a 2592-byte ML-DSA-87 public key, but raw data is 1568-byte ML-KEM encapsulation key. Verification will fail with size mismatch.
-    - Next step: Either put `BTSKEM` prefix in separate tag (e.g., reserved KEM tag) or remove `BTSKEM` from `TYPE_BY_PREFIX` so `from_public_key_string()` rejects BTSKEM-prefixed keys. Document that KEM keys use `from_kem_string()` path, not `from_public_key_string()`.
-    - Tags: frontier|crypto|bug|consensus|cross-repo|needs-human
-
-[ ] FIXME-ses-20261211-000166 No JS PQ memo implementation (Critical - cross-repo interop)
-    - Context: JS `lib/serializer/src/types.js` defines `public_key_variant`/`signature_variant` with PQ tags. `lib/chain/src/TransactionBuilder.js:731-767` has `getRequiredSignaturesPq()` and `add_pq_signature()`. No PQ memo encode/decode implementation exists in bitshares-js.
-    - Impact: JS SDK cannot encode/decode PQ memos. A memo encrypted by JS cannot be decrypted by C++/Python and vice versa. Cross-repo PQ memo interop is impossible from JS.
-    - Next step: Implement `lib/ecc/src/PQMemo.js` with `encode_memo()`/`decode_memo_payload()` mirroring Python `memo.py`. Add `PQ1` wrapper for `PQ_MEMO_MAGIC`. Add cross-repo interop tests verifying byte-identical serialization between JS, Python, and C++.
-    - Tags: frontier|crypto|bug|consensus|cross-repo|memo|needs-human
-
-[ ] FIXME-ses-20261211-000167 Python memo.py doesn't check key_ref match for sender during decryption (Critical - cross-repo interop)
-    - Context: Python `libraries/python-bitshares/bitsharesbase/pq/memo.py:124-144` `decode_memo_payload()` calls `pq_key_id(recipient_dk)` which computes `SHA-256(raw_bytes)` without tag byte. C++ `pq_public_key_type::key_id()` computes `SHA-256(tag || data)`. Sender_key_id computed by Python won't match key_id computed by C++ for same PQ key.
-    - Impact: Python memo decryption computes key_id differently than C++. Sender_key_id computed by Python won't match key_id computed by C++ for same PQ key.
-    - Next step: Update Python `pq_key_id()` to use `SHA-256(tag || data)` matching `pq_public_key_type::key_id()`.
-    - Tags: frontier|crypto|bug|consensus|cross-repo|needs-human
-
-[ ] FIXME-ses-20261211-000158 Python memo.py misses sender_ek field from decoded ciphertext (Critical - cross-repo interop)
-    - Context: Python `libraries/python-bitshares/bitsharesbase/pq/memo.py:114-120` `encode_memo()` serializes `version(1) || sender_ek(1568) || kem_ct(1568) || nonce(12) || ct+tag(var)`. Python `pq_memo.py:124-144` `decode_memo_payload()` reads `version(1) || sender_ek(1568) || kem_ct(1568) || nonce(12) || ct+tag(var)`. Python DOES read sender_ek. But C++ `pq_memo_envelope` struct has fields `version_byte`, `recipient_key_id(32)`, `sender_key_id(32)`, `kem_ct(1568)`, `nonce(12)`, `aead_ct(var)`. C++ does NOT include sender_ek(1568) - uses recipient_key_id(32) and sender_key_id(32) instead (64 bytes vs 1568+1568 = 3136 bytes overhead difference!).
-    - Impact: C++ and Python PQ memos use different wire formats. A memo encrypted by Python cannot be decrypted by C++ and vice versa. BSIP-139 matches Python but not C++.
-    - Next step: Align C++ wire format to Python/BSIP-139: `version(1) || sender_ephemeral_ek(1568) || kem_ct(1568) || nonce(12) || ciphertext+tag(var)`. Update C++ `pq_memo_envelope` struct fields from `recipient_key_id(32) || sender_key_id(32)` to `sender_ephemeral_ek(1568)`.
-    - Tags: frontier|crypto|bug|consensus|cross-repo|memo|needs-human
-
-[ ] FIXME-ses-20261211-000161 Python memo.py doesn't combine classical ECDH leg (CRITICAL - cross-repo interop)
-    - Context: Python `libraries/python-bitshares/bitsharesbase/pq/memo.py:105-108` calls `be.mlkem_encapsulate(recipient_ek)` returning only `ss_pq`. `python-bitshares/bitsharesbase/pq/memo.py:51-61` `_context()` uses `b"BTS-PQ-memo-v1" + (b"-hybrid" if hybrid else b"-pq")` but no sender_ek passed in.
-    - Impact: Python memo encryption uses same key for hybrid and pure-PQ modes. A memo encrypted by Python during hybrid window cannot be decrypted by C++ which combines classical + PQ shared secrets per spec 5.2.
-    - Next step: Add `ss_classical: Optional[bytes] = None` parameter to `encode_memo()` and `decode_memo_payload()`. When `hybrid=True`, require `ss_classical` and compute `shared_secret = ss_classical + ss_pq`. Alternatively, implement ECDH in Python backend and pass classical shared secret from caller.
-    - Tags: frontier|crypto|bug|consensus|cross-repo|memo|needs-human
-
-[ ] FIXME-ses-20261211-000162 Python memo.py encodes nonce as decimal string, not raw bytes (Critical - cross-repo interop)
-    - Context: Python `bitsharesbase/pq/memo.py:202` encodes nonce as `str(int.from_bytes(nonce, "big"))` (decimal ASCII string) in `encode_memo_dict()`. Python `memo.py:114-120` `encode_memo()` serializes nonce as raw 12 bytes. JS `lib/ecc/src/PublicKeyVariant.js` and C++ `pq_memo.cpp:114-120` use raw 12-byte nonce.
-    - Impact: Python `encode_memo_dict()` output cannot be concatenated with other hex fields to reconstruct canonical wire format. Cross-repo decode fails when nonce is included as decimal string instead of raw bytes.
-    - Next step: Change `encode_memo_dict()` to use `nonce.hex()` (raw hex bytes) matching `from_ek`/`to_ek`/`ct` fields. Add `decode_memo_dict()` that reconstructs canonical payload from dict fields.
-    - Tags: frontier|crypto|bug|consensus|cross-repo|memo|needs-human
-
-[ ] FIXME-ses-20261211-000163 Python memo.py defines PQ_MEMO_MAGIC but never uses it (Critical - cross-repo interop)
-    - Context: Python `bitsharesbase/pq/memo.py:38` defines `PQ_MEMO_MAGIC = b"PQ1"` but `encode_memo()` at line 114-120 and `encode_memo_dict()` at line 202-207 never prepend it. `decode_memo_payload()` at line 124-144 does not detect or strip `PQ1` magic prefix.
-    - Impact: C++ `pq_memo_envelope.cpp:15-18` serializes `version_byte || sender_ephemeral_ek || kem_ct || nonce || ae_ad_ct` without `PQ1` magic prefix. Python `memo.py:114-120` `encode_memo()` also serializes without `PQ1` magic. C++ and Python PQ memos cannot detect each other's format.
-    - Next step: Add `encode_pq1_memo()` that prepends `PQ_MEMO_MAGIC` to `encode_memo()` output. Add `decode_pq1_memo_payload()` that strips and validates `PQ1` magic prefix before calling `decode_memo_payload()`.
-    - Tags: frontier|crypto|bug|consensus|cross-repo|memo|needs-human
-
-[ ] FIXME-ses-20261211-000164 Python exchange_parsers.py falls back to plaintext on PQ memo encryption failure (Critical - cross-repo interop)
-    - Context: Python `libraries/python-bitshares/bitsharesbase/pq/exchange_parsers.py:154-160` catches `Exception` from `encrypt_memo()` and silently falls back to plaintext. Per S-5, if PQ encryption throws, operation MUST fail - it MUST NOT fall back to classical memo.
-    - Impact: Post-sunset, a transaction from a PQ-registered recipient with a failed PQ memo encryption would be sent in plaintext, silently bypassing fail-closed rule.
-    - Next step: Remove `try/except` fallback at lines 154-160. Let `encrypt_memo()` exceptions propagate so caller handles explicitly. Or add `fail_closed: bool = True` parameter to enforce strict PQ memo encryption.
-    - Tags: frontier|crypto|bug|consensus|cross-repo|memo|needs-human
-
-[ ] FIXME-ses-20261211-000165 Python variants.py maps BTSKEM prefix to ML-DSA-87 tag (Critical - cross-repo interop)
-    - Context: Python `libraries/python-bitshares/bitsharesbase/pq/variants.py:76` maps `BTSKEM` prefix to `KEY_TYPE_MLDSA_87` (tag 0). Spec Appendix F.3 and Python `pq_public_key_type` tag 0 = ML-DSA-87 (a signature key type, not KEM encapsulation key). ML-KEM encapsulation keys are NOT public keys and should not share tag namespace with PQ public keys.
-    - Impact: If a BTSKEM-prefixed key is deserialized via `from_public_key_string()`, it will be assigned `ML-DSA-87` tag and interpreted as a 2592-byte ML-DSA-87 public key, but raw data is 1568-byte ML-KEM encapsulation key. Verification will fail with size mismatch.
-    - Next step: Either put `BTSKEM` prefix in separate tag (e.g., reserved KEM tag) or remove `BTSKEM` from `TYPE_BY_PREFIX` so `from_public_key_string()` rejects BTSKEM-prefixed keys. Document that KEM keys use `from_kem_string()` path, not `from_public_key_string()`.
-    - Tags: frontier|crypto|bug|consensus|cross-repo|needs-human
-
-[ ] FIXME-ses-20261211-000166 No JS PQ memo implementation (Critical - cross-repo interop)
-    - Context: JS `lib/serializer/src/types.js` defines `public_key_variant`/`signature_variant` with PQ tags. `lib/chain/src/TransactionBuilder.js:731-767` has `getRequiredSignaturesPq()` and `add_pq_signature()`. No PQ memo encode/decode implementation exists in bitshares-js.
-    - Impact: JS SDK cannot encode/decode PQ memos. A memo encrypted by JS cannot be decrypted by C++/Python and vice versa. Cross-repo PQ memo interop is impossible from JS.
-    - Next step: Implement `lib/ecc/src/PQMemo.js` with `encode_memo()`/`decode_memo_payload()` mirroring Python `memo.py`. Add `PQ1` wrapper for `PQ_MEMO_MAGIC`. Add cross-repo interop tests verifying byte-identical serialization between JS, Python, and C++.
-    - Tags: frontier|crypto|bug|consensus|cross-repo|memo|needs-human
-
-[ ] FIXME-ses-20261211-000161 Python memo.py doesn't combine classical ECDH leg (CRITICAL - cross-repo interop)
-    - Context: Python `libraries/python-bitshares/bitsharesbase/pq/memo.py:105-108` calls `be.mlkem_encapsulate(recipient_ek)` returning only `ss_pq`. `python-bitshares/bitsharesbase/pq/memo.py:51-61` `_context()` uses `b"BTS-PQ-memo-v1" + (b"-hybrid" if hybrid else b"-pq")` but no classical ECDH shared secret is combined.
-    - Impact: Python memo encryption uses same key for hybrid and pure-PQ modes. A memo encrypted by Python during hybrid window cannot be decrypted by C++ which combines classical ECDH + ML-KEM shared secrets per spec 5.2.
-    - Next step: Add `ss_classical: Optional[bytes] = None` parameter to `encode_memo()` and `decode_memo_payload()`. When `hybrid=True`, require `ss_classical` and compute `shared_secret = ss_classical + ss_pq`. Alternatively, implement ECDH in Python backend and pass classical shared secret from caller.
-    - Tags: frontier|crypto|bug|consensus|cross-repo|memo|needs-human
-
-[ ] FIXME-ses-20261211-000162 Python memo.py encodes nonce as decimal string, not raw bytes (Critical - cross-repo interop)
-    - Context: Python `bitsharesbase/pq/memo.py:202` encodes nonce as `str(int.from_bytes(nonce, "big"))` (decimal ASCII string) in `encode_memo_dict()`. Python `memo.py:114-120` `encode_memo()` serializes nonce as raw 12 bytes. JS `lib/ecc/src/PublicKeyVariant.js` and C++ `pq_memo.cpp:114-120` use raw 12-byte nonce.
-    - Impact: Python `encode_memo_dict()` output cannot be concatenated with other hex fields to reconstruct canonical wire format. Cross-repo decode fails when nonce is included as decimal string instead of raw bytes.
-    - Next step: Change `encode_memo_dict()` to use `nonce.hex()` (raw hex bytes) matching `from_ek`/`to_ek`/`ct` fields. Add `decode_memo_dict()` that reconstructs canonical payload from dict fields.
-    - Tags: frontier|crypto|bug|consensus|cross-repo|memo|needs-human
-
-[ ] FIXME-ses-20261211-000163 Python memo.py defines PQ_MEMO_MAGIC but never uses it (Critical - cross-repo interop)
-    - Context: Python `bitsharesbase/pq/memo.py:38` defines `PQ_MEMO_MAGIC = b"PQ1"` but `encode_memo()` at line 114-120 and `encode_memo_dict()` at line 202-207 never prepend it. `decode_memo_payload()` at line 124-144 does not detect or strip `PQ1` magic prefix.
-    - Impact: C++ `pq_memo_envelope.cpp:15-18` serializes `version_byte || recipient_key_id(32) || sender_key_id(32) || kem_ct(1568) || nonce(12) || AEAD_ct(var)` without `PQ1` magic prefix. Python `memo.py:114-120` `encode_memo()` also serializes without `PQ1` magic. C++ and Python PQ memos cannot detect each other's format.
-    - Next step: Add `encode_pq1_memo()` that prepends `PQ_MEMO_MAGIC` to `encode_memo()` output. Add `decode_pq1_memo_payload()` that strips and validates `PQ1` magic prefix before calling `decode_memo_payload()`.
-    - Tags: frontier|crypto|bug|consensus|cross-repo|memo|needs-human
-
-[ ] FIXME-ses-20261211-000164 Python exchange_parsers.py falls back to plaintext on PQ memo encryption failure (Critical - cross-repo interop)
-    - Context: Python `libraries/python-bitshares/bitsharesbase/pq/exchange_parsers.py:154-160` catches `Exception` from `encrypt_memo()` and silently falls back to plaintext. Per S-5, if PQ encryption throws, operation MUST fail - it MUST NOT fall back to classical memo.
-    - Impact: Post-sunset, a transaction from a PQ-registered recipient with a failed PQ memo encryption would be sent in plaintext, silently bypassing fail-closed rule.
-    - Next step: Remove `try/except` fallback at lines 154-160. Let `encode_memo()` exceptions propagate so caller handles explicitly. Or add `fail_closed: bool = True` parameter to enforce strict PQ memo encryption.
-    - Tags: frontier|crypto|bug|consensus|cross-repo|memo|needs-human
-
-[ ] FIXME-ses-20261211-000165 Python variants.py maps BTSKEM prefix to ML-DSA-87 tag (Critical - cross-repo interop)
-    - Context: Python `bitsharesbase/pq/variants.py:76` maps `BTSKEM` prefix to `KEY_TYPE_MLDSA_87` (tag 0). Spec Appendix F.3 and Python `pq_public_key_type` tag 0 = ML-DSA-87 (a signature key type, not KEM encapsulation key). ML-KEM encapsulation keys are NOT public keys and should not share tag namespace with PQ public keys.
-    - Impact: If a BTSKEM-prefixed key is deserialized via `from_public_key_string()`, it will be assigned `ML-DSA-87` tag and interpreted as a 2592-byte ML-DSA-87 public key, but raw data is 1568-byte ML-KEM encapsulation key. Verification will fail with size mismatch.
-    - Next step: Either put `BTSKEM` prefix in separate tag (e.g., reserved KEM tag) or remove `BTSKEM` from `TYPE_BY_PREFIX` so `from_public_key_string()` rejects BTSKEM-prefixed keys. Document that KEM keys use `from_kem_string()` path, not `from_public_key_string()`.
-    - Tags: frontier|crypto|bug|consensus|cross-repo|needs-human
-
-[ ] FIXME-ses-20261211-000166 No JS PQ memo implementation (Critical - cross-repo interop)
-    - Context: JS `lib/serializer/src/types.js` defines `public_key_variant`/`signature_variant` with PQ tags. `lib/chain/src/TransactionBuilder.js:731-767` has `getRequiredSignaturesPq()` and `add_pq_signature()`. No PQ memo encode/decode implementation exists in bitshares-js.
-    - Impact: JS SDK cannot encode/decode PQ memos. A memo encrypted by JS cannot be decrypted by C++/Python and vice versa. Cross-repo PQ memo interop is impossible from JS.
-    - Next step: Implement `lib/ecc/src/PQMemo.js` with `encode_memo()`/`decode_memo_payload()` mirroring Python `memo.py`. Add `PQ1` wrapper for `PQ_MEMO_MAGIC`. Add cross-repo interop tests verifying byte-identical serialization between JS, Python, and C++.
-    - Tags: frontier|crypto|bug|consensus|cross-repo|memo|needs-human
-
-[ ] FIXME-ses-20261211-000167 Python memo.py doesn't check key_ref match for sender during decryption (Critical - cross-repo interop)
-    - Context: Python `libraries/python-bitshares/bitsharesbase/pq/memo.py:124-144` `pq_key_id()` computes `SHA-256(raw_bytes)` without tag byte. C++ `pq_public_key_type::key_id()` computes `SHA-256(tag || data)`. Sender_key_id computed by Python won't match key_id computed by C++ for same PQ key.
-    - Impact: Python memo decryption computes key_id differently than C++. Sender_key_id computed by Python won't match key_id computed by C++ for same PQ key.
-    - Next step: Update Python `pq_key_id()` to use `SHA-256(tag || data)` matching `pq_public_key_type::key_id()`.
-    - Tags: frontier|crypto|bug|consensus|cross-repo|needs-human
 
 [ ] FIXME-ses_d9c848e8effexmNW82SHrSbQ2I-20261211-050835 F1: ML-DSA-87 from_seed() only implemented for OpenSSL backend (GAP - crypto)
     - Context: `repos/bitshares-core/libraries/fc/src/crypto/mldsa.cpp:513-524`. `mldsa87_private_key::from_seed()` throws for AWSLC and LIBOQS backends. Spec §3.3 requires FIPS 204 deterministic key generation from 32-byte seed on all backends.
@@ -1106,49 +819,49 @@ None open. The three frontier PQ backend items moved to Resolved Items on
     - Next step: Implement `aws_lc_mldsa87_keypair_from_seed()` and `liboqs_mldsa87_keypair_from_seed()` or route through a common seed-based keygen path.
     - Tags: frontier|crypto|bug|consensus|gap
 
-[ ] FIXME-ses_d9c848e8effexmNW82SHrSbQ2I-20261211-050835 F2: ML-KEM-1024 from_seed() ignores seed for AWSLC/LIBOQS backends (CONTRADICTS - crypto)
+[ ] FIXME-ses_d9c848e8effexmNW82SHrSbQ2I-20261211-050835-a F2: ML-KEM-1024 from_seed() ignores seed for AWSLC/LIBOQS backends (CONTRADICTS - crypto)
     - Context: `repos/bitshares-core/libraries/fc/src/crypto/mlkem.cpp:347-367`. AWSLC and LIBOQS paths in `from_seed()` discard the 64-byte seed and call `generate()`. Spec §3.3 requires FIPS 203 deterministic key generation from 64-byte seed.
     - Impact: ML-KEM-1024 keys derived from brainkeys differ across backends; violates FIPS 203 deterministic keygen.
     - Next step: Implement `aws_lc_mlkem1024_keypair_from_seed()` and `liboqs_mlkem1024_keypair_from_seed()` accepting the seed parameter.
     - Tags: frontier|crypto|bug|consensus|contradicts
 
-[ ] FIXME-ses_d9c848e8effexmNW82SHrSbQ2I-20261211-050835 F3: No SLH-DSA key generation function exists (GAP - crypto)
+[ ] FIXME-ses_d9c848e8effexmNW82SHrSbQ2I-20261211-050835-b F3: No SLH-DSA key generation function exists (GAP - crypto)
     - Context: `repos/bitshares-core/libraries/fc/src/crypto/slhdsa.cpp`. `slhdsa_sign()` and `slhdsa_verify()` exist but no `slhdsa_private_key::generate()` or `slhdsa_keypair()`. Keys must be constructed from raw data externally.
     - Impact: SLH-DSA agility escape hatch cannot generate keys through the fc API.
     - Next step: Add `slhdsa_private_key::generate(slhdsa_variant)` and/or `slhdsa_keypair(variant)` delegating to backend keygen.
     - Tags: frontier|crypto|gap|feature
 
-[ ] FIXME-ses_d9c848e8effexmNW82SHrSbQ2I-20261211-050835 F4: hybrid_sp800_56c_combine() does not bind public keys/ciphertexts into info (CONTRADICTS - crypto)
+[ ] FIXME-ses_d9c848e8effexmNW82SHrSbQ2I-20261211-050835-c F4: hybrid_sp800_56c_combine() does not bind public keys/ciphertexts into info (CONTRADICTS - crypto)
     - Context: `repos/bitshares-core/libraries/fc/src/crypto/hybrid.cpp:31-48`. The `context` parameter is passed through verbatim; no public key or ciphertext binding occurs inside the function. Spec §5.2 and §7.1 require info to "bind both public keys and both ciphertexts to prevent key-unknown-key-share and re-encapsulation attacks."
     - Impact: Key-unknown-key-share and re-encapsulation attacks are possible during hybrid window.
     - Next step: Construct info string to include both public keys and both ciphertexts, or accept them as parameters and bind internally.
     - Tags: frontier|crypto|bug|consensus|contradicts
 
-[ ] FIXME-ses_d9c848e8effexmNW82SHrSbQ2I-20261211-050835 F5: hybrid.cpp:211 buffer overread in P2P info string (CONTRADICTS - crypto)
+[ ] FIXME-ses_d9c848e8effexmNW82SHrSbQ2I-20261211-050835-d F5: hybrid.cpp:211 buffer overread in P2P info string (CONTRADICTS - crypto)
     - Context: `repos/bitshares-core/libraries/fc/src/crypto/hybrid.cpp:211`. `const std::vector<char> info("BTS-PQ-P2P/v1", "BTS-PQ-P2P/v1" + 16)` reads 16 bytes from a 14-byte string literal (13 chars + NUL), overreading by 2 bytes and including trailing NUL. Spec Appendix F.4 says domain separation strings have "no trailing null."
     - Impact: Undefined behavior (buffer overread); info vector contains trailing NUL byte violating Appendix F.4.
     - Next step: Use `sizeof("BTS-PQ-P2P/v1") - 1` (= 13) to capture exactly the ASCII characters with no NUL.
     - Tags: frontier|crypto|bug|consensus|contradicts|security
 
-[ ] FIXME-ses_d9c848e8effexmNW82SHrSbQ2I-20261211-050835 F6: dual_verification_available() returns true for single-backend builds (CONTRADICTS - crypto)
+[ ] FIXME-ses_d9c848e8effexmNW82SHrSbQ2I-20261211-050835-e F6: dual_verification_available() returns true for single-backend builds (CONTRADICTS - crypto)
     - Context: `repos/bitshares-core/libraries/fc/src/crypto/pq_verifier.cpp:101-137`. In OpenSSL-only builds, both `primary_backend_verify()` and `secondary_backend_verify()` call the same `mldsa87_verify()`. `available` is true and `agree()` always holds, but agreement is meaningless. Spec §8.3 requires two independent implementations.
     - Impact: Dual verification provides false confidence; a bug in OpenSSL's ML-DSA affects both backends identically.
     - Next step: `dual_verification_available()` should return true only when two genuinely independent backends are compiled. Enforce `FC_PQ_REQUIRE_DUAL_VERIFIER` implies backend independence.
     - Tags: frontier|crypto|bug|consensus|contradicts
 
-[ ] FIXME-ses_d9c848e8effexmNW82SHrSbQ2I-20261211-050835 F7: pq_memo.cpp derive_memo_key() always passes empty classical secret (CONTRADICTS - crypto)
+[ ] FIXME-ses_d9c848e8effexmNW82SHrSbQ2I-20261211-050835-f F7: pq_memo.cpp derive_memo_key() always passes empty classical secret (CONTRADICTS - crypto)
     - Context: `repos/bitshares-core/libraries/protocol/pq_memo.cpp:53-64`. `derive_memo_key()` called with `/*classical=*/{}`. The `hybrid` parameter only changes the context string, not key derivation. Spec §5.2 requires HKDF-SHA-384(ss_classical || ss_pq) during hybrid window.
     - Impact: Hybrid memo mode provides no actual hybrid protection; identical to pure-PQ mode. If lattices fall, hybrid memos are unprotected.
     - Next step: Add `ss_classical` parameter to `derive_memo_key()` and `pq_memo_encrypt()`; compute classical ECDH shared secret in hybrid mode.
     - Tags: frontier|crypto|bug|consensus|contradicts|memo
 
-[ ] FIXME-ses_d9c848e8effexmNW82SHrSbQ2I-20261211-050835 F8: check_authority() only verifies tag 0 (ML-DSA-87) signatures (CONTRADICTS - consensus)
+[ ] FIXME-ses_d9c848e8effexmNW82SHrSbQ2I-20261211-050835-g F8: check_authority() only verifies tag 0 (ML-DSA-87) signatures (CONTRADICTS - consensus)
     - Context: `repos/bitshares-core/libraries/protocol/transaction.cpp:216-236`. Only `pq_sig->which() == 0` is verified. Tag 2 (SLH-DSA) and tag 3 (hybrid) signatures are silently skipped, contributing zero weight. Spec §3.4 requires both legs of hybrid signatures verified during transition window.
     - Impact: Hybrid signatures from PQ-only authorities fail authority verification; hybrid transition path is broken.
     - Next step: Extend verification block to handle tag 2 (SLH-DSA via slhdsa_verify) and tag 3 (hybrid: classical 65-byte sig + ML-DSA-87 leg).
     - Tags: frontier|crypto|bug|consensus|contradicts
 
-[ ] FIXME-ses_d9c848e8effexmNW82SHrSbQ2I-20261211-050835 F9: pq_public_key_type::from_string() does not validate tag (GAP - minor)
+[ ] FIXME-ses_d9c848e8effexmNW82SHrSbQ2I-20261211-050835-h F9: pq_public_key_type::from_string() does not validate tag (GAP - minor)
     - Context: `repos/bitshares-core/libraries/protocol/pq_key.cpp:22-43`. `from_string()` accepts any tag byte including reserved tag 1 (ML-DSA-65) without rejection. Spec Appendix F.3 says tag 1 is "Reserved, not implemented, reject with unsupported_pq_algorithm."
     - Impact: Reserved tags can be deserialized, potentially causing downstream size mismatches or acceptance of unimplemented algorithms.
     - Next step: Add tag validation in `from_string()` rejecting tags 1 and >3 with unsupported_pq_algorithm.
@@ -1166,35 +879,23 @@ None open. The three frontier PQ backend items moved to Resolved Items on
     - Next step: Add cryptographic verification of PQ leg in authority verification: extract classical sig bytes and PQ sig bytes from pq_signature_type, compute hybrid_leg_digest(), call verify() on both legs.
     - Tags: frontier|crypto|bug|consensus|needs-human
 
-[ ] FIXME-ses-20261211-000143 C++ pq_authorization.cpp:48-82 pq_signature_store::add() does no cryptographic verification (Critical - consensus)
+[ ] FIXME-ses-20261211-000143-a C++ pq_authorization.cpp:48-82 pq_signature_store::add() does no cryptographic verification (Critical - consensus)
     - Context: pq_signature_store::add() only checks tag validity (51-54), exact length (57-60), duplicate key_ref (63-65), count cap (68-70), byte cap (73-76). No cryptographic verification of PQ signature bytes is performed. All signature verification is deferred to check_authority() which only checks key_ref presence, not cryptographic validity.
     - Impact: A transaction with a malformed PQ signature that has correct tag, length, and key_ref passes signature verification. False authorizations possible.
     - Next step: Add pq_signature_store::verify_all() method that cryptographically verifies all stored PQ signatures using pq_dual_verify. Call it from transaction authority checking.
     - Tags: frontier|crypto|bug|consensus|needs-human
 
-[ ] FIXME-ses-20261211-000144 C++ transaction.cpp:215-225 PQ key_auths iterated without cryptographic verification (Critical - consensus)
+[ ] FIXME-ses-20261211-000144-a C++ transaction.cpp:215-225 PQ key_auths iterated without cryptographic verification (Critical - consensus)
     - Context: transaction.cpp:215-225 authority checking iterates over auth.pq_key_auths.value and checks _pq_sigs->has_key_ref(key_ref) - only presence check, no cryptographic verification of PQ signature bytes.
     - Impact: Transaction with malformed PQ signature but correct key_ref passes authority verification.
     - Next step: Add cryptographic PQ signature verification in check_authority() using pq_dual_verify(). For each PQ key_ref, call pq_dual_verify(key.pubkey, tx_digest, sig_bytes) and require both legs to pass.
     - Tags: frontier|crypto|bug|consensus|needs-human
 
-[ ] FIXME-ses-20261211-000144 C++ Argon2id throws at runtime in OpenSSL backend (Critical - wallet V2 non-functional)
+[ ] FIXME-ses-20261211-000144-b C++ Argon2id throws at runtime in OpenSSL backend (Critical - wallet V2 non-functional)
     - Context: argon2id.cpp:24-27 openssl_argon2id_derive throws fc::exception("Argon2id not available in OpenSSL backend"). argon2id_derive() at line 66 always throws for OpenSSL backend (default FC_PQ_BACKEND_OPENSSL).
     - Impact: Wallet V2 cannot derive keys using Argon2id. Any wallet creation or password derivation using Argon2id throws at runtime. Both C++ core wallet and client libraries depending on C++ Argon2id are non-functional for wallet V2.
     - Next step: Implement Argon2id using libsodium or libcrypt, or provide a fail-closed fallback that doesn't throw at runtime. Update spec to document Argon2id backend requirement.
     - Tags: frontier|crypto|bug|consensus|wallet|needs-human
-
-[ ] FIXME-ses-20261211-000132 C++ password entropy floor 8 chars instead of 12 (Major - security policy)
-    - Context: Spec §7.2 requires 12-character minimum for light tier. C++ argon2id.cpp:125-135 entropy_meets_floor() uses 8-character minimum (password.size() < 8 returns false).
-    - Impact: C++ wallet allows passwords shorter than spec-mandated 12-character minimum for light tier.
-    - Next step: Change C++ entropy_meets_floor() minimum password length from 8 to 12 characters for light tier.
-    - Tags: frontier|security|bug|needs-human
-
-[ ] FIXME-ses-20261211-000133 Python/JS missing high tier (256 MiB) Argon2id (Major)
-    - Context: Spec §7.2 requires 256 MiB high tier. Python kdf.py and JS argon2id.js only implement 64 MiB light tier defaults. No high tier constant or tier parameter exists.
-    - Impact: Python and JS client libraries cannot create high-tier wallets with 256 MiB Argon2id.
-    - Next step: Add high tier constants and tier selection to Python kdf.py and JS argon2id.js.
-    - Tags: resolved|feature|bug|consensus|cross-repo|needs-human
 
 [ ] FIXME-ses-20261211-000168 JS SDK missing raw binary payload encode for PQ memos (GAP - cross-repo interop)
     - Context: JS `lib/ecc/src/pq_memo.js:112-160` `encodePQMemo()` returns only a dict `{message, nonce, version, from_ek, to_ek, ct}`. No JS function returns the canonical flat binary payload `version(1) || sender_ek(1568) || kem_ct(1568) || nonce(12) || ct+tag(var)`. Python `memo.py:69-120` `encode_memo()` returns raw bytes of exactly that flat layout; C++ `pq_memo.cpp:71-81` `serialize()` produces the same flat bytes.
@@ -1214,13 +915,13 @@ None open. The three frontier PQ backend items moved to Resolved Items on
     - Next step: Add `PublicKeyVariant.key_id()` returning `hashlib.sha256(bytes([self.type]) + self._raw).digest()` and/or module-level `pq_key_id(type, data)`. Add sender verification step in `decode_memo_payload` checking `sender_ek` against sender's published PQ memo key_id.
     - Tags: frontier|crypto|bug|consensus|cross-repo|memo|needs-human
 
-[ ] FIXME-ses-20261211-000171 Python exchange_parsers.py falls back to plaintext on PQ memo encryption failure (CONTRADICTS - fail-closed rule)
+[ ] FIXME-ses-20261211-000171-a Python exchange_parsers.py falls back to plaintext on PQ memo encryption failure (CONTRADICTS - fail-closed rule)
     - Context: Python `bitsharesbase/pq/exchange_parsers.py:152-160` `build_withdrawal` catches `Exception` from `encode_memo()` and silently falls back to plaintext `memo.encode("utf-8")`. Spec §5.2 memo correctness rules: "Fail closed. If PQ memo encryption throws, the operation fails. It MUST NOT fall back to a classical memo when the recipient published a PQ memo key."
     - Impact: Post-sunset, a withdrawal to a PQ-registered recipient with a failed PQ memo encryption would be sent in plaintext, silently bypassing fail-closed rule and exposing the memo on chain.
     - Next step: Remove the try/except fallback at lines 154-160. Let `encode_memo()` exceptions propagate so the withdrawal fails. Or add `fail_closed: bool = True` parameter.
     - Tags: frontier|crypto|bug|consensus|cross-repo|memo|needs-human
 
-[ ] FIXME-ses-20261211-000172 Python PQ_MEMO_MAGIC ("PQ1") defined but unused (GAP - cross-repo interop)
+[ ] FIXME-ses-20261211-000172-a Python PQ_MEMO_MAGIC ("PQ1") defined but unused (GAP - cross-repo interop)
     - Context: Python `bitsharesbase/pq/memo.py:38` defines `PQ_MEMO_MAGIC = b"PQ1"` with comment "no-fork interim prefix (BSIP-139 Section 5.3)". Zero usages found outside the definition. `encode_memo_dict()` (line 177-207) returns dict without PQ1 prefix. No code path wraps payload in `PQ1 || payload`.
     - Impact: Python cannot produce PQ1-interim-format memos. C++ `pq_memo_envelope.cpp:15-18` serializes without PQ1 magic too. PQ memos cannot be distinguished from classical memos or detected as PQ1 format.
     - Next step: Add `encode_pq1_memo()` prepending `PQ_MEMO_MAGIC` to `encode_memo()` output. Add `decode_pq1_memo_payload()` stripping and validating `PQ1` magic prefix before calling `decode_memo_payload()`.

@@ -1860,3 +1860,45 @@ None open. The three frontier PQ backend items moved to Resolved Items on
     - Impact: Documentation/spec mismatch on which backend is primary. Functional impact minor but spec-alignment issue.
     - Next step: Correct primary/secondary role documentation or swap implementations to match spec.
     - Tags: frontend|documentation|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000303 C++ pq_key.hpp pack tag||data (no length prefix) vs JS/Python varint(tag)||varint(len)||data (CRITICAL - cross-repo wire interop)
+    - Context: C++ `libraries/protocol/include/graphene/protocol/pq_key.hpp:16-26` writes `tag(1 byte) || data(N bytes)` with NO length prefix. JS `lib/serializer/src/types.js:1026-1031` uses `Types.static_variant` which writes `varint32(type_id) || varint32(length) || data`. Python `bitsharesbase/pq/variants.py:168-169` writes `varint(type) || varint(len) || data`. Concrete: ML-DSA-87 key (2592 bytes) → C++: 2593 bytes, JS/Python: 2595 bytes.
+    - Impact: JS/Python-encoded PQ keys are not byte-identical to C++. Core cannot decode client-created PQ keys and vice versa. Previously claimed resolved but code unchanged.
+    - Next step: Replace JS/Python static_variant/varint with hand-written serializer writing uint8(tag)||data with no length prefix, matching pq_key.hpp.
+    - Tags: frontier|crypto|bug|consensus|cross-repo|needs-human
+
+[ ] FIXME-ses-20261211-000304 C++ pq_signature.hpp tag||key_ref(32)||sig vs JS/Python SignatureVariant missing key_ref (CRITICAL - cross-repo wire interop)
+    - Context: C++ `libraries/protocol/include/graphene/protocol/pq_signature.hpp:51-59` writes `tag(1 byte) || key_ref(32 bytes) || sig(N bytes)` — 33-byte overhead, includes key_ref. JS `lib/ecc/src/SignatureVariant.js:67-71` writes `varint32(type) || varint32(length) || data` — length prefix, NO key_ref. Python `SignatureVariant` inherits same.
+    - Impact: C++ authority lookup by key_ref will fail for JS/Python signatures. Key_ref matching broken across repos. Previously claimed resolved but code unchanged.
+    - Next step: JS SignatureVariant and Python SignatureVariant must serialize as tag(1 byte) || key_ref(32 bytes) || sig(N bytes), matching pq_signature.hpp. key_ref derived from authority key's key_id() (SHA-256 of tag||data).
+    - Tags: frontier|crypto|bug|consensus|cross-repo|needs-human
+
+[ ] FIXME-ses-20261211-000305 JS signed_transaction serializer missing pq_signatures field (CRITICAL - cross-repo wire interop)
+    - Context: JS `lib/serializer/src/operations.js:1738` — `signed_transaction` serializer has `signatures: array(bytes(65))` only, no `pq_signatures` field. C++ core reflects both `signatures` and `pq_signatures` (`transaction.hpp:232`).
+    - Impact: JS cannot create PQ-signed transactions. PQ signatures attached via TransactionBuilder.add_pq_signature() are stored in-memory but never serialized to wire. Previously claimed resolved but code unchanged.
+    - Next step: Add `pq_signatures: array(signature_variant)` to JS signed_transaction serializer.
+    - Tags: frontier|crypto|bug|consensus|cross-repo|js|needs-human
+
+[ ] FIXME-ses-20261211-000306 JS pq_memo.js nonce encoded as decimal string in dict form (Major - cross-repo memo interop)
+    - Context: JS `lib/ecc/src/pq_memo.js:154` — nonce encoded as `BigInt("0x" + nonce.toString("hex")).toString()` (decimal string) in dict form. Python `memo.py:202` — `str(int.from_bytes(nonce, "big"))`. C++ `pq_memo.cpp:71-81` — nonce as raw 12 bytes. Previously claimed resolved (#000161/-000162) but code unchanged.
+    - Impact: JS/Python dict-form nonce cannot be concatenated with hex fields to reconstruct canonical wire format. Cross-repo memo dict interop broken.
+    - Next step: Change nonce encoding to `nonce.toString("hex")` (raw hex bytes) matching `from_ek`/`to_ek`/`ct` fields. Add `decodePQMemoDict` that reconstructs canonical payload.
+    - Tags: frontier|crypto|bug|consensus|cross-repo|memo|needs-human
+
+[ ] FIXME-ses-20261211-000307 JS BTSKEM prefix mapped to ML-DSA-87 tag 0 — wrong tag for KEM keys (Major - cross-repo interop)
+    - Context: JS `lib/ecc/src/PublicKeyVariant.js:53` — `TYPE_BY_PREFIX[PREFIX_KEM] = KEY_TYPE_MLDSA_87`. Python `bitsharesbase/pq/variants.py:76` — same. BSIP-137 line 55 says BTSKEM has "no pq_public_key_type tag; a separate memo key namespace."
+    - Impact: BTSKEM-encoded ML-KEM key deserialized as ML-DSA-87 authority key. Size mismatch on BTSKEM decode (1568 bytes vs 2592 expected).
+    - Next step: Remove `TYPE_BY_PREFIX[PREFIX_KEM] = KEY_TYPE_MLDSA_87` from both JS and Python. BTSKEM keys use separate namespace, not pq_public_key_type tags.
+    - Tags: frontier|crypto|bug|consensus|cross-repo|needs-human
+
+[ ] FIXME-ses-20261211-000308 No CI configuration exists anywhere — release gates cannot run (Major - build/CI)
+    - Context: No `.github/workflows/` directories exist in `/workspace/repos/bitshares-core/`, `/workspace/repos/bitshares-js/`, `/workspace/repos/python-bitshares/`, or `/workspace/`. Previously claimed resolved but no workflow files exist.
+    - Impact: No automated build matrix. Compile gate cannot run automatically. FC_PQ_IMPL multi-backend matrix (openssl/aws-lc/liboqs) has no CI implementation.
+    - Next step: Create `.github/workflows/ci.yml` with matrix over FC_PQ_IMPL backends, Ubuntu 24.04, Boost 1.83+, OpenSSL 3.5. witness_node + chain_test build and test.
+    - Tags: frontend|build|ci|gate|needs-human
+
+[ ] FIXME-ses-20261211-000309 No 90% migration tracking code — Gate G2 criterion unimplemented (Major - governance)
+    - Context: No code exists anywhere in the codebase to track or enforce the 90% active-account value migration to PQ authorities. Gate G2 requires "≥90% of active-account value migrated to PQ authorities" before legacy-only transactions rejected at sunset T.
+    - Impact: Gate G2 cannot be evaluated. Legacy sunset timing cannot be determined from migration progress.
+    - Next step: Add migration metrics tracking (track active accounts with PQ-only/and-hybrid authorities by value). Add Gate G2 enforcement check.
+    - Tags: frontend|consensus|bug|governance|needs-human

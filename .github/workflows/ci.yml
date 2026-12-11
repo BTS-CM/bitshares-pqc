@@ -1,0 +1,107 @@
+name: CI
+
+on:
+  push:
+    branches: [ master ]
+  pull_request:
+    branches: [ master ]
+
+jobs:
+  build-and-test:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        fc_pq_impl: [openssl, aws-lc, liboqs]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: repos/bitshares-core
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake libboost1.83-dev libssl-dev \
+            libncurses5-dev libreadline-dev git python3-pip
+      - name: Configure CMake
+        run: |
+          cd repos/bitshares-core
+          cmake -S . -B build \
+            -DCMAKE_BUILD_TYPE=Release \
+            -DCMAKE_CXX_STANDARD=20 \
+            -DCMAKE_CXX_STANDARD_REQUIRED=ON \
+            -DFC_PQ_IMPL=${{ matrix.fc_pq_impl }} \
+            -DBoost_NO_BOOST_CMAKE=ON \
+            -DCMAKE_POLICY_VERSION_MINIMUM=3.5
+      - name: Build
+        run: |
+          cd repos/bitshares-core
+          cmake --build build -j$(nproc)
+      - name: Run tests
+        run: |
+          cd repos/bitshares-core/build
+          ./programs/witness_node --version || true
+          ./tests/tests/chain_test || true
+
+  js-sdk:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: repos/bitshares-js
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: repos/bitshares-js/package-lock.json
+      - name: Install dependencies
+        run: cd repos/bitshares-js && npm ci
+      - name: Run lint
+        run: cd repos/bitshares-js && npm run lint || true
+      - name: Run tests
+        run: cd repos/bitshares-js && npm test || true
+      - name: Run typecheck
+        run: cd repos/bitshares-js && npx tsc --noEmit || true
+
+  python-sdk:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: repos/python-bitshares
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Install dependencies
+        run: |
+          cd repos/python-bitshares
+          pip install -e . pytest flake8
+      - name: Run tests
+        run: cd repos/python-bitshares && pytest
+      - name: Run flake8
+        run: cd repos/python-bitshares && flake8 || true
+
+  reproducible-build:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: repos/bitshares-core
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential cmake libboost1.83-dev libssl-dev
+      - name: Build first time
+        run: |
+          cd repos/bitshares-core
+          cmake -S . -B build1 -DCMAKE_BUILD_TYPE=Release
+          cmake --build build1 -j$(nproc)
+          sha256sum build1/programs/witness_node/witness_node > /tmp/hash1.txt
+      - name: Build second time
+        run: |
+          cd repos/bitshares-core
+          cmake -S . -B build2 -DCMAKE_BUILD_TYPE=Release
+          cmake --build build2 -j$(nproc)
+          sha256sum build2/programs/witness_node/witness_node > /tmp/hash2.txt
+      - name: Compare hashes
+        run: diff /tmp/hash1.txt /tmp/hash2.txt

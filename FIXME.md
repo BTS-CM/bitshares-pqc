@@ -76,10 +76,57 @@ time. Items are checked off when resolved.
     - Impact: bitshares-js releases cannot use npm provenance attestation.
     - Next step: Add `.github/workflows/npm-publish.yml` with `npm publish --provenance` and OIDC configuration. Configure npm package settings for provenance.
     - Tags: deferred|supply-chain|npm
-    - Context: Spec 4.11 requires "Recovery MUST NOT rest on classical proof of possession" and "post-deadline recovery evidence must be unrelated to the broken scheme." However, this codebase has no `recover_account` operation or recovery-key machinery to harden.
-    - Impact: Task 5.1 item 4 cannot be implemented until a recovery mechanism exists.
-    - Next step: Implement recover_account with PQ-bound recovery key, then add the no-classical-evidence rule gated on pq_authority_deadline.
-    - Tags: deferred|needs-human|test-code
+
+[ ] FIXME-ses-20261211-000100 C++ pq_key.hpp SLH-DSA key deserialization always reads 32 bytes
+    - Context: `libraries/protocol/include/graphene/protocol/pq_key.hpp:38`:
+      `case 2: data_size = v.data().empty() ? 32 : v.data().size(); break;`
+      `v` is default-constructed (being unpacked INTO), so `v.data()` is always empty.
+      SLH-DSA-256s (64-byte keys) always reads only 32 bytes → truncated key, verification fails.
+    - Impact: SLH-DSA-256s keys cannot be deserialized correctly. Consensus-breaking for SLH-DSA authorities.
+    - Next step: Remove the `v.data().empty()` check; determine key size from tag alone (32 for 128s, 64 for 256s). Add SLH-DSA-256s test vector.
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000101 C++ pq_signature.hpp SLH-DSA signature size hardcoded to 7856 only
+    - Context: `libraries/protocol/include/graphene/protocol/pq_signature.hpp:75`:
+      `case 2: sig_size = 7856; break;  // SLH-DSA 128s`
+      No handling for SLH-DSA-256s (29792 bytes). Tag 2 with a 29792-byte signature would fail length check.
+    - Impact: SLH-DSA-256s signatures cannot be unpacked. Consensus-breaking.
+    - Next step: Add parameter-set byte prefix to SLH-DSA signature wire format (matching pq_public_key_type pattern) and select 7856 vs 29792 based on parameter set byte.
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000102 Python variants.py tag namespace conflicts with C++ pq_public_key_type tags
+    - Context: Python `bitsharesbase/pq/variants.py:28-32`:
+      KEY_TYPE_LEGACY_SECP256K1 = 0, KEY_TYPE_MLDSA_87 = 1, KEY_TYPE_MLDSA_65 = 2, KEY_TYPE_SLH_DSA = 3, KEY_TYPE_SHA256_COMMITMENT = 4
+    - C++ `types.hpp:195-210` pq_public_key_type:
+      tag 0 = ML-DSA-87, tag 1 = ML-DSA-65, tag 2 = SLH-DSA, tag 3 = SHA-256 commitment
+    - **CRITICAL MISMATCH:** Python tag 0 = legacy secp256k1, but C++ tag 0 = ML-DSA-87. These namespaces are completely different. Python PublicKeyVariant includes legacy type 0, C++ pq_public_key_type does NOT include legacy.
+    - Impact: Any Python-to-C++ cross-repo wire serialization of PQ keys will use wrong tags. ML-DSA-87 key from Python (tag 1) will be read as ML-DSA-65 in C++ (tag 1). All cross-repo PQ key exchange is broken.
+    - Next step: Align Python variants.py tags to match C++ pq_public_key_type exactly (remove legacy type 0 from PQ namespace; tag 0=ML-DSA-87, tag 1=ML-DSA-65, tag 2=SLH-DSA, tag 3=commitment). Update BSIP-137 to reflect correct tag table.
+    - Tags: frontier|crypto|bug|consensus|cross-repo|needs-human
+
+[ ] FIXME-ses-20261211-000103 Python variants.py from_public_key_string loses tag distinction for BTSMLD prefix
+    - Context: `variants.py:206`: `type_id = KEY_TYPE_MLDSA_87` — BTSMLD prefix always maps to ML-DSA-87, losing SLH-DSA and commitment tag distinction.
+    - Impact: A BTSMLD-encoded SLH-DSA key would be deserialized as ML-DSA-87 with wrong key length. Verification would fail.
+    - Next step: Encode the tag in the base58 string or use separate prefixes per algorithm. Document the encoding scheme in BSIP-137.
+    - Tags: frontier|crypto|bug|cross-repo|needs-human
+
+[ ] FIXME-ses-20261211-000105 BSIP-137 contradicts Spec v2.0 Section 3.2 S-1 on public_key_type
+    - Context: BSIP-137 says "`public_key_type` becomes `fc::static_variant` with tag 0=legacy secp256k1, tag 1=ML-DSA-87, etc." But Spec v2.0 Section 3.2 S-1 says "`public_key_type` remains the 33-byte secp256k1 wrapper, unchanged since genesis. It never becomes a variant and never holds a PQ key." C++ code follows Spec v2.0 (public_key_type is pure legacy 33-byte; pq_public_key_type is separate). Python variants.py and JS serializer follow BSIP-137 (public_key_variant includes legacy type 0). **CRITICAL CONFLICT between BSIP and spec.**
+    - Impact: BSIP-137 is the authoritative BSIP document but contradicts the merged spec. Python and JS implementations follow BSIP-137 tag namespace (legacy=0, ML-DSA-87=1) while C++ pq_public_key_type uses tag 0=ML-DSA-87. Cross-repo PQ key serialization will use wrong tags → consensus break.
+    - Next step: Decide which is normative. If Spec v2.0 is normative (it is the merged spec), then BSIP-137 must be rewritten to match: public_key_type stays legacy, pq_public_key_type is separate with tags 0=ML-DSA-87, 1=ML-DSA-65, 2=SLH-DSA, 3=commitment. Python variants.py and JS serializer must be updated to match C++ pq_public_key_type tag table.
+    - Tags: frontier|crypto|bug|consensus|cross-repo|spec-vs-bsip|needs-human
+
+[ ] FIXME-ses-20261211-000106 BSIP-139 describes memo_data as a "variant" but code uses pq_gated field
+    - Context: BSIP-139 Section "Post-Hard-Fork PQ Memo Format (S-5)" says "A new `memo_data` variant carries:" listing version, sender key, ciphertext, nonce, ct+tag as if it were a variant. Actual C++ code has `memo_data` with `pq_ciphertext` as `fc::raw::pq_gated< vector<char> >` appended last (not a variant). Python memo.py encodes the payload as a flat byte sequence (version+ek+ct+nonce+ct+tag), not a variant.
+    - Impact: Documentation mismatch. BSIP-139 describes a variant-wrapped format that doesn't exist in code. Cross-repo developers reading BSIP-139 will implement a different wire format than what's actually deployed.
+    - Next step: Rewrite BSIP-139 to match actual implementation: memo_data keeps legacy fields unchanged and appends `pq_ciphertext` as a gated field. The PQ payload inside is version+sender_ek+recipient_ct+nonce+ct+tag (flat bytes, not a variant).
+    - Tags: deferred|documentation|needs-human
+
+[ ] FIXME-ses-20261211-000107 Spec Appendix F.4 missing Python memo context string
+    - Context: Python `bitsharesbase/pq/memo.py:51-61` uses context string `b"BTS-PQ-memo-v1" + (b"-hybrid" if hybrid else b"-pq")`. Spec v2.0 Appendix F.4 (Domain separation strings) does not list this string.
+    - Impact: Undocumented domain separation string. If C++ memo implementation uses a different context string, PQ memos encrypted by Python cannot be decrypted by C++ and vice versa.
+    - Next step: Add memo context strings to spec Appendix F.4. Verify C++ memo implementation matches Python exactly (same string, same HKDF input ordering).
+    - Tags: deferred|cross-repo|documentation|needs-verification
 
 [ ] FIXME-ses-20261209-153001 chain_test cannot run new migration-ladder tests due to pre-existing link error
     - Context: chain_test fails to link on `undefined reference to fc::from_variant(fc::variant const&, std::shared_ptr<graphene::protocol::fee_schedule const>&, unsigned int)` in wallet_voting.cpp (FIXME-ses-20261209-140000). This is pre-existing, unrelated to Task 5.1 changes.

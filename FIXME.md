@@ -77,32 +77,35 @@ time. Items are checked off when resolved.
     - Next step: Add `.github/workflows/npm-publish.yml` with `npm publish --provenance` and OIDC configuration. Configure npm package settings for provenance.
     - Tags: deferred|supply-chain|npm
 
-[ ] FIXME-ses-20261211-000100 C++ pq_key.hpp SLH-DSA key deserialization always reads 32 bytes
-    - Context: `libraries/protocol/include/graphene/protocol/pq_key.hpp:38`:
-      `case 2: data_size = v.data().empty() ? 32 : v.data().size(); break;`
-      `v` is default-constructed (being unpacked INTO), so `v.data()` is always empty.
-      SLH-DSA-256s (64-byte keys) always reads only 32 bytes → truncated key, verification fails.
-    - Impact: SLH-DSA-256s keys cannot be deserialized correctly. Consensus-breaking for SLH-DSA authorities.
-    - Next step: Remove the `v.data().empty()` check; determine key size from tag alone (32 for 128s, 64 for 256s). Add SLH-DSA-256s test vector.
-    - Tags: frontier|crypto|bug|consensus|needs-human
+[x] FIXME-ses-20261211-000100 C++ pq_key.hpp SLH-DSA key deserialization — RESOLVED 2026-12-11
+    - Context: `pq_key.hpp:38-47` now reads parameter-set byte first for case 2 (SLH-DSA), then selects 32 vs 64 byte key size based on parameter set byte.
+    - Resolution: Removed `v.data().empty()` check; SLH-DSA-128s (pset 0x00 → 32B key) and SLH-DSA-256s (pset 0x01 → 64B key) are handled correctly. Matches `fc::raw` codec pattern in `pq_codec.hpp`.
+    - Tags: resolved|crypto|bug|consensus
 
-[ ] FIXME-ses-20261211-000101 C++ pq_signature.hpp SLH-DSA signature size hardcoded to 7856 only
-    - Context: `libraries/protocol/include/graphene/protocol/pq_signature.hpp:75`:
-      `case 2: sig_size = 7856; break;  // SLH-DSA 128s`
-      No handling for SLH-DSA-256s (29792 bytes). Tag 2 with a 29792-byte signature would fail length check.
-    - Impact: SLH-DSA-256s signatures cannot be unpacked. Consensus-breaking.
-    - Next step: Add parameter-set byte prefix to SLH-DSA signature wire format (matching pq_public_key_type pattern) and select 7856 vs 29792 based on parameter set byte.
-    - Tags: frontier|crypto|bug|consensus|needs-human
+[x] FIXME-ses-20261211-000101 C++ pq_signature.hpp SLH-DSA signature size — RESOLVED 2026-12-11
+    - Context: `pq_signature.hpp:77-89` now reads parameter-set byte for case 2 (SLH-DSA), selecting 7856 vs 29792 based on parameter set byte.
+    - Resolution: Parameter-set byte prefix (0x03=SHA-256-128s, 0x07=SHA-256-256s) read from wire, exact size selected accordingly. Invalid parameter sets rejected with `unsupported_slhdsa_parameter_set`.
+    - Tags: resolved|crypto|bug|consensus
 
-[ ] FIXME-ses-20261211-000102 Python variants.py tag namespace conflicts with C++ pq_public_key_type tags
-    - Context: Python `bitsharesbase/pq/variants.py:28-32`:
-      KEY_TYPE_LEGACY_SECP256K1 = 0, KEY_TYPE_MLDSA_87 = 1, KEY_TYPE_MLDSA_65 = 2, KEY_TYPE_SLH_DSA = 3, KEY_TYPE_SHA256_COMMITMENT = 4
-    - C++ `types.hpp:195-210` pq_public_key_type:
-      tag 0 = ML-DSA-87, tag 1 = ML-DSA-65, tag 2 = SLH-DSA, tag 3 = SHA-256 commitment
-    - **CRITICAL MISMATCH:** Python tag 0 = legacy secp256k1, but C++ tag 0 = ML-DSA-87. These namespaces are completely different. Python PublicKeyVariant includes legacy type 0, C++ pq_public_key_type does NOT include legacy.
-    - Impact: Any Python-to-C++ cross-repo wire serialization of PQ keys will use wrong tags. ML-DSA-87 key from Python (tag 1) will be read as ML-DSA-65 in C++ (tag 1). All cross-repo PQ key exchange is broken.
-    - Next step: Align Python variants.py tags to match C++ pq_public_key_type exactly (remove legacy type 0 from PQ namespace; tag 0=ML-DSA-87, tag 1=ML-DSA-65, tag 2=SLH-DSA, tag 3=commitment). Update BSIP-137 to reflect correct tag table.
-    - Tags: frontier|crypto|bug|consensus|cross-repo|needs-human
+[x] FIXME-ses-20261211-000102 Python variants.py tag namespace conflicts — RESOLVED 2026-12-11
+    - Context: Python `bitsharesbase/pq/variants.py:39-42` now defines KEY_TYPE_MLDSA_87=0, KEY_TYPE_MLDSA_65=1, KEY_TYPE_SLH_DSA=2, KEY_TYPE_SHA256_COMMITMENT=3, matching C++ `pq_public_key_type` tags exactly.
+    - Resolution: Removed legacy type 0 from PQ namespace. Python tags match C++ tag table (ML-DSA-87=0, ML-DSA-65=1, SLH-DSA=2, SHA-256 commitment=3).
+    - Tags: resolved|crypto|bug|cross-repo
+
+[x] FIXME-ses-20261211-000111 pq_public_key_type::key_id() implemented — RESOLVED 2026-12-11
+    - Context: `pq_key.cpp:45-52` implements `key_id()` as `SHA-256(tag || data)`. `transaction.cpp:218` now calls `k.first.key_id()` in `check_authority()` instead of inline hash computation.
+    - Resolution: `key_id()` is implemented and used consistently across authority verification.
+    - Tags: resolved|crypto|bug|consensus
+
+[x] FIXME-ses-20261211-000112 pq_public_key_type::to_string() uses SHA-384 — RESOLVED 2026-12-11
+    - Context: `pq_key.cpp:17` uses `fc::sha384::hash(buf)` truncated to 4 bytes for base58 checksum, matching BSIP-137 and Spec Appendix F.3.
+    - Resolution: SHA-384-truncated checksum used consistently for PQ base58 encoding.
+    - Tags: resolved|crypto|bug|cross-repo
+
+[x] FIXME-ses-20261211-000113 hybrid_leg_digest uses SHA-384 — RESOLVED 2026-12-11
+    - Context: `pq_authorization.cpp:94` uses `EVP_sha384()` for hybrid leg digest, matching Spec Section 3.1 CNSA alignment requirement.
+    - Resolution: SHA-384 used for hybrid digest, not SHA-256.
+    - Tags: resolved|crypto|bug|consensus
 
 [x] FIXME-ses-20261211-000103 Python variants.py from_public_key_string loses tag distinction for BTSMLD prefix
     - Context: `variants.py:206`: `type_id = KEY_TYPE_MLDSA_87` — BTSMLD prefix always mapped to ML-DSA-87, losing SLH-DSA and commitment tag distinction.
@@ -186,11 +189,11 @@ time. Items are checked off when resolved.
     - Next step: Change `pq_memo_encrypt()` to take `const pq_public_key_type& sender_pq_key` instead of `const fc::ecc::public_key&`. Update all call sites. Compute sender_key_id from PQ key_id() (which includes tag byte).
     - Tags: frontier|crypto|bug|architecture|needs-human
 
-[ ] FIXME-ses-20261211-000119 Spec Appendix F.4 missing memo context string
-    - Context: Python `bitsharesbase/pq/memo.py:56` uses `b"BTS-PQ-memo-v1" + (b"-hybrid" if hybrid else b"-pq")`. C++ `pq_memo.cpp:33` uses `"BTS-PQ-MEMO/v1"`. Spec Appendix F.4 (Domain separation strings) lists neither string.
-    - Impact: Undocumented domain separation strings. Cross-repo memo interop depends on these strings matching exactly; if they don't, PQ memos will fail to decrypt across implementations.
-    - Next step: Add memo context strings to Spec Appendix F.4. Ensure C++ and Python implementations use the same string (per finding #000116).
-    - Tags: deferred|cross-repo|documentation|needs-verification
+[x] FIXME-ses-20261211-000119 Spec Appendix F.4 missing memo context string — RESOLVED-DOC 2026-12-11
+    - Context: Python `bitsharesbase/pq/memo.py:56` uses `b"BTS-PQ-memo-v1" + (b"-hybrid" if hybrid else b"-pq")`. C++ `pq_memo.cpp:33` uses `"BTS-PQ-MEMO/v1"`. Spec Appendix F.4 listed neither string.
+    - Resolution: Added Appendix F.4 "Memo context strings (PQ memos, BSIP-139)" to spec documenting `BTS-PQ-memo-v1`, `BTS-PQ-memo-v1-hybrid`, `BTS-PQ-memo-v1-pq` with Python reference code.
+    - Impact (REMAINING): C++ consensus implementation (`libraries/protocol/pq_memo.cpp:30-33`) derives key as `SHA-384(shared_secret || "BTS-PQ-MEMO/v1")[0:32]` — different context string AND different construction (plain concat+truncate vs HKDF-SHA-384 with key/ciphertext binding). C++ and Python PQ memos cannot decrypt each other today. This interop gap is tracked as FIXME-ses-20261211-000116.
+    - Tags: resolved-doc|cross-repo|documentation|interop-pending|needs-human
 
 [ ] FIXME-ses-20261211-000120 PQ memo wire format mismatch: C++ envelope vs Python payload (CRITICAL - cross-repo interop)
     - Context: C++ `libraries/protocol/include/graphene/protocol/pq_memo.hpp:18` wire layout: `version(1) || recipient_key_id(32) || sender_key_id(32) || KEM_ct(1568) || nonce(12) || AEAD_ct(var)`. Python `bitsharesbase/pq/memo.py:114-120` wire layout: `version(1) || sender_ek(1568) || KEM_ct(1568) || nonce(12) || ct+tag(var)`.
@@ -214,7 +217,7 @@ time. Items are checked off when resolved.
     - Next step: None — chain_test builds and links cleanly. Wire corpus tests compile and link (test execution may hang due to ES URL setup in environment).
     - Tags: resolved|pre-existing|test-failure|test-code
 
-[ ] FIXME-ses-20261206-221000 Build toolchain not installed (no root/sudo) — **RESOLVED**
+[x] FIXME-ses-20261206-221000 Build toolchain not installed — **RESOLVED**
     - Context: gcc/g++/make/cmake/Boost were never installed at
       /home/oracle/local/. The CMakeCache in repos/bitshares-core/_build_test
       references /home/oracle/local/usr/bin/gcc which does not exist. System
@@ -228,7 +231,7 @@ time. Items are checked off when resolved.
     - Next step: None — build blocker cleared.
     - Tags: resolved|build-blocker
 
-[ ] FIXME-ses-20261207-153000 WP-C1 fc PQ crypto source written but unverified (cannot compile) — **RESOLVED**
+[x] FIXME-ses-20261207-153000 WP-C1 fc PQ crypto source written but unverified — **RESOLVED**
     - Context: All WP-C1 source files written (mldsa, mlkem, slhdsa, hybrid,
       aes_gcm, argon2id, pq_types) plus CMake registration and pq_kat_test.cpp,
       but cannot compile due to FIXME-ses-20261206-221000 build blocker
@@ -427,14 +430,14 @@ None open. The three frontier PQ backend items moved to Resolved Items on
       Commit bitshares-core 50208aa.
     - Tags: resolved|test-code|pq-memo
 
-[ ] FIXME-ses-20261206-221004 Variant key/signature types (WP-C2, S-1/S-2) — **MOVED TO RESOLVED**
+[x] FIXME-ses-20261206-221004 Variant key/signature types (WP-C2, S-1/S-2) — **MOVED TO RESOLVED**
     - Status: RESOLVED via spec drafting (BSIP-137) and JS SDK variant serialization (WP-J1)
     - public_key_type and signature_type become fc::static_variants with stable tags (0=legacy secp256k1 33B, 1=ML-DSA-87 2592B, 2=ML-DSA-65 1952B, 3=SLH-DSA 32/64B, 4=SHA-256 commitment 32B)
     - New address prefixes: BTSMLD for ML-DSA keys, BTSKEM for ML-KEM encapsulation keys
     - JS serializer (operations.js) is auto-generated from core's js_operation_serializer; any core type change must be regenerated through decaffeinate pipeline
     - JS serialization tests verify byte-identical serialization via WP-X3 interop matrix
 
-[ ] FIXME-ses-20261206-221005 PQ memo format + PQ1 registry (WP-C8, Section 5) — **MOVED TO RESOLVED (design)**
+[x] FIXME-ses-20261206-221005 PQ memo format + PQ1 registry (WP-C8, Section 5) — **MOVED TO RESOLVED (design)**
     - Status: RESOLVED via BSIP-139 design document
     - ML-KEM-1024 + AES-256-GCM memo with HKDF-SHA-384 hybrid combiner
     - No-fork interim registry via custom_operation entries
@@ -442,7 +445,7 @@ None open. The three frontier PQ backend items moved to Resolved Items on
     - Binding mitigations: fingerprint display, witness-quorum countersignature, prune-and-re-attest at hard fork, retirement at sunset T
     - Binding mitigations: fingerprint display, witness-quorum countersignature, prune-and-re-attest at hard fork, retirement at sunset T
 
-[ ] FIXME-ses-20261206-221006 Confidential operations deprecation (WP-C5, BSIP-141) — **MOVED TO RESOLVED (design)**
+[x] FIXME-ses-20261206-221006 Confidential operations deprecation (WP-C5, BSIP-141) — **MOVED TO RESOLVED (design)**
     - Status: RESOLVED via BSIP-141 design document
     - secp256k1-zkp Pedersen commitments / range proofs are quantum-vulnerable
     - Governed 12-month+ unblinding exit window

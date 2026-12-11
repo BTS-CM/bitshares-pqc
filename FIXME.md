@@ -235,6 +235,84 @@ time. Items are checked off when resolved.
     - Next step: Add classical ECDH shared secret combination to both C++ and Python memo encryption paths per spec Section 5.2.
     - Tags: minor|feature|bug|needs-human
 
+[ ] FIXME-ses-20261211-000126 JS/Python client library missing most PQ-aware API surfaces (Critical - client conformance)
+    - Context: Spec v2.0 Sections 4.14 and 13.1 require these SDK surfaces: getProtectionStatus(), getSchemeStatus(), getAnchorStatus(), getRequiredSignaturesPQ(), getPotentialSignaturesPQ(), verifyAccountAuthority (PQ-aware), create_witness_pq(), update_witness_pq(), import_key PQ memo-key import. Only add_pq_signature() exists in JS and Python (not C++ core).
+    - C++ core: verify_account_authority exists at database_api.hpp:1297 / database_api.cpp:2646 but takes legacy public_key_type (secp256k1), not pq_public_key_type. No PQ-aware overload exists.
+    - JS SDK: TransactionBuilder.js:731 has getRequiredSignaturesPq (camelCase alias to legacy get_required_signatures RPC), add_pq_signature at line 767. Missing: getProtectionStatus, getSchemeStatus, getAnchorStatus, getPotentialSignaturesPQ, create_witness_pq, update_witness_pq, import_key PQ memo import.
+    - Python SDK: transactionbuilder.py:83 has add_pq_signature. Missing: all other PQ-aware API surfaces.
+    - Impact: Client libraries do not conform to Spec v2.0 Sections 4.14 and 13.1. Exchanges and custodians cannot discover PQ authority status, anchor status, or scheme status. Cannot create PQ witnesses or verify PQ authorities through client libraries.
+    - Next step: Implement all missing PQ-aware API surfaces in JS, Python, and C++ core per Spec v2.0 Sections 4.14 and 13.1. Ensure naming conventions match (snake_case for Python, camelCase for JS).
+    - Tags: frontier|api|bug|consensus|cross-repo|needs-human
+
+[ ] FIXME-ses-20261211-000127 JS/Python missing PQ-aware verify_account_authority (Critical)
+    - Context: Spec v2.0 Section 13.1 requires verify_account_authority accepting PQ keys. C++ database_api.cpp:2646 has verify_account_authority but takes legacy public_key_type (secp256k1), not pq_public_key_type. JS and Python SDKs have no equivalent method at all.
+    - Impact: Client libraries cannot verify PQ authorities. Exchanges cannot check whether an account's authority is satisfied by PQ keys.
+    - Next step: Add PQ-aware verify_account_authority overload in C++ core accepting pq_public_key_type, and implement in JS and Python SDKs per Spec v2.0 Section 13.1.
+    - Tags: frontier|api|bug|consensus|cross-repo|needs-human
+
+[ ] FIXME-ses-20261211-000128 C++ dual verifier: both backends resolve to same OpenSSL mldsa87_verify (Critical - consensus determinism)
+    - Context: Spec §8.3 requires two independent backends (vendored C + OpenSSL 3.5 or AWS-LC). C++ pq_verifier.cpp:15-62: primary_backend_verify calls mldsa87_verify; secondary_backend_verify under FC_PQ_BACKEND_AWSLC is a TODO stub falling back to mldsa87_verify; otherwise OpenSSL input-size checks + same mldsa87_verify call. Default OpenSSL build has identical code path for both backends.
+    - Impact: Both backends resolve to the same OpenSSL function in the default build, directly violating Spec §8.3 requirement for two independent implementations. Consensus determinism cannot be guaranteed via dual verification.
+    - Next step: Implement a truly independent second backend (vendored C implementation of ML-DSA-87 verify, or AWS-LC native implementation). Ensure FC_PQ_REQUIRE_DUAL_VERIFIER is enforced at compile time.
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000129 C++ PQ block signature not validated (Critical - consensus determinism)
+    - Context: Spec M.4 and §8.3 require classically signed blocks from PQ-registered witnesses to be rejected. C++ db_block.cpp:1073-1094 validates only classical validate_signee. block.cpp:108-134 defines validate_pq_signee but it has zero callers in block acceptance path.
+    - Impact: A classically signed block from a PQ-registered witness passes block validation. No block-level rejection of legacy-only block signatures exists.
+    - Next step: Call validate_pq_signee in block validation path after checking witness has a PQ signing key. Reject classically signed blocks from PQ-registered witnesses.
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000130 C++ hybrid PQ leg never cryptographically verified (Critical - consensus determinism)
+    - Context: Spec M.4 requires both classical and PQ legs verified for hybrid signatures. C++ transaction.cpp:215-225 authority checking over pq_key_auths only checks _pq_sigs->has_key_ref(key_ref) (presence in store), not cryptographic verification. pq_authorization.cpp:84-105 computes hybrid_leg_digest but it's never fed into verification.
+    - Impact: A transaction with a malformed PQ leg passes authority verification because only key reference presence is checked, not cryptographic verification.
+    - Next step: Add cryptographic verification of the PQ leg in transaction authority checking using pq_dual_verify (not pq_single_verify) for PQ signatures.
+    - Tags: frontier|crypto|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000131 C++ Argon2id throws at runtime in OpenSSL backend (Critical - wallet V2 non-functional)
+    - Context: argon2id.cpp:24-27 openssl_argon2id_derive throws fc::exception("Argon2id not available in OpenSSL backend"). argon2id_derive() at line 66 always throws for OpenSSL backend (default FC_PQ_BACKEND_OPENSSL).
+    - Impact: Wallet V2 cannot derive keys using Argon2id. Any wallet creation or password derivation using Argon2id throws at runtime. Both C++ core wallet and client libraries depending on C++ Argon2id are non-functional for wallet V2.
+    - Next step: Implement Argon2id using libsodium or libcrypt, or provide a fail-closed fallback that doesn't throw at runtime. Update spec to document Argon2id backend requirement.
+    - Tags: frontier|crypto|bug|consensus|wallet|needs-human
+
+[ ] FIXME-ses-20261211-000132 C++ password entropy floor 8 chars instead of 12 (Major - security policy)
+    - Context: Spec §7.2 requires 12-character minimum for light tier. C++ argon2id.cpp:125-135 entropy_meets_floor() uses 8-character minimum (password.size() < 8 returns false).
+    - Impact: C++ wallet allows passwords shorter than the spec-mandated 12-character minimum for light tier.
+    - Next step: Change C++ entropy_meets_floor() minimum password length from 8 to 12 characters for light tier.
+    - Tags: frontier|security|bug|needs-human
+
+[ ] FIXME-ses-20261211-000133 Python/JS missing high tier (256 MiB) Argon2id (Major)
+    - Context: Spec §7.2 requires 256 MiB high tier. Python kdf.py and JS argon2id.js only implement 64 MiB light tier defaults. No high tier constant or tier parameter exists.
+    - Impact: Python and JS client libraries cannot create high-tier wallets with 256 MiB Argon2id.
+    - Next step: Add high tier constants and tier selection to Python kdf.py and JS argon2id.js.
+    - Tags: frontier|feature|bug|consensus|cross-repo|needs-human
+
+[ ] FIXME-ses-20261211-000134 Python/JS missing domain-separated salt prefixes (Major)
+    - Context: Spec §7.2 requires BTS-PQ-LIGHT/v1/ || account and BTS-PQ-HIGH/v1/ || account salts. Python kdf.py new_salt() returns 16 random bytes via os.urandom(). JS argon2id.js newSalt() returns 16 random bytes via crypto.randomFillSync. No account name mixed into salt. No domain-separation prefixes.
+    - Impact: Python and JS wallets use random salts not bound to account names, violating spec Section 7.2 domain separation requirement.
+    - Next step: Add account-bound domain-separated salt prefixes to Python kdf.py and JS argon2id.js.
+    - Tags: frontier|crypto|bug|consensus|cross-repo|needs-human
+
+[ ] FIXME-ses-20261211-000126 Argon2id KDF throws at runtime in OpenSSL backend (Critical - wallet V2 non-functional)
+    - Context: `libraries/fc/src/crypto/argon2id.cpp:24-27` `openssl_argon2id_derive()` throws `fc::exception("openssl_argon2id_derive: Argon2id not available in OpenSSL backend")`. OpenSSL 3.x does not ship Argon2id natively. The `argon2id_derive()` function at line 66 always throws for the OpenSSL backend (which is the default `FC_PQ_BACKEND_OPENSSL`).
+    - Impact: Wallet V2 cannot derive keys using Argon2id. Any wallet creation or password derivation using Argon2id will throw at runtime. Both C++ core wallet and client libraries (JS/Python) that depend on C++ Argon2id are non-functional for wallet V2.
+    - Next step: Either implement Argon2id using a native library (libsodium / libcrypt) or provide a fallback implementation. Update spec to document that Argon2id requires a native backend library.
+    - Tags: frontier|crypto|bug|consensus|cross-repo|wallet|needs-human
+
+[ ] FIXME-ses-20261211-000126 JS/Python client library missing most PQ-aware API surfaces (Critical - client conformance)
+    - Context: Spec v2.0 Sections 4.14 and 13.1 require these SDK surfaces: getProtectionStatus(), getSchemeStatus(), getAnchorStatus(), getRequiredSignaturesPQ(), getPotentialSignaturesPQ(), verifyAccountAuthority (PQ-aware), create_witness_pq(), update_witness_pq(), import_key PQ memo-key import. Only add_pq_signature() exists in JS and Python (not C++ core).
+    - C++ core: verify_account_authority exists at database_api.hpp:1297 / database_api.cpp:2646 but takes legacy public_key_type (secp256k1), not PQ-aware. No PQ-aware overload exists.
+    - JS SDK: TransactionBuilder.js:731 has getRequiredSignaturesPq (camelCase alias to legacy get_required_signatures RPC), add_pq_signature at line 767. Missing: getProtectionStatus, getSchemeStatus, getAnchorStatus, getPotentialSignaturesPQ, create_witness_pq, update_witness_pq, import_key PQ memo import.
+    - Python SDK: transactionbuilder.py:83 has add_pq_signature. Missing: all other PQ-aware API surfaces.
+    - Impact: Client libraries do not conform to Spec v2.0 Sections 4.14 and 13.1. Exchanges and custodians cannot discover PQ authority status, anchor status, or scheme status. Cannot create PQ witnesses or verify PQ authorities through client libraries.
+    - Next step: Implement all missing PQ-aware API surfaces in JS, Python, and C++ core per Spec v2.0 Sections 4.14 and 13.1. Ensure naming conventions match (snake_case for Python, camelCase for JS).
+    - Tags: frontier|api|bug|consensus|cross-repo|needs-human
+
+[ ] FIXME-ses-20261211-000127 JS/Python missing PQ-aware verify_account_authority (Critical)
+    - Context: Spec v2.0 Section 13.1 requires verify_account_authority accepting PQ keys. C++ database_api.cpp:2646 has verify_account_authority but takes legacy public_key_type (secp256k1), not pq_public_key_type. JS and Python SDKs have no equivalent method at all.
+    - Impact: Client libraries cannot verify PQ authorities. Exchanges cannot check whether an account's authority is satisfied by PQ keys.
+    - Next step: Add PQ-aware verify_account_authority overload in C++ core accepting pq_public_key_type, and implement in JS and Python SDKs per Spec v2.0 Section 13.1.
+    - Tags: frontier|api|bug|consensus|cross-repo|needs-human
+
 [x] FIXME-ses-20261211-000110 BSIP-144 recovery path contradicts Spec v2.0 §4.11 (classical proof of possession) — RESOLVED 2026-12-11 @build-session-20261211-000110
     - Context: BSIP-144 Section "Freeze/Recovery Policy" described recovery via "signed legacy message verified by arbitration/committee path" and "Brainkey presented out-of-band through support channels". Spec v2.0 §4.11 states: "Recovery MUST NOT rest on classical proof of possession. The deadline binds whether or not the owner acted. Post-deadline recovery evidence must be unrelated to the broken scheme."
     - Impact: BSIP-144's recovery mechanism relied on classical secp256k1 signatures (proof of possession) which the spec explicitly forbids. This was a direct contradiction between a BSIP and the merged spec.

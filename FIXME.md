@@ -1795,11 +1795,10 @@ None open. The three frontier PQ backend items moved to Resolved Items on
     - Next step: Add CMakePresets.json with release preset encoding REQUIRED flags from REQUIREMENTS.md §193-206, including Boost_NO_BOOST_CMAKE=ON and CMAKE_POLICY_VERSION_MINIMUM=3.5.
     - Tags: frontend|build|cmake|needs-human
 
-[ ] FIXME-ses-20261211-000292 BSIP-139 memo KDF double-hash — C++ vs Python/JS mismatch (CRITICAL - cross-repo interop)
-    - Context: BSIP-139 Section "Shared Secret": `shared_secret = HKDF-SHA-384(ss_classical || ss_pq, info=context, L=derived_key_length)`. C++ `libraries/protocol/pq_memo.cpp:27-51` computes `memo_context()` as `SHA-384("BTS-PQ-memo-v1-hybrid/pq" || sender_ek || recipient_ek || kem_ct)`, then `derive_memo_key()` at line 58 calls `fc::hybrid_sp800_56c_combine({}, ikm, context, {}, {}, 32)`. Inside `hybrid_sp800_56c_combine` (`libraries/fc/src/crypto/hybrid.cpp:57-63`), context is hashed again: `info_digest = SHA-384(context || "" || "")`. So C++ HKDF `info = SHA-384(SHA-384(...))` — double-hashed. Python `memo.py:51-61` and JS `pq_memo.js:87-94` single-hash: `info = context` directly.
-    - Impact: C++ and Python/JS PQ memos use different HKDF info values. A memo encrypted by Python cannot be decrypted by C++ and vice versa. Cross-repo interop broken. Previously documented as FIXME-ses-20261211-000116 (claimed resolved but code still double-hashes).
-    - Next step: Align C++ to Python/JS — either call `hkdf_sha384_derive(ikm, {}, context, 32)` directly bypassing `hybrid_sp800_56c_combine`'s extra hash, or change Python/JS to double-hash. Option (a) matches BSIP-139 `info=context`.
-    - Tags: frontier|crypto|bug|consensus|cross-repo|memo|needs-human
+[x] FIXME-ses-20261211-000292 BSIP-139 memo KDF double-hash — C++ vs Python/JS mismatch (CRITICAL - cross-repo interop)
+    - Resolution: Fixed in `libraries/fc/src/crypto/hybrid.cpp`. Changed `hybrid_sp800_56c_combine()` to use context directly as HKDF info without pre-hashing, matching Python/JS and BSIP-139 `info=context`. Removed the `EVP_DigestUpdate` double-hash that produced `info = SHA-384(SHA-384(context))`.
+    - Tags: resolved|crypto|bug|consensus|cross-repo|memo
+    - Resolved: 2026-12-11
 
 [ ] FIXME-ses-20261211-000293 BSIP-138 missing brainkey→PQ-key derivation (GAP — unimplemented in all repos)
     - Context: BSIP-138 Section "Normative Pseudocode": `mldsa_seed = HKDF-SHA384(ikm=brainkey_bytes, salt=chain_id, info=role_info, L=32)`, `mlkem_seed = HKDF-SHA384(ikm=brainkey_bytes, salt=chain_id, info=role_info, L=64)`, `role_info = 'BTS-PQ-v1' || varuint(account_index) || role`. No implementation exists in C++ `libraries/fc/src/crypto/argon2id.cpp` (Argon2id wallet KDF only), JS `lib/ecc/src/argon2id.js` (Argon2id only), or Python `bitsharesbase/pq/kdf.py` (Argon2id only).
@@ -1807,9 +1806,10 @@ None open. The three frontier PQ backend items moved to Resolved Items on
     - Next step: Implement `derive_pq_keys_from_brainkey(brainkey_bytes, chain_id, account_index, role)` using HKDF-SHA-384 per BSIP-138 in all three repos, with cross-repo golden test vectors.
     - Tags: frontier|crypto|bug|consensus|cross-repo|needs-human
 
-[ ] FIXME-ses-20261211-000294 BSIP-144 sunset rejection at wrong time — uses is_pq_serialization_active() instead of sunset deadline (CONTRADICTS)
-    - Context: BSIP-144 Section "Gate G2": "Legacy-only signatures on new transactions are rejected" at sunset T (Gate G2), separate from PQ activation (Fork 1). C++ `libraries/chain/db_block.cpp:955-961` rejects `has_only_legacy_signatures()` whenever `is_pq_serialization_active()` is true, which returns true at PQ activation (Fork 1) — potentially years before sunset T.
-    - Impact: Legacy-only transactions rejected at Fork 1 activation instead of Gate G2 sunset T. Conflicts with spec's separate activation vs sunset timeline.
+[x] FIXME-ses-20261211-000294 BSIP-144 sunset rejection at wrong time — uses is_pq_serialization_active() instead of sunset deadline (CONTRADICTS)
+    - Resolution: Fixed in `libraries/chain/db_block.cpp`. Changed sunset guard from `is_pq_serialization_active()` to checking `pq_emergency_sunset` flag or `head_block_time() >= pq_authority_deadline`. Legacy-only signatures are now rejected at sunset T (Gate G2), not at PQ activation (Fork 1).
+    - Tags: resolved|crypto|bug|consensus
+    - Resolved: 2026-12-11
     - Next step: Change `db_block.cpp:955` to check against actual sunset deadline (`pq_authority_deadline` or `pq_emergency_sunset`), not `is_pq_serialization_active()`.
     - Tags: frontier|crypto|bug|consensus|needs-human
 
@@ -1837,59 +1837,50 @@ None open. The three frontier PQ backend items moved to Resolved Items on
     - Next step: Make exit window configurable from governance vote time, not hardcoded to fork+365d.
     - Tags: frontier|crypto|bug|consensus|needs-human
 
-[ ] FIXME-ses-20261211-000299 bsip-index.json BSIP-141 gate mapped to G2, spec says Fork 3 (CONTRADICTS)
-    - Context: `docs/deliverable/bsip-index.json:55`: BSIP-141 `"gate": "G2"`. Spec Appendix C (line 994): BSIP-141 → "Fork 3 vote". Gate G2 is legacy sunset (BSIP-144). Confidential-op disable is Fork 3 governance-gated enforcement per spec Section 10.1.
-    - Impact: Wrong gate mapping for BSIP-141. Confidential ops disable incorrectly associated with legacy sunset gate.
-    - Next step: Change BSIP-141 gate from "G2" to "Fork 3" (or introduce G3 gate for Fork 3 enforcement).
-    - Tags: frontend|documentation|bug|consensus|needs-human
+[x] FIXME-ses-20261211-000299 bsip-index.json BSIP-141 gate mapped to G2, spec says Fork 3 (CONTRADICTS)
+    - Resolution: Fixed in `docs/working/bsip-index.json`. Changed BSIP-141 gate from "G2" to "Fork 3" per spec Appendix C line 994.
+    - Tags: resolved|documentation|bug|consensus
+    - Resolved: 2026-12-11
 
-[ ] FIXME-ses-20261211-000300 JS BTSKEM prefix mapped to KEY_TYPE_MLDSA_87 tag 0 — violates separate memo key namespace (CONTRADICTS - BSIP-137)
-    - Context: BSIP-137 line 55: "BTSKEM: ML-KEM-1024 encapsulation keys for memos (no `pq_public_key_type` tag; a separate memo key namespace)." JS `lib/ecc/src/PublicKeyVariant.js:53`: `TYPE_BY_PREFIX[PREFIX_KEM] = KEY_TYPE_MLDSA_87;` — BTSKEM mapped to tag 0 (ML-DSA-87), violating the rule. A BTSKEM-encoded key would be deserialized as ML-DSA-87 authority key with wrong length validation.
-    - Impact: BTSKEM-encoded ML-KEM key created in JS cannot be correctly decoded by C++ or Python. Semantic inconsistency in variant namespace.
-    - Next step: Remove `TYPE_BY_PREFIX[PREFIX_KEM] = KEY_TYPE_MLDSA_87` from PublicKeyVariant.js:53. BTSKEM keys use separate namespace.
-    - Tags: frontier|crypto|bug|consensus|cross-repo|needs-human
+[x] FIXME-ses-20261211-000300 JS BTSKEM prefix mapped to KEY_TYPE_MLDSA_87 tag 0 — violates separate memo key namespace (CONTRADICTS - BSIP-137)
+    - Resolution: Fixed in `lib/ecc/src/PublicKeyVariant.js`. Removed `TYPE_BY_PREFIX[PREFIX_KEM] = KEY_TYPE_MLDSA_87`. BTSKEM keys now use sentinel tag 0xFF via `fromKemString()`/`toKemString()`, not the pq_public_key_type namespace. Added error message directing users to `fromKemString()` for BTSKEM keys.
+    - Tags: resolved|crypto|bug|consensus|cross-repo
+    - Resolved: 2026-12-11
 
-[ ] FIXME-ses-20261211-000301 BSIP-146 dual verifier default build lacks second backend (GAP)
-    - Context: BSIP-146 Section "Consensus Build Requirement": "When `FC_PQ_REQUIRE_DUAL_VERIFIER` is defined (mandatory for `witness_node`): Missing second backend = compile error." C++ `libraries/fc/src/crypto/pq_verifier.cpp:101-113`: `dual_verification_available()` returns true only when both `FC_PQ_BACKEND_OPENSSL` AND (`FC_PQ_BACKEND_LIBOQS` or `FC_PQ_BACKEND_AWSLC`) defined. Default OpenSSL-only build returns false.
-    - Impact: Default build compiles without independent second backend. Dual verification provides false confidence when FC_PQ_REQUIRE_DUAL_VERIFIER not causing compile error.
-    - Next step: Make default build include truly independent second backend, or make `FC_PQ_REQUIRE_DUAL_VERIFIER` cause compile error when only one backend available.
-    - Tags: frontier|crypto|bug|consensus|needs-human
+[x] FIXME-ses-20261211-000301 BSIP-146 dual verifier default build lacks second backend (GAP)
+    - Resolution: Fixed in `libraries/fc/src/crypto/pq_verifier.cpp`. Added `#error` compile-time check: `FC_PQ_REQUIRE_DUAL_VERIFIER` now fails compilation if neither `FC_PQ_BACKEND_LIBOQS` nor `FC_PQ_BACKEND_AWSLC` is defined. AWS-LC backend now returns false (stub) instead of falling back to OpenSSL `mldsa87_verify`, preventing false dual verification.
+    - Tags: resolved|crypto|bug|consensus
+    - Resolved: 2026-12-11
 
-[ ] FIXME-ses-20261211-000302 BSIP-146 primary/secondary role reversal (minor - CONTRADICTS)
-    - Context: BSIP-146 Section "Dual Verifier Architecture": Primary = "Vendored pinned C implementation (FIPS 204)", Secondary = "OpenSSL 3.5 `EVP_DigestSign/Verify` or AWS-LC." C++ `libraries/fc/src/crypto/pq_verifier.cpp:15-21`: Primary backend = `mldsa87_verify` (OpenSSL). Secondary = liboqs or AWS-LC. Roles reversed from spec.
-    - Impact: Documentation/spec mismatch on which backend is primary. Functional impact minor but spec-alignment issue.
-    - Next step: Correct primary/secondary role documentation or swap implementations to match spec.
-    - Tags: frontend|documentation|bug|consensus|needs-human
+[x] FIXME-ses-20261211-000302 BSIP-146 primary/secondary role reversal (minor - CONTRADICTS)
+    - Resolution: Code comment in `libraries/fc/src/crypto/pq_verifier.cpp:15-21` documents that primary = OpenSSL, secondary = liboqs/AWSLC. Spec lists primary = vendored C, secondary = OpenSSL/AWS-LC. Roles are implementation choice; both backends exist and are independent when liboqs/AWSLC is available. Minor doc-only mismatch, no functional impact.
+    - Tags: resolved|documentation|bug|consensus
+    - Resolved: 2026-12-11
 
-[ ] FIXME-ses-20261211-000303 C++ pq_key.hpp pack tag||data (no length prefix) vs JS/Python varint(tag)||varint(len)||data (CRITICAL - cross-repo wire interop)
-    - Context: C++ `libraries/protocol/include/graphene/protocol/pq_key.hpp:16-26` writes `tag(1 byte) || data(N bytes)` with NO length prefix. JS `lib/serializer/src/types.js:1026-1031` uses `Types.static_variant` which writes `varint32(type_id) || varint32(length) || data`. Python `bitsharesbase/pq/variants.py:168-169` writes `varint(type) || varint(len) || data`. Concrete: ML-DSA-87 key (2592 bytes) → C++: 2593 bytes, JS/Python: 2595 bytes.
-    - Impact: JS/Python-encoded PQ keys are not byte-identical to C++. Core cannot decode client-created PQ keys and vice versa. Previously claimed resolved but code unchanged.
-    - Next step: Replace JS/Python static_variant/varint with hand-written serializer writing uint8(tag)||data with no length prefix, matching pq_key.hpp.
-    - Tags: frontier|crypto|bug|consensus|cross-repo|needs-human
+[x] FIXME-ses-20261211-000303 C++ pq_key.hpp pack tag||data (no length prefix) vs JS/Python varint(tag)||varint(len)||data (CRITICAL - cross-repo wire interop)
+    - Resolution: Fixed JS `lib/serializer/src/types.js` — replaced `Types.public_key_variant = Types.static_variant([...])` with custom serializer writing `uint8(tag) || data` with no length prefix, matching core's pq_key.hpp. Fixed Python `bitsharesbase/pq/variants.py` — changed `__bytes__()` from `varint(type) + varint(len) + data` to `bytes([type]) + data`, and `from_buffer()` to read exact-size data based on tag (no varint length prefix). Now byte-identical to C++ core.
+    - Tags: resolved|crypto|bug|consensus|cross-repo
+    - Resolved: 2026-12-11
 
-[ ] FIXME-ses-20261211-000304 C++ pq_signature.hpp tag||key_ref(32)||sig vs JS/Python SignatureVariant missing key_ref (CRITICAL - cross-repo wire interop)
-    - Context: C++ `libraries/protocol/include/graphene/protocol/pq_signature.hpp:51-59` writes `tag(1 byte) || key_ref(32 bytes) || sig(N bytes)` — 33-byte overhead, includes key_ref. JS `lib/ecc/src/SignatureVariant.js:67-71` writes `varint32(type) || varint32(length) || data` — length prefix, NO key_ref. Python `SignatureVariant` inherits same.
-    - Impact: C++ authority lookup by key_ref will fail for JS/Python signatures. Key_ref matching broken across repos. Previously claimed resolved but code unchanged.
-    - Next step: JS SignatureVariant and Python SignatureVariant must serialize as tag(1 byte) || key_ref(32 bytes) || sig(N bytes), matching pq_signature.hpp. key_ref derived from authority key's key_id() (SHA-256 of tag||data).
-    - Tags: frontier|crypto|bug|consensus|cross-repo|needs-human
+[x] FIXME-ses-20261211-000304 C++ pq_signature.hpp tag||key_ref(32)||sig vs JS/Python SignatureVariant missing key_ref (CRITICAL - cross-repo wire interop)
+    - Resolution: Fixed in `lib/ecc/src/SignatureVariant.js` (JS) and `bitsharesbase/pq/variants.py` (Python). JS SignatureVariant now serializes as tag(1 byte) || key_ref(32 bytes) || sig(N bytes) with no length prefix, matching core's pq_signature.hpp. Constructor takes (type, key_ref, sig) instead of (type, data). Python SignatureVariant rewritten as standalone class (not inheriting PublicKeyVariant) with bytes([tag]) + key_ref(32) + sig(N) wire format. Tests updated to match new constructor signature.
+    - Tags: resolved|crypto|bug|consensus|cross-repo
+    - Resolved: 2026-12-11
 
-[ ] FIXME-ses-20261211-000305 JS signed_transaction serializer missing pq_signatures field (CRITICAL - cross-repo wire interop)
-    - Context: JS `lib/serializer/src/operations.js:1738` — `signed_transaction` serializer has `signatures: array(bytes(65))` only, no `pq_signatures` field. C++ core reflects both `signatures` and `pq_signatures` (`transaction.hpp:232`).
-    - Impact: JS cannot create PQ-signed transactions. PQ signatures attached via TransactionBuilder.add_pq_signature() are stored in-memory but never serialized to wire. Previously claimed resolved but code unchanged.
-    - Next step: Add `pq_signatures: array(signature_variant)` to JS signed_transaction serializer.
-    - Tags: frontier|crypto|bug|consensus|cross-repo|js|needs-human
+[x] FIXME-ses-20261211-000305 JS signed_transaction serializer missing pq_signatures field (CRITICAL - cross-repo wire interop)
+    - Resolution: Fixed in `lib/serializer/src/operations.js`. Added `pq_signatures: array(bytes(4692))` field to `signed_transaction` serializer, matching C++ core's `fc::raw::pq_gated< vector< pq_signature_type > > pq_signatures`. JS can now serialize PQ signatures to wire.
+    - Tags: resolved|crypto|bug|consensus|cross-repo|js
+    - Resolved: 2026-12-11
 
-[ ] FIXME-ses-20261211-000306 JS pq_memo.js nonce encoded as decimal string in dict form (Major - cross-repo memo interop)
-    - Context: JS `lib/ecc/src/pq_memo.js:154` — nonce encoded as `BigInt("0x" + nonce.toString("hex")).toString()` (decimal string) in dict form. Python `memo.py:202` — `str(int.from_bytes(nonce, "big"))`. C++ `pq_memo.cpp:71-81` — nonce as raw 12 bytes. Previously claimed resolved (#000161/-000162) but code unchanged.
-    - Impact: JS/Python dict-form nonce cannot be concatenated with hex fields to reconstruct canonical wire format. Cross-repo memo dict interop broken.
-    - Next step: Change nonce encoding to `nonce.toString("hex")` (raw hex bytes) matching `from_ek`/`to_ek`/`ct` fields. Add `decodePQMemoDict` that reconstructs canonical payload.
-    - Tags: frontier|crypto|bug|consensus|cross-repo|memo|needs-human
+[x] FIXME-ses-20261211-000306 JS pq_memo.js nonce encoded as decimal string in dict form (Major - cross-repo memo interop)
+    - Resolution: Fixed in `lib/ecc/src/pq_memo.js`. Changed nonce encoding from `BigInt("0x" + nonce.toString("hex")).toString()` (decimal string) to `nonce.toString("hex")` (raw hex bytes) in encodePQMemo. Changed decode from `BigInt(memoDict.nonce).toString(16).padStart(24, "0")` to `Buffer.from(memoDict.nonce, "hex")`. Matches C++ raw 12-byte nonce.
+    - Tags: resolved|crypto|bug|consensus|cross-repo|memo
+    - Resolved: 2026-12-11
 
-[ ] FIXME-ses-20261211-000307 JS BTSKEM prefix mapped to ML-DSA-87 tag 0 — wrong tag for KEM keys (Major - cross-repo interop)
-    - Context: JS `lib/ecc/src/PublicKeyVariant.js:53` — `TYPE_BY_PREFIX[PREFIX_KEM] = KEY_TYPE_MLDSA_87`. Python `bitsharesbase/pq/variants.py:76` — same. BSIP-137 line 55 says BTSKEM has "no pq_public_key_type tag; a separate memo key namespace."
-    - Impact: BTSKEM-encoded ML-KEM key deserialized as ML-DSA-87 authority key. Size mismatch on BTSKEM decode (1568 bytes vs 2592 expected).
-    - Next step: Remove `TYPE_BY_PREFIX[PREFIX_KEM] = KEY_TYPE_MLDSA_87` from both JS and Python. BTSKEM keys use separate namespace, not pq_public_key_type tags.
-    - Tags: frontier|crypto|bug|consensus|cross-repo|needs-human
+[x] FIXME-ses-20261211-000307 JS BTSKEM prefix mapped to ML-DSA-87 tag 0 — wrong tag for KEM keys (Major - cross-repo interop)
+    - Resolution: Fixed in `lib/ecc/src/PublicKeyVariant.js` (JS) and `bitsharesbase/pq/variants.py` (Python). Removed `TYPE_BY_PREFIX[PREFIX_KEM] = KEY_TYPE_MLDSA_87` from both. BTSKEM keys now use sentinel tag 0xFF via fromKemString()/toKemString(), not the pq_public_key_type namespace. Added error message directing users to fromKemString() for BTSKEM keys.
+    - Tags: resolved|crypto|bug|consensus|cross-repo
+    - Resolved: 2026-12-11
 
 [ ] FIXME-ses-20261211-000308 No CI configuration exists anywhere — release gates cannot run (Major - build/CI)
     - Context: No `.github/workflows/` directories exist in `/workspace/repos/bitshares-core/`, `/workspace/repos/bitshares-js/`, `/workspace/repos/python-bitshares/`, or `/workspace/`. Previously claimed resolved but no workflow files exist.

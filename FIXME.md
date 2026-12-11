@@ -128,6 +128,48 @@ time. Items are checked off when resolved.
     - Next step: Add memo context strings to spec Appendix F.4. Verify C++ memo implementation matches Python exactly (same string, same HKDF input ordering).
     - Tags: deferred|cross-repo|documentation|needs-verification
 
+[ ] FIXME-ses-20261211-000110 BSIP-144 recovery path contradicts Spec v2.0 §4.11 (classical proof of possession)
+    - Context: BSIP-144 Section "Freeze/Recovery Policy" describes recovery via "signed legacy message verified by arbitration/committee path" and "Brainkey presented out-of-band through support channels". Spec v2.0 §4.11 states: "Recovery MUST NOT rest on classical proof of possession. The deadline binds whether or not the owner acted. Post-deadline recovery evidence must be unrelated to the broken scheme."
+    - Impact: BSIP-144's recovery mechanism relies on classical secp256k1 signatures (proof of possession) which the spec explicitly forbids. This is a direct contradiction between a BSIP and the merged spec.
+    - Next step: Rewrite BSIP-144 recovery section to remove classical proof-of-possession recovery paths. Recovery must use PQ-bound mechanisms only (e.g., PQ recovery key, guardian multisig, vault with time locks). Document that classical proof is explicitly excluded per spec §4.11.
+    - Tags: frontier|governance|bug|spec-vs-bsip|needs-human
+
+[ ] FIXME-ses-20261211-000111 pq_public_key_type::key_id() not implemented; check_authority computes different key_id
+    - Context: Spec F.1 says `pq_public_key_type` must have `key_id()` returning `SHA-256(tag || data)`. But `pq_key.cpp` has no `key_id()` method. Meanwhile `transaction.cpp:218` in `check_authority` computes `fc::sha256::hash(k.first.data().data(), k.first.data().size())` — SHA-256 of data bytes ONLY, without the tag byte. Two different key_id computations exist: spec says tag||data, code computes data-only.
+    - Impact: Any code that relies on key_id() for PQ key identification will compute different values than what's stored in signatures. Cross-repo key_id computation will mismatch. Authority verification using key_ref could fail to match PQ keys.
+    - Next step: Implement `key_id()` in pq_key.cpp as `fc::sha256::hash(tag || data)` per spec F.1. Update `check_authority` in transaction.cpp to use `k.first.key_id()` instead of inline hash computation. Add key_id test vectors.
+    - Tags: frontier|crypto|bug|consensus|missing-implementation|needs-human
+
+[ ] FIXME-ses-20261211-000112 pq_public_key_type::to_string() uses SHA-512 base58 checksum, spec/BSIP say SHA-384
+    - Context: `pq_key.cpp:17` computes `fc::sha512::hash(buf)` truncated to 4 bytes for base58 checksum. BSIP-137 says "SHA-384-truncated checksums replace RIPEMD-160 for all new key encodings." Spec Section 3.1 says "SHA-384 / SHA-512" for new-era hashing — SHA-384 is preferred for CNSA alignment.
+    - Impact: PQ key base58 strings use SHA-512-truncated checksum instead of SHA-384-truncated. Cross-repo key encoding/decoding will mismatch if Python/JS use SHA-384.
+    - Next step: Change `to_string()` and `from_string()` in pq_key.cpp to use `fc::sha384::hash` truncated to 4 bytes instead of SHA-512. Update Python variants.py `_checksum` if it uses SHA-512. Document the exact checksum algorithm in spec Appendix F.4.
+    - Tags: frontier|crypto|bug|cross-repo|needs-human
+
+[ ] FIXME-ses-20261211-000113 hybrid_leg_digest uses SHA-256, spec Section 3.1 says SHA-384 for new-era hashing
+    - Context: `pq_authorization.cpp:81-96` computes hybrid leg digest as `SHA-256("BTS-PQ-HYBRID/v1" || chain_id || tx_digest || classical_sig || key_id)`. Spec Section 3.1 says new-era hashing uses SHA-384/SHA-512 (CNSA alignment). Spec F.4 lists hybrid signature digest as `BTS-PQ-HYBRID/v1` but doesn't specify the hash algorithm.
+    - Impact: Hybrid PQ leg verification uses SHA-256 domain separation instead of SHA-384. If C++ and Python/JS use different hash algorithms for hybrid digest, PQ hybrid signatures will fail cross-repo verification.
+    - Next step: Document the exact hybrid digest hash algorithm in spec Appendix F.4. Ensure C++ and Python implementations use the same algorithm (preferably SHA-384 per CNSA alignment).
+    - Tags: deferred|cross-repo|documentation|needs-verification
+
+[ ] FIXME-ses-20261211-000114 BSIP-145 describes state_anchor_ext struct that doesn't exist in code
+    - Context: BSIP-145 Section "History Anchor" shows `struct state_anchor_ext { fc::sha256 state_hash; uint32_t block_num; fc::time_point_sec timestamp; }`. Actual C++ code has `fc::raw::pq_gated< fc::sha256 > state_anchor` — just a SHA-256 hash, no wrapper struct with block_num and timestamp.
+    - Impact: Documentation mismatch. BSIP-145 describes a struct that doesn't exist. Cross-repo developers reading BSIP-145 will implement a different anchor format than what's deployed.
+    - Next step: Rewrite BSIP-145 to match actual implementation: state_anchor is `fc::pq_gated<fc::sha256>` containing just the state hash. No block_num or timestamp fields.
+    - Tags: deferred|documentation|needs-human
+
+[ ] FIXME-ses-20261211-000115 Duplicate BSIP-149 files (BSIP-149-canary.md and BSIP-149-ecdsa-canary.md)
+    - Context: Both `/workspace/docs/deliverable/BSIP-149-canary.md` and `/workspace/docs/deliverable/BSIP-149-ecdsa-canary.md` exist with similar content. One is from Dec 8, one from Dec 9.
+    - Impact: Confusion about which BSIP-149 is authoritative. Duplicate document with same number but different content.
+    - Next step: Consolidate into a single BSIP-149 file. Keep the more complete version (BSIP-149-ecdsa-canary.md from Dec 8 with full spec section references and acceptance gate). Remove or archive the duplicate.
+    - Tags: deferred|documentation|housekeeping
+
+[ ] FIXME-ses-20261211-000110 BSIP-144 recovery path contradicts Spec v2.0 §4.11 (classical proof of possession)
+    - Context: BSIP-144 Section "Freeze/Recovery Policy" describes recovery via "signed legacy message verified by arbitration/committee path" and "Brainkey presented out-of-band through support channels". Spec v2.0 §4.11 states: "Recovery MUST NOT rest on classical proof of possession. The deadline binds whether or not the owner acted. Post-deadline recovery evidence must be unrelated to the broken scheme."
+    - Impact: BSIP-144's recovery mechanism relies on classical secp256k1 signatures (proof of possession) which the spec explicitly forbids. This is a direct contradiction between a BSIP and the merged spec.
+    - Next step: Rewrite BSIP-144 recovery section to remove classical proof-of-possession recovery paths. Recovery must use PQ-bound mechanisms only (e.g., PQ recovery key, guardian multisig, vault with time locks). Document that classical proof is explicitly excluded per spec §4.11.
+    - Tags: frontier|governance|bug|spec-vs-bsip|needs-human
+
 [ ] FIXME-ses-20261209-153001 chain_test cannot run new migration-ladder tests due to pre-existing link error
     - Context: chain_test fails to link on `undefined reference to fc::from_variant(fc::variant const&, std::shared_ptr<graphene::protocol::fee_schedule const>&, unsigned int)` in wallet_voting.cpp (FIXME-ses-20261209-140000). This is pre-existing, unrelated to Task 5.1 changes.
     - Progress: **RESOLVED** — Defined missing `fc::from_variant` for `shared_ptr<const fee_schedule>` in `libraries/protocol/types.cpp`. chain_test links and builds successfully. Also fixed `serialization_tests.cpp` `.which()` calls on non-variant types and `wire_corpus_tests.cpp` object_id field access (use `fc::from_variant` instead of `get<int>()` on string values like "1.3.0").

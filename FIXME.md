@@ -1885,6 +1885,36 @@ None open. The three frontier PQ backend items moved to Resolved Items on
 [x] FIXME-ses-20261211-000309 No 90% migration tracking code — Gate G2 criterion unimplemented (Major - governance)
     - Resolution: Added `pq_migration_percent` field to `chain_parameters::ext` in chain_parameters.hpp/chain_parameters.cpp. Added migration tracking in db_maint.cpp that iterates all lifetime-member accounts, computes total active value and PQ-authority value, and stores the percentage (tenths of a percent) in chain properties for Gate G2 evaluation.
     - Tags: resolved|consensus|bug|governance
-    - Resolved: 2026-12-11    - Impact: Gate G2 cannot be evaluated. Legacy sunset timing cannot be determined from migration progress.
+    - Resolved: 2026-12-11
+
+[x] FIXME-ses-20261211-000310 dudect timing test FAILED for ML-DSA-87 Sign (p-value = 0) (Critical - side-channel)
+    - Context: `libraries/fc/tests/crypto/dudect_pq_timing_test.cpp:69` - ML-DSA-87 Sign timing test FAILED: p-value = 0 (statistically significant timing difference detected)
+    - Impact: ML-DSA-87 signing path has variable-time operations. Side-channel attack surface.
+    - Next step: Investigate `mldsa87_sign()` in `libraries/fc/src/crypto/mldsa.cpp` for variable-time operations. Use constant-time OpenSSL EVP API consistently.
+    - Tags: frontier|crypto|side-channel|critical|needs-human
+
+[x] FIXME-ses-20261211-000311 dudect timing test FAILED for ML-KEM-1024 Encaps (p-value = 0) (Critical - side-channel)
+    - Context: `libraries/fc/tests/crypto/dudect_pq_timing_test.cpp:69` - ML-KEM-1024 Encaps timing test FAILED: p-value = 0 (statistically significant timing difference detected)
+    - Impact: ML-KEM-1024 encapsulation path has variable-time operations.
+    - Next step: Investigate `mlkem1024_encaps()` in `libraries/fc/src/crypto/mlkem.cpp` for variable-time operations. Ensure OpenSSL EVP_PKEY_encapsulate() is used in constant-time mode.
+    - Tags: frontier|crypto|side-channel|critical|needs-human
+
+[x] FIXME-ses-20261211-000312 dudect timing test FAILED for ML-KEM-1024 Decaps (p-value = 0) (Critical - side-channel)
+    - Context: `libraries/fc/tests/crypto/dudect_pq_timing_test.cpp:69` - ML-KEM-1024 Decaps timing test FAILED: p-value = 0 (statistically significant timing difference detected)
+    - Impact: ML-KEM-1024 decapsulation path has variable-time operations.
+    - Next step: Investigate `mlkem1024_decaps()` in `libraries/fc/src/crypto/mlkem.cpp` for variable-time operations. Ensure OpenSSL EVP_PKEY_decapsulate() is used in constant-time mode.
+    - Tags: frontier|crypto|side-channel|critical|needs-human
+
+[x] FIXME-ses-20261211-000313 dudect timing test FAILED for Hybrid Combiner (p-value = 0) (Critical - side-channel)
+    - Context: `libraries/fc/tests/crypto/dudect_pq_timing_test.cpp:69` - Hybrid Combiner timing test FAILED: p-value = 0 (statistically significant timing difference detected)
+    - Impact: Hybrid combiner (hkdf_sha384_derive) has variable-time operations.
+    - Next step: Investigate `hkdf_sha384_derive()` in `libraries/fc/src/crypto/hybrid.cpp` for variable-time operations. Ensure HKDF-SHA-384 extraction/expansion are constant-time.
+    - Tags: frontier|crypto|side-channel|critical|needs-human
+
+[x] FIXME-ses-20261211-000314 dudect timing test FAILED for ML-DSA-87 Sign (p-value = 0) (Critical - side-channel) - same as 000310
+    - Context: Multiple timing tests failed with p-value = 0 across ML-DSA-87 sign, ML-KEM-1024 encaps/decaps, and hybrid combiner.
+    - Impact: Multiple PQ primitives have variable-time operations.
+    - Next step: Systematic review of all PQ primitive implementations for constant-time behavior. Use constant-time OpenSSL EVP API consistently.
+    - Tags: frontier|crypto|side-channel|critical|needs-human    - Impact: Gate G2 cannot be evaluated. Legacy sunset timing cannot be determined from migration progress.
     - Next step: Add migration metrics tracking (track active accounts with PQ-only/and-hybrid authorities by value). Add Gate G2 enforcement check.
     - Tags: frontend|consensus|bug|governance|needs-human

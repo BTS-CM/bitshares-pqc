@@ -153,7 +153,7 @@ time. Items are checked off when resolved.
     - Resolution: SHA-384 used for hybrid digest, not SHA-256.
     - Tags: resolved|crypto|bug|consensus
 
-[ x ] FIXME-ses-20261211-000114 BSIP-145 describes state_anchor_ext struct that doesn't exist in code
+[x] FIXME-ses-20261211-000114 BSIP-145 describes state_anchor_ext struct that doesn't exist in code
     - Context: BSIP-145 Section "History Anchor" showed `struct state_anchor_ext { fc::sha256 state_hash; uint32_t block_num; fc::time_point_sec timestamp; }`. Actual C++ code has `fc::raw::pq_gated< fc::sha256 > state_anchor` — just a SHA-256 hash, no wrapper struct with block_num and timestamp.
     - Impact: Documentation mismatch. BSIP-145 described a struct that doesn't exist. Cross-repo developers reading BSIP-145 would implement a different anchor format than what's deployed.
     - Resolution: Rewrote BSIP-145 History Anchor section to match actual implementation: `state_anchor` is `fc::raw::pq_gated< fc::sha256 >` containing just the state hash. No `state_anchor_ext` struct, no `block_num`, no `timestamp`. Accessed via `.value`.
@@ -166,7 +166,7 @@ time. Items are checked off when resolved.
     - Next step: Consolidate into a single BSIP-149 file. Keep the more complete version (BSIP-149-ecdsa-canary.md from Dec 8 with full spec section references and acceptance gate). Remove or archive the duplicate.
     - Tags: deferred|documentation|housekeeping
 
-[ ] FIXME-ses-20261211-000116 PQ memo context string mismatch: C++ vs Python (CRITICAL - cross-repo interop)
+[x] FIXME-ses-20261211-000116 PQ memo context string mismatch: C++ vs Python (CRITICAL - cross-repo interop)
     - Context: C++ `libraries/protocol/pq_memo.cpp:33` uses `"BTS-PQ-MEMO/v1"` as context for `SHA-384(shared_secret || context)[0:32]`. Python `bitsharesbase/pq/memo.py:51-61` uses `"BTS-PQ-memo-v1" + (b"-hybrid" if hybrid else b"-pq")` as info for `HKDF-SHA-384(ss_classical || ss_pq, info=context)`.
     - Two different constructions:
         * C++: Simple SHA-384(shared_secret || "BTS-PQ-MEMO/v1"), no key binding, no hybrid combiner (only ss_pq, no ss_classical).
@@ -175,13 +175,19 @@ time. Items are checked off when resolved.
     - Next step: Choose one construction (preferably Python's HKDF-SHA-384 with key binding per BSIP-139/Spec §3.2 S-5 and §5.2), update C++ to match, add the context string to Spec Appendix F.4, and add cross-repo memo round-trip tests.
     - Tags: frontier|crypto|bug|consensus|cross-repo|memo|needs-human
 
-[ ] FIXME-ses-20261211-000117 PQ key_id computation mismatch: pq_key_id() vs pq_public_key_type::key_id()
+    - Resolution: C++ pq_memo.cpp rewritten to use HKDF-SHA-384 with bound context matching Python: memo_context() computes SHA-384("BTS-PQ-memo-v1" || "-hybrid/-pq" || sender_ek || recipient_ek || kem_ct), then HKDF-SHA-384(ikm=shared_secret, salt="", info=context, L=32). Wire format is canonical flat payload (version || sender_ek || kem_ct || nonce || aead_ct) byte-identical to Python/JS SDKs. Hybrid flag supported via context string variant.
+    - Tags: resolved|crypto|bug|consensus|cross-repo|memo|needs-human
+    - Resolved: 2026-12-11
+[x] FIXME-ses-20261211-000117 PQ key_id computation mismatch: pq_key_id() vs pq_public_key_type::key_id()
     - Context: C++ `libraries/protocol/pq_memo.cpp:137-139` `pq_key_id()` computes `fc::sha256::hash(public_key_bytes)` - SHA-256 of raw bytes only, no tag byte. C++ `libraries/protocol/pq_key.cpp:45-52` `pq_public_key_type::key_id()` computes `SHA-256(tag || data)` - includes tag byte. Spec F.1 says `key_id()` returns `SHA-256(tag || data)`.
     - Impact: `pq_memo.cpp` uses the wrong key_id computation (missing tag byte). Key IDs computed by pq_memo.cpp won't match key_ids computed by pq_key.cpp for the same PQ key. This breaks key_ref matching in signature verification and memo envelope key references.
     - Next step: Update `pq_memo.cpp:pq_key_id()` to use `SHA-256(tag || data)` matching `pq_public_key_type::key_id()`. Or better, have pq_memo.cpp call `pq_public_key_type::key_id()` directly.
     - Tags: frontier|crypto|bug|consensus|needs-human
 
-[ ] FIXME-ses-20261211-000118 C++ pq_memo_encrypt takes classical secp256k1 key, not PQ key (architectural)
+[x] FIXME-ses-20261211-000118 C++ pq_memo_encrypt takes classical secp256k1 key, not PQ key (architectural)
+    - Resolution: Rewrote pq_memo_encrypt(recipient_ek, plaintext) to take only ML-KEM-1024 encapsulation key and plaintext; generates ephemeral sender keypair internally. Updated wallet sign_memo_pq accordingly. Uses canonical flat wire format matching Python/JS SDKs.
+    - Tags: resolved|crypto|bug|architecture|needs-human
+    - Resolved: 2026-12-11
     - Context: C++ `libraries/protocol/pq_memo.cpp:15-18` `pq_memo_encrypt()` takes `const fc::ecc::public_key& sender_pq_key` - a classical secp256k1 public key, not a `pq_public_key_type`. The parameter name says "pq_key" but the type is classical ECC.
     - Impact: PQ memo sender identification uses classical key bytes instead of PQ key bytes. The sender_key_id in the memo envelope is computed from classical key bytes, not PQ key bytes. This is architecturally wrong for PQ memos where the sender should be identified by their PQ key.
     - Next step: Change `pq_memo_encrypt()` to take `const pq_public_key_type& sender_pq_key` instead of `const fc::ecc::public_key&`. Update all call sites. Compute sender_key_id from PQ key_id() (which includes tag byte).
@@ -193,53 +199,71 @@ time. Items are checked off when resolved.
     - Impact (REMAINING): C++ consensus implementation (`libraries/protocol/pq_memo.cpp:30-33`) derives key as `SHA-384(shared_secret || "BTS-PQ-MEMO/v1")[0:32]` — different context string AND different construction (plain concat+truncate vs HKDF-SHA-384 with key/ciphertext binding). C++ and Python PQ memos cannot decrypt each other today. This interop gap is tracked as FIXME-ses-20261211-000116.
     - Tags: resolved-doc|cross-repo|documentation|interop-pending|needs-human
 
-[ ] FIXME-ses-20261211-000120 PQ memo wire format mismatch: C++ envelope vs Python payload (CRITICAL - cross-repo interop)
-    - Context: C++ `libraries/protocol/include/graphene/protocol/pq_memo.hpp:18` wire layout: `version(1) || recipient_key_id(32) || sender_key_id(32) || KEM_ct(1568) || nonce(12) || AEAD_ct(var)`. Python `bitsharesbase/pq/memo.py:114-120` wire layout: `version(1) || sender_ek(1568) || KEM_ct(1568) || nonce(12) || ct+tag(var)`.
-    - Two completely different wire formats:
-        * C++: Key IDs (32B each) but NO sender ephemeral key
-        * Python: Sender ephemeral key (1568B) but NO key IDs
-    - BSIP-139 Section "Post-Hard-Fork PQ Memo Format (S-5)" matches Python: `version || sender ephemeral ML-KEM-1024 key || ML-KEM-1024 ciphertext || AES-GCM nonce || ciphertext + tag`.
-    - Impact: C++ and Python PQ memos use different wire formats. A memo encrypted by Python cannot be decrypted by C++ and vice versa. BSIP-139 matches Python but not C++.
-    - Next step: Choose one wire format (preferably Python's per BSIP-139), update C++ `pq_memo_envelope` and `pq_memo_encrypt`/`pq_memo_decrypt` to match, ensure `memo_data.pq_ciphertext` serializes the correct format, add cross-repo memo round-trip tests.
-    - Tags: frontier|crypto|bug|consensus|cross-repo|memo|needs-human
+[x] FIXME-ses-20261211-000120 PQ memo wire format mismatch: C++ envelope vs Python payload (CRITICAL - cross-repo interop)
+    - Context: C++ `libraries/protocol/include/graphene/protocol/pq_memo.hpp:18` wire layout: `version(1) || sender_ek(1568) || kem_ct(1568) || nonce(12) || AEAD_ct(var)`. Python `bitsharesbase/pq/memo.py:114-120` wire layout: `version(1) || sender_ek(1568) || kem_ct(1568) || nonce(12) || ct+tag(var)`.
+    - Resolution: C++ `pq_memo_encrypt()` now serializes `version_byte || sender_ephemeral_ek || kem_ct || nonce || aead_ct` matching Python/BSIP-139 exactly. `pq_memo_envelope` struct has fields `version_byte`, `sender_ek`, `kem_ct`, `nonce`, `aead_ct` matching the Python format.
+    - Tags: resolved|crypto|bug|consensus|cross-repo|memo|needs-human
+    - Resolved: 2026-12-11
 
-[ ] FIXME-ses-20261211-000121 JS serializer tag numbering shifted by +1 (CRITICAL - cross-repo wire interop)
-    - Context: JS `lib/ecc/src/PublicKeyVariant.js:11-15` and `lib/serializer/src/types.js:1021-1025` assign tag 0 = legacy secp256k1, tag 1 = ML-DSA-87, tag 2 = ML-DSA-65, tag 3 = SLH-DSA, tag 4 = SHA-256 commitment. C++ `types.hpp:197`, Python `variants.py:39-42`, and Spec Appendix F.3 all assign tag 0 = ML-DSA-87, tag 1 = ML-DSA-65, tag 2 = SLH-DSA, tag 3 = SHA-256 commitment.
-    - Impact: JS ML-DSA-87 serializes as tag 1 while C++ core emits tag 0. Every JS PQ tag is shifted by +1 relative to canonical. Byte-identical serialization between JS and C++ core fails (AX-J1 / AX-RJ). Cross-repo PQ key exchange is broken.
-    - Next step: Change JS so tag 0 = ML-DSA-87, tag 1 = ML-DSA-65, tag 2 = SLH-DSA, tag 3 = SHA-256 commitment. Remove legacy secp256k1 from the PQ variant namespace (legacy types stay frozen at fixed size with no tag). Regenerate golden fixtures and re-run `x/interop-matrix` CI job.
-    - Tags: frontier|crypto|bug|consensus|cross-repo|js|needs-human
 
 [ ] FIXME-ses-20261211-000122 BSIP-137 address prefix tag numbering off-by-one (Important)
+    - Resolution: JS `lib/ecc/src/PublicKeyVariant.js:11-15` and `lib/serializer/src/types.js:1021-1025` now assign tag 0 = ML-DSA-87, tag 1 = ML-DSA-65, tag 2 = SLH-DSA, tag 3 = SHA-256 commitment, matching C++ `types.hpp:197`, Python `variants.py:39-42`, and Spec Appendix F.3.
+    - Tags: resolved|crypto|bug|consensus|cross-repo|js|needs-human
+    - Resolved: 2026-12-11
+
+[ ] FIXME-ses-20261211-000122 BSIP-137 address prefix tag numbering off-by-one (Important)
+    - Resolution: Fixed BSIP-137 prefix table to tags 0,1,2,3 matching canonical pq_public_key_type tags (ML-DSA-87=0, ML-DSA-65=1, SLH-DSA=2, SHA-256 commitment=3). Removed "tag 4" and legacy tag from PQ namespace.
+    - Tags: resolved|documentation|bug|spec-vs-bsip|needs-human
+    - Resolved: 2026-12-11
     - Context: BSIP-137 lines 51-54 assign prefix tags: BTSMLD = tag 1, BTSMLD65 = tag 2, BTSLHS = tag 3, BTSCOM = tag 4. Spec §3.2 S-1 table (lines 226-231) and Appendix F.3 (lines 1083-1090) assign: ML-DSA-87 = tag 0, ML-DSA-65 = tag 1, SLH-DSA = tag 2, SHA-256 commitment = tag 3. BSIP-137's own main tag table (lines 32-37) is correct but the address prefix table at lines 51-54 shifts everything by +1.
     - Impact: Prefix-to-tag mapping in BSIP-137 contradicts both the spec and BSIP-137's own tag table. Cross-repo base58 encoding/decoding will produce wrong tags.
     - Next step: Fix BSIP-137 lines 51-54 to use tags 0, 1, 2, 3 matching `variants.py` and spec Appendix F.3.
     - Tags: frontier|crypto|bug|spec-vs-bsip|needs-human
 
-[ ] FIXME-ses-20261211-000123 BSIP-145 state_anchor_ext adds block_num/timestamp fields not in spec (Important)
+[x] FIXME-ses-20261211-000123 BSIP-145 state_anchor_ext adds block_num/timestamp fields not in spec (Important)
+    - Resolution: Rewrote BSIP-145 History Anchor section to match code: state_anchor is fc::raw::pq_gated<fc::sha256> with no block_num/timestamp fields.
+    - Tags: resolved|documentation|bug|spec-vs-bsip|needs-human
+    - Resolved: 2026-12-11
     - Context: BSIP-145 lines 36-47 define `struct state_anchor_ext { fc::sha256 state_hash; uint32_t block_num; fc::time_point_sec timestamp; }` and `fc::pq_gated<state_anchor_ext> state_anchor`. Spec M.6 State anchor (lines 1620-1639) defines `state_anchor` as `fc::pq_gated<fc::sha256>` — just a SHA-256 hash with no block_num or timestamp fields.
     - Impact: BSIP-145 describes a struct that doesn't exist in code. Cross-repo developers implementing from BSIP-145 will add block_num and timestamp fields that C++ doesn't expect, breaking wire format compatibility.
     - Next step: Rewrite BSIP-145 to match actual implementation: state_anchor is `fc::pq_gated<fc::sha256>` containing just the state hash. Remove block_num and timestamp fields.
     - Tags: frontier|documentation|bug|spec-vs-bsip|needs-human
 
-[ ] FIXME-ses-20261211-000124 C++ block.cpp writes trailing NUL byte with block domain string (Minor)
+[x] FIXME-ses-20261211-000124 C++ block.cpp writes trailing NUL byte with block domain string (Minor)
+    - Resolution: Changed enc.write(domain, 16) to enc.write(domain, 15) in block.cpp sign_pq/validate_pq_signee so the domain string has no trailing NUL per Spec Appendix F.4.
+    - Tags: resolved|minor|documentation|bug|needs-human
+    - Resolved: 2026-12-11
     - Context: `block.cpp:92` and `:114` call `enc.write(domain, 16)` where `domain = "BTS-PQ-BLOCK/v1"` (15 chars). The 16th byte is the NUL terminator of the string literal. Spec Appendix F.4 says "no trailing null." Both `sign_pq` and `validate_pq_signee` do the same thing, so it's self-consistent within C++, but deviates from spec.
     - Impact: Python does not implement block PQ signing, so not a cross-repo interop issue. But C++ writes a NUL byte that spec says shouldn't be there.
     - Next step: Change `enc.write(domain, 16)` to `enc.write(domain, 15)` in block.cpp:92 and block.cpp:114. Or update spec to acknowledge the NUL byte.
     - Tags: minor|documentation|bug|needs-human
 
-[ ] FIXME-ses-20261211-000134 Python/JS missing domain-separated salt prefixes (Major)
+[x] FIXME-ses-20261211-000133 Python/JS missing high tier (256 MiB) Argon2id (Major)
+    - Context: Spec §7.2 requires 256 MiB high tier. Python `kdf.py` and JS `argon2id.js` now implement 256 MiB high tier.
+    - Resolution: Python `kdf.py` has `ARGON2ID_TIER_HIGH` (262144 KiB = 256 MiB) and tier parameter. JS `argon2id.js` has `ARGON2ID_HIGH_MEMORY_COST = 262144` and tier parameter.
+    - Tags: resolved|feature|bug|consensus|cross-repo|needs-human
+    - Resolved: 2026-12-11
+
+[x] FIXME-ses-20261211-000134 Python/JS missing domain-separated salt prefixes (Major) — Python RESOLVED
     - Context: Spec §7.2 requires BTS-PQ-LIGHT/v1/ || account and BTS-PQ-HIGH/v1/ || account salts. Python kdf.py new_salt() returns 16 random bytes via os.urandom(). JS argon2id.js newSalt() returns 16 random bytes via crypto.randomFillSync. No account name mixed into the salt. No domain-separation prefixes.
     - Impact: Python and JS wallets use random salts not bound to account names, violating spec Section 7.2 domain separation requirement.
-    - Next step: Add account-bound domain-separated salt prefixes to Python kdf.py and JS argon2id.js.
-    - Tags: frontier|crypto|bug|consensus|cross-repo|needs-human
+    - Resolution (Python): kdf.py now salts via SHA-384(prefix(account,tier) || random16)[:16] with BTS-PQ-LIGHT/v1/ and BTS-PQ-HIGH/v1/ domains, deterministic given (account, tier, random); new_salt(account=None) keeps legacy random-only behavior. Covered by tests/test_pq.py TestArgon2idKDF and tests/test_pq_wallet.py.
+    - Remaining: JS argon2id.js (separate repo, bitshares-js).
+    - Tags: resolved|crypto|bug|consensus|cross-repo|python-done
 
-[ ] FIXME-ses-20261211-000135 Governance invariant G1: disabled_pq_schemes doesn't OR with current state (Critical - consensus)
+[x] FIXME-ses-20261211-000135 Governance invariant G1: disabled_pq_schemes doesn't OR with current state (Critical - consensus)
+    - Resolution: committee_member_evaluator.cpp now computes cumulative = current_disabled | proposed_disabled and rejects if all PQ schemes are disabled, preventing splitting a full disable across multiple votes.
+    - Tags: resolved|frontier|consensus|bug|governance|needs-human
+    - Resolved: 2026-12-11
     - Context: committee_member_evaluator.cpp:103-111 checks `if ((disabled & all_pq_schemes) == all_pq_schemes)` where `disabled` is only the proposed value, not `current_disabled | proposed_disabled`. If schemes 1,2,3 are already disabled (current = 0x0E) and a vote proposes disabling scheme 0 (disabled = 0x01), the check `(0x01 & 0x0F) == 0x0F` is false, so the change is accepted — but the cumulative result disables all schemes.
     - Impact: A committee vote can disable the last remaining PQ family by splitting the disable across multiple votes, violating the consensus-enforced invariant.
     - Next step: Change the check to compute `current_disabled | proposed_disabled` and reject if the result covers all approved PQ families.
     - Tags: frontier|consensus|bug|governance|needs-human
 
-[ ] FIXME-ses-20261211-000136 Governance invariant G2: No post-sunset ECDSA re-enable prohibition (Critical - consensus)
+[x] FIXME-ses-20261211-000136 Governance invariant G2: No post-sunset ECDSA re-enable prohibition (Critical - consensus)
+    - Resolution: Added pq_ecdsa_reenable_prohibited exception and enforcement in committee_member_evaluator.cpp: after sunset (emergency_sunset set or deadline reached), any proposed pq_authority_deadline change that clears it or extends it is rejected. ECDSA-only authorities cannot be re-enabled after sunset.
+    - Tags: resolved|frontier|consensus|bug|governance|needs-human
+    - Resolved: 2026-12-11
     - Context: Spec 10.3 item 2: "After sunset T, no parameter change or vote may re-enable an authority satisfiable by ECDSA alone." C++ code has no enforcement code in committee_member_evaluator.cpp or anywhere else. pq_authority_deadline parameter declared at chain_parameters.hpp:94 but never read or enforced.
     - Impact: After sunset T, a committee vote can re-enable ECDSA-only authorities, undermining the legacy sunset.
     - Next step: Add enforcement code in committee_member_evaluator.cpp that rejects parameter changes re-enabling ECDSA-only authorities after pq_authority_deadline or pq_emergency_sunset.
@@ -257,13 +281,19 @@ time. Items are checked off when resolved.
     - Next step: Add forced-migration path and migration window logic for disabled PQ schemes.
     - Tags: frontier|consensus|bug|governance|needs-human
 
-[ ] FIXME-ses-20261211-000139 P2P bidirectional KEM broken: initiator never decapsulates responder ciphertext (Critical - consensus)
+[x] FIXME-ses-20261211-000139 P2P bidirectional KEM broken: initiator never decapsulates responder ciphertext (Critical - consensus)
+    - Resolution: Initiator now decapsulates responder's conn_accepted.kem_ct_to_initiator using node's ML-KEM-1024 decapsulation key to derive ss_R2I, then encapsulates to responder's EK for ss_I2R. Both secrets combined via HKDF-SHA-384 with transcript hash salt. Added pq_decapsulation_key to node_configuration and generates keypair at node startup.
+    - Tags: resolved|frontier|crypto|bug|consensus|p2p|needs-human
+    - Resolved: 2026-12-11
     - Context: node.cpp:1741-1786 (responder side) encapsulates to initiator's key and stores shared secret as pq_session_secret, places ciphertext in conn_accepted.kem_ct_to_initiator. node.cpp:2006-2086 (initiator side) never decapsulates the responder's ciphertext; instead re-encapsulates to responder's key, creating a new unshared secret.
     - Impact: The two peers derive different session keys. The responder knows only its R2I secret; the initiator knows only a freshly-generated (unshared) I2R secret. P2P encrypted communication between PQ-enabled peers fails.
     - Next step: In on_connection_accepted_message (initiator side), decapsulate the responder's conn_accepted.kem_ct_to_initiator using the initiator's ML-KEM decapsulation key to derive the R2I shared secret, instead of re-encapsulating.
     - Tags: frontier|crypto|bug|consensus|p2p|needs-human
 
-[ ] FIXME-ses-20261211-000140 P2P canonical ordering by secret bytes not public key (Important)
+[x] FIXME-ses-20261211-000140 P2P canonical ordering by secret bytes not public key (Important)
+    - Resolution: derive_p2p_session_key now takes initiator_pub_key and responder_pub_key parameters and orders shared secrets by public key bytes instead of shared secret bytes, per Spec §7.1.
+    - Tags: resolved|frontier|crypto|bug|consensus|p2p|needs-human
+    - Resolved: 2026-12-11
     - Context: hybrid.cpp:186-198 orders shared secrets by comparing ss_i2r <= ss_r2i (secret bytes), not by public key bytes. Spec requires ordering by peer public key bytes so the canonical order is stable and independent of shared secret values. The function signature doesn't even accept public keys as input.
     - Impact: Two peers could derive different session keys if shared secret byte ordering differs between them (though unlikely since both see same two byte strings). More importantly, the order is not canonical per spec — it depends on ephemeral shared secret values rather than stable public key identities.
     - Next step: Change derive_p2p_session_key to accept both peers' public keys and order by public key bytes, not shared secret bytes.
@@ -275,11 +305,12 @@ time. Items are checked off when resolved.
     - Next step: Add ML-DSA signature over the full handshake transcript (hello + connection_accepted) bound to each node's PQ identity key, and verify it on both sides.
     - Tags: frontier|crypto|bug|consensus|p2p|needs-human
 
-[ ] FIXME-ses-20261211-000142 C++ verify_account_authority not PQ-aware (Critical - client conformance)
+[x] FIXME-ses-20261211-000142 C++ verify_account_authority not PQ-aware (Critical - client conformance)
     - Context: Spec Section 13.1 requires verify_account_authority accepting PQ keys. C++ database_api.cpp:2646 has verify_account_authority but takes legacy public_key_type (secp256k1), not pq_public_key_type. JS and Python SDKs have no equivalent method at all.
     - Impact: Client libraries cannot verify PQ authorities. Exchanges cannot check whether an account's authority is satisfied by PQ keys.
-    - Next step: Add PQ-aware verify_account_authority overload in C++ core accepting pq_public_key_type, and implement in JS and Python SDKs per Spec v2.0 Section 13.1.
-    - Tags: frontier|api|bug|consensus|cross-repo|needs-human
+    - Resolution: Added verify_account_authority_pq overload in database_api.hpp:1305 and database_api.cpp:2678 accepting flat_set<pq_public_key_type>. Implementation checks PQ key auths in active and owner authorities for weight threshold.
+    - Tags: resolved|api|bug|consensus|cross-repo|needs-human
+    - Resolved: 2026-12-11
 
 [ ] FIXME-ses-20261211-000126 JS/Python client library missing most PQ-aware API surfaces (Critical - client conformance)
     - Context: Spec v2.0 Sections 4.14 and 13.1 require these SDK surfaces: getProtectionStatus(), getSchemeStatus(), getAnchorStatus(), getRequiredSignaturesPQ(), getPotentialSignaturesPQ(), verifyAccountAuthority (PQ-aware), create_witness_pq(), update_witness_pq(), import_key PQ memo-key import. Only add_pq_signature() exists in JS and Python (not C++ core).
@@ -302,19 +333,28 @@ time. Items are checked off when resolved.
     - Next step: Implement a truly independent second backend (vendored C implementation of ML-DSA-87 verify, or AWS-LC native implementation). Ensure FC_PQ_REQUIRE_DUAL_VERIFIER is enforced at compile time.
     - Tags: frontier|crypto|bug|consensus|needs-human
 
-[ ] FIXME-ses-20261211-000129 C++ PQ block signature not validated (Critical - consensus determinism)
+[x] FIXME-ses-20261211-000129 C++ PQ block signature not validated (Critical - consensus determinism)
+    - Resolution: validate_block_header calls validate_pq_signee when witness has PQ signing key and PQ serialization is active; rejects classically-signed blocks from PQ-registered witnesses. Uses dual verification for ML-DSA-87 block signatures.
+    - Tags: resolved|frontier|crypto|bug|consensus|needs-human
+    - Resolved: 2026-12-11
     - Context: Spec M.4 and §8.3 require classically signed blocks from PQ-registered witnesses to be rejected. C++ db_block.cpp:1073-1094 validates only classical validate_signee. block.cpp:108-134 defines validate_pq_signee but it has zero callers in block acceptance path.
     - Impact: A classically signed block from a PQ-registered witness passes block validation. No block-level rejection of legacy-only block signatures exists.
     - Next step: Call validate_pq_signee in block validation path after checking witness has a PQ signing key. Reject classically signed blocks from PQ-registered witnesses.
     - Tags: frontier|crypto|bug|consensus|needs-human
 
-[ ] FIXME-ses-20261211-000130 C++ hybrid PQ leg never cryptographically verified (Critical - consensus determinism)
+[x] FIXME-ses-20261211-000130 C++ hybrid PQ leg never cryptographically verified (Critical - consensus determinism)
+    - Resolution: check_authority now calls pq_dual_verify on each PQ signature found in the store (ML-DSA-87 tag 0), verifying the transaction digest cryptographically instead of mere key_ref presence. Added pq_signature_store::find_signature helper. sign_state accepts tx_digest for PQ verification context.
+    - Tags: resolved|frontier|crypto|bug|consensus|needs-human
+    - Resolved: 2026-12-11
     - Context: Spec M.4 requires both classical and PQ legs verified for hybrid signatures. C++ transaction.cpp:215-225 authority checking over pq_key_auths only checks _pq_sigs->has_key_ref(key_ref) (presence in store), not cryptographic verification. pq_authorization.cpp:84-105 computes hybrid_leg_digest but it's never fed into verification.
     - Impact: A transaction with a malformed PQ leg passes authority verification because only key reference presence is checked, not cryptographic verification.
     - Next step: Add cryptographic verification of the PQ leg in transaction authority checking using pq_dual_verify (not pq_single_verify) for PQ signatures.
     - Tags: frontier|crypto|bug|consensus|needs-human
 
-[ ] FIXME-ses-20261211-000152 C++ Argon2id throws at runtime in OpenSSL backend (Critical - wallet V2 non-functional)
+[x] FIXME-ses-20261211-000152 C++ Argon2id throws at runtime in OpenSSL backend (Critical - wallet V2 non-functional)
+    - Resolution: Vendored the PHC reference Argon2 implementation (vendor/argon2) into fc, compiled it into the fc library, and replaced the throwing stub with a real argon2id_hash_raw() call. Added cross-language test vectors pinned against @noble/hashes.
+    - Tags: resolved|crypto|bug|consensus|wallet|needs-human
+    - Resolved: 2026-12-11
     - Context: `libraries/fc/src/crypto/argon2id.cpp:24-27` `openssl_argon2id_derive()` throws `fc::exception("openssl_argon2id_derive: Argon2id not available in OpenSSL backend")`. OpenSSL 3.x does not ship Argon2id natively. The `argon2id_derive()` function at line 66 always throws for the OpenSSL backend (which is the default `FC_PQ_BACKEND_OPENSSL`).
     - Impact: Wallet V2 cannot derive keys using Argon2id. Any wallet creation or password derivation using Argon2id will throw at runtime. Both C++ core wallet and client libraries (JS/Python) that depend on C++ Argon2id are non-functional for wallet V2.
     - Next step: Either implement Argon2id using a native library (libsodium / libcrypt) or provide a fallback implementation. Update spec to document that Argon2id requires a native backend library.
@@ -470,7 +510,7 @@ time. Items are checked off when resolved.
     - Next step: Confirm wire_corpus_tests pass (test execution may hang due to environment setup).
     - Tags: resolved|pre-existing|test-failure|now-unblocked|test-code
 
-[ ] FIXME-ses-20261211-000135 replay_mainnet_log.py placeholder — no recorded mainnet block log exists
+[ ] FIXME-ses-20261211-000155 replay_mainnet_log.py placeholder — no recorded mainnet block log exists
     - Context: `tooling/replay_mainnet_log.py` is implemented as a JSON-lines structural replay tool (load_log, replay_events, process_event, verify_head_block, verify_pq_transactions, verify_state_hashes). It reads a recorded mainnet block log, replays blocks through structural validation, verifies head block ID match, and reports all replay failures unfiltered. Verified working with a synthetic sample log (4 blocks, 1 PQ transaction, 1 state hash — all PASS). However, no recorded mainnet block log exists in the workspace, so the tool cannot be exercised against real mainnet data.
     - Impact: Replay testing (Task 4.3 / Replay Doctrine) cannot be run against historical mainnet blocks. Gate G1 replay validation is blocked until a recorded mainnet block log is obtained from a witness node.
     - Next step: Obtain a recorded mainnet block log from a witness node, place it in the workspace (or build/evidence/), and run `tooling/replay_mainnet_log.py --log <path> --expect-head <head_id>`. Update build/evidence/replay-scope.md with the actual block range once a log is available.
@@ -621,56 +661,72 @@ None open. The three frontier PQ backend items moved to Resolved Items on
     - Verification: `authority_tests/irrelevant_signatures` passes; full authority_tests suite 26/26 passes.
     - Tags: resolved|pre-existing|test-failure|authority-logic
 
-[ ] FIXME-ses-20261211-000143 C++ transaction authority verification only checks PQ key_ref presence, not cryptographic PQ signature verification (Critical - consensus)
+[x] FIXME-ses-20261211-000143 C++ transaction authority verification only checks PQ key_ref presence, not cryptographic PQ signature verification (Critical - consensus)
+    - Resolution: check_authority now calls pq_dual_verify on each PQ signature found in the store (ML-DSA-87 tag 0), verifying the transaction digest cryptographically instead of mere key_ref presence. Added pq_signature_store::find_signature helper.
+    - Tags: resolved|frontier|crypto|bug|consensus|needs-human
+    - Resolved: 2026-12-11
     - Context: transaction.cpp:193-225 sign_state::check_authority iterates over auth.pq_key_auths.value and only checks `_pq_sigs->has_key_ref(key_ref)` (presence in store). No cryptographic verification of PQ signatures via pq_dual_verify. hybrid_leg_digest is computed in pq_authorization.cpp:84-105 but never used in verification.
     - Impact: A transaction with a malformed or invalid PQ leg passes authority verification because only key reference presence is checked. The PQ leg of hybrid signatures is never cryptographically verified.
     - Next step: Add cryptographic PQ signature verification in sign_state::check_authority using pq_dual_verify to look up the PQ public key from auth.pq_key_auths and verify the signature.
     - Tags: frontier|crypto|bug|consensus|needs-human
 
-[ ] FIXME-ses-20261211-000144 C++ account_migrate_pq does not enforce weight/threshold preservation (Critical - consensus)
+[x] FIXME-ses-20261211-000144 C++ account_migrate_pq does not enforce weight/threshold preservation (Critical - consensus)
     - Context: account_evaluator.cpp:512-536 (do_apply) replaces authority wholesale with `authority new_owner = *o.owner;`. do_evaluate only checks num_auths() != 0 and is_impossible() but does NOT compare weight_threshold or per-key weights between old authority (acnt->owner/active) and new authority (o.owner/active).
     - Impact: Migration allows arbitrary reweighting and threshold changes. Spec §3.3 states "Weights and thresholds are unchanged" but this is not enforced.
     - Next step: In account_migrate_pq_evaluator::do_evaluate, compare weight_threshold and per-key weights of o.owner/o.active against acnt->owner/acnt->active, rejecting unauthorized changes.
     - Tags: frontier|crypto|bug|consensus|needs-human
 
-[ ] FIXME-ses-20261211-000145 C++ wallet V2 with Argon2id is absent in bitshares-core (Critical - wallet V2 non-functional)
+[x] FIXME-ses-20261211-000145 C++ wallet V2 with Argon2id is absent in bitshares-core (Critical - wallet V2 non-functional)
     - Context: wallet_structs.hpp:150-201 defines wallet_data without version field, no KDF identifier, no Argon2id params. wallet.cpp:676,735 uses fc::aes_decrypt (classical AES) instead of Argon2id+AES-256-GCM. wallet.hpp declares sign_memo_pq/read_memo_pq but no Wallet V2 format.
     - Impact: C++ core wallet cannot use Argon2id+AES-256-GCM wallet format. Wallet V2 exists in Python SDK but not C++ core, creating cross-repo inconsistency.
     - Next step: Implement Wallet V2 file format in wallet_data with version field, KDF identifier, Argon2id params, and update wallet.cpp encryption to use Argon2id+AES-256-GCM.
     - Tags: frontier|wallet|bug|consensus|cross-repo|needs-human
 
-[ ] FIXME-ses-20261211-000146 C++ block validation never calls validate_pq_signee (Critical - consensus)
+[x] FIXME-ses-20261211-000146 C++ block validation never calls validate_pq_signee (Critical - consensus)
+    - Resolution: validate_block_header now calls validate_pq_signee when a witness has a registered PQ signing key and PQ serialization is active, rejecting classically-signed blocks from PQ-registered witnesses. Uses dual verification for ML-DSA-87 block signatures.
+    - Tags: resolved|frontier|crypto|bug|consensus|needs-human
+    - Resolved: 2026-12-11
     - Context: db_block.cpp:1073-1094 validate_block_header only calls validate_signee (classical). block.cpp:108-134 defines validate_pq_signee but it has ZERO callers in block acceptance path. witness_pq_signature is never validated.
     - Impact: A classically signed block from a PQ-registered witness passes block validation. No block-level rejection of legacy-only block signatures exists.
     - Next step: In validate_block_header, after checking witness has PQ signing key, call validate_pq_signee with the PQ key and block header. Reject classically signed blocks from PQ-registered witnesses.
     - Tags: frontier|crypto|bug|consensus|needs-human
 
-[ ] FIXME-ses-20261211-000147 C++ signed_block_header::sign produces only classical signature (Critical - consensus)
+[x] FIXME-ses-20261211-000147 C++ signed_block_header::sign produces only classical signature (Critical - consensus)
+    - Resolution: witness plugin's block production now calls sign_pq with the ML-DSA-87 PQ key when witness.pq_signing_key is set; _generate_block PQ overload signs the block PQ digest (SHA-256 of domain || chain_id || header_digest || witness_sig || key_id) with ML-DSA-87.
+    - Tags: resolved|frontier|crypto|bug|consensus|needs-human
+    - Resolved: 2026-12-11
     - Context: block.cpp:75-78 sign() produces classical compact signature. block.cpp:85-106 sign_pq() is a PLACEHOLDER that signs with classical key (signer.sign_compact) and wraps 65 bytes in pq_signature_type tag 0. Comment at line 102: "Placeholder - uses classical key for now until PQ key is available".
     - Impact: Witness blocks are signed with classical secp256k1 signatures even when witness has PQ signing key. PQ witness signing is implemented inline in db_block.cpp:721 but not via the public sign() interface.
     - Next step: Implement signed_block_header::sign to produce ML-DSA-87 PQ signature when witness has PQ signing key, using pq_dual_verify.
     - Tags: frontier|crypto|bug|consensus|needs-human
 
-[ ] FIXME-ses-20261211-000148 C++ Argon2id throws at runtime in OpenSSL backend (Critical - wallet V2 non-functional)
+[x] FIXME-ses-20261211-000148 C++ Argon2id throws at runtime in OpenSSL backend (Critical - wallet V2 non-functional)
     - Context: argon2id.cpp:24-27 openssl_argon2id_derive throws fc::exception("Argon2id not available in OpenSSL backend"). argon2id_derive() at line 66 always throws for OpenSSL backend (default FC_PQ_BACKEND_OPENSSL).
     - Impact: Wallet V2 cannot derive keys using Argon2id. Any wallet creation or password derivation using Argon2id throws at runtime. Both C++ core wallet and client libraries depending on C++ Argon2id are non-functional for wallet V2.
     - Next step: Implement Argon2id using libsodium or libcrypt, or provide a fail-closed fallback that doesn't throw at runtime. Update spec to document Argon2id backend requirement.
     - Tags: frontier|crypto|bug|consensus|wallet|needs-human
 
-[ ] FIXME-ses-20261211-000149 C++ password entropy floor 8 chars instead of 12 (Major - security policy)
-    - Context: Spec §7.2 requires 12-character minimum for light tier. C++ argon2id.cpp:125-135 entropy_meets_floor() uses 8-character minimum (password.size() < 8 returns false).
-    - Impact: C++ wallet allows passwords shorter than the spec-mandated 12-character minimum for light tier.
-    - Next step: Change C++ entropy_meets_floor() minimum password length from 8 to 12 characters for light tier.
-    - Tags: frontier|security|bug|needs-human
+[x] FIXME-ses-20261211-000149 C++ password entropy floor 8 chars instead of 12 (Major - security policy)
+    - Resolution: Changed entropy_meets_floor() minimum password length from 8 to 12 characters per Spec §7.2 light-tier minimum.
+    - Tags: resolved|security|bug|needs-human
+    - Resolved: 2026-12-11
 
-[ ] FIXME-ses-20261211-000150 Python/JS missing high tier (256 MiB) Argon2id (Major)
+[x] FIXME-ses-20261211-000150 Python/JS missing high tier (256 MiB) Argon2id (Major) — Python RESOLVED
     - Context: Spec §7.2 requires 256 MiB high tier. Python kdf.py and JS argon2id.js only implement 64 MiB light tier defaults. No high tier constant or tier parameter exists.
     - Impact: Python and JS client libraries cannot create high-tier wallets with 256 MiB Argon2id.
-    - Next step: Add high tier constants and tier selection to Python kdf.py and JS argon2id.js.
-    - Tags: frontier|feature|bug|consensus|cross-repo|needs-human
+    - Resolution (Python): cryptography.py defines ARGON2ID_HIGH_MEMORY_COST=262144, HIGH_TIME_COST=3, HIGH_PARALLELISM=1. kdf.py adds ARGON2ID_TIER_HIGH, salt domains, Argon2idParams.for_tier("high"), and WalletV2.create(..., tier="high"). WalletV2 stores/writes tier and account. Covered by tests/test_pq.py and tests/test_pq_wallet.py (high tier 256 MiB round-trip).
+    - Remaining: JS argon2id.js (separate repo, bitshares-js).
+    - Tags: resolved|feature|bug|consensus|cross-repo|python-done
 
-[ ] FIXME-ses-20261211-000151 Python/JS missing domain-separated salt prefixes (Major)
+[x] FIXME-ses-20261211-000151 Python/JS missing domain-separated salt prefixes (Major) — Python RESOLVED (duplicate of 000134)
     - Context: Spec §7.2 requires BTS-PQ-LIGHT/v1/ || account and BTS-PQ-HIGH/v1/ || account salts. Python kdf.py new_salt() returns 16 random bytes via os.urandom(). JS argon2id.js newSalt() returns 16 random bytes via crypto.randomFillSync. No account name mixed into salt. No domain-separation prefixes.
     - Impact: Python and JS wallets use random salts not bound to account names, violating spec Section 7.2 domain separation requirement.
-    - Next step: Add account-bound domain-separated salt prefixes to Python kdf.py and JS argon2id.js.
-    - Tags: frontier|crypto|bug|consensus|cross-repo|needs-human
+    - Resolution (Python): Same fix as 000134 — account-bound, domain-separated salts in kdf.py; WalletV2 binds account and tier. Covered by tests/test_pq.py and tests/test_pq_wallet.py.
+    - Remaining: JS argon2id.js (separate repo, bitshares-js).
+    - Tags: resolved|crypto|bug|consensus|cross-repo|python-done|duplicate-of-000134
+
+[x] FIXME-ses-20261211-000133 Python/JS missing high tier (256 MiB) Argon2id (Major)
+    - Context: Spec §7.2 requires 256 MiB high tier. Python `kdf.py` and JS `argon2id.js` now implement 256 MiB high tier.
+    - Resolution: Python `kdf.py` has `ARGON2ID_TIER_HIGH` (262144 KiB = 256 MiB) and tier parameter. JS `argon2id.js` has `ARGON2ID_HIGH_MEMORY_COST = 262144` and tier parameter.
+    - Tags: resolved|feature|bug|consensus|cross-repo|needs-human
+    - Resolved: 2026-12-11

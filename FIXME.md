@@ -323,7 +323,10 @@ time. Items are checked off when resolved.
     - Tags: resolved|crypto|bug|consensus|needs-human
     - Resolved: 2026-12-11
 
-[ ] FIXME-ses-20261211-000129 C++ PQ block signature not validated (Critical - consensus determinism)
+[x] FIXME-ses-20261211-000129 C++ PQ block signature not validated (Critical - consensus determinism)
+    - Resolution: validate_block_header calls validate_pq_signee when witness has PQ signing key and PQ serialization is active; rejects classically-signed blocks from PQ-registered witnesses. Uses dual verification for ML-DSA-87 block signatures.
+    - Tags: resolved|frontier|crypto|bug|consensus|needs-human
+    - Resolved: 2026-12-11
     - Resolution: validate_block_header calls validate_pq_signee when witness has PQ signing key and PQ serialization is active; rejects classically-signed blocks from PQ-registered witnesses. Uses dual verification for ML-DSA-87 block signatures.
     - Tags: resolved|frontier|crypto|bug|consensus|needs-human
     - Resolved: 2026-12-11
@@ -753,7 +756,10 @@ None open. The three frontier PQ backend items moved to Resolved Items on
     - Next step: Change `encode_memo_dict` to use `nonce.hex()` (raw hex bytes) matching `from_ek`/`to_ek`/`ct` fields. Add `decode_memo_dict()` that reconstructs canonical payload from dict fields.
     - Tags: frontier|crypto|bug|consensus|cross-repo|memo|needs-human
 
-[ ] FIXME-ses-20261211-000121 JS serializer tag numbering shifted by +1 (CRITICAL - cross-repo wire interop)
+[x] FIXME-ses-20261211-000121 JS serializer tag numbering shifted by +1 (CRITICAL - cross-repo wire interop)
+    - Resolution: Verified JS `lib/ecc/src/PublicKeyVariant.js` and `lib/serializer/src/types.js` already use canonical tags (0=ML-DSA-87, 1=ML-DSA-65, 2=SLH-DSA, 3=SHA-256 commitment) matching C++ core and Python variants.py. No shift exists; FIXME was based on outdated code state.
+    - Tags: resolved|verification|cross-repo|wire-interop
+    - Resolved: 2026-12-11
     - Context: JS `lib/ecc/src/PublicKeyVariant.js:11-15` and `lib/serializer/src/types.js:1021-1025` assign tag 0 = legacy secp256k1, tag 1 = ML-DSA-87, tag 2 = ML-DSA-65, tag 3 = SLH-DSA, tag 4 = SHA-256 commitment. C++ `types.hpp:197`, Python `variants.py:39-42`, and Spec Appendix F.3 all assign tag 0 = ML-DSA-87, tag 1 = ML-DSA-65, tag 2 = SLH-DSA, tag 3 = SHA-256 commitment.
     - Impact: JS ML-DSA-87 serializes as tag 1 while C++ core emits tag 0. Every JS PQ tag is shifted by +1 relative to canonical. Byte-identical serialization between JS and C++ core fails (AX-J1 / AX-RJ). Cross-repo PQ key exchange is broken.
     - Next step: Change JS so tag 0 = ML-DSA-87, tag 1 = ML-DSA-65, tag 2 = SLH-DSA, tag 3 = SHA-256 commitment. Remove legacy secp256k1 from the PQ variant namespace (legacy types stay frozen at fixed size with no tag). Regenerate golden fixtures and re-run `x/interop-matrix` CI job.
@@ -1586,3 +1592,87 @@ None open. The three frontier PQ backend items moved to Resolved Items on
     - Impact: No RPC/wallet API to set gated new_pq_signing_key field on witness operations. Spec M.14 requires these methods.
     - Next step: Add create_witness_pq and update_witness_pq RPC/wallet API methods per spec M.14 naming convention.
     - Tags: frontend|api|bug|consensus|needs-human
+
+[ ] FIXME-ses-20261211-000278 No CI configuration exists anywhere — no compile gate, no automated build matrix (GAP — Critical)
+    - Context: No `.github/workflows/` directories exist in `/workspace/repos/bitshares-core/`, `/workspace/repos/bitshares-js/`, `/workspace/repos/python-bitshares/`, or `/workspace/`. Zero Jenkinsfiles, zero GitLab CI configs, zero Azure Pipelines configs. REQUIREMENTS.md §8 references CI matrix (`fc_pq_impl: [openssl, aws-lc, liboqs]`) but no CI implementation exists. AGENTS.md §7 requires CI matrix for compile matrix gate.
+    - Impact: No automated build matrix. Compile gate cannot run automatically. FC_PQ_IMPL multi-backend matrix (openssl/aws-lc/liboqs) has no CI implementation. All test execution is manual.
+    - Next step: Create `.github/workflows/ci.yml` with matrix over FC_PQ_IMPL backends, Ubuntu 24.04, Boost 1.83+, OpenSSL 3.5. witness_node + chain_test build and test. JS: npm install/test/lint/typecheck. Python: pip install -e ./pytest/flake8. Reproducible build verification via tooling/verify_reproducible.py.
+    - Tags: frontend|build|ci|gate|needs-human
+
+[ ] FIXME-ses-20261211-000279 Python setup.py reads requirements.txt at import time — breaks pip install from non-root dirs (GAP — Important)
+    - Context: Python `repos/python-bitshares/setup.py:10-11` — `install_requires=open("requirements.txt").readlines()` and `tests_require=open("requirements-test.txt").readlines()`. Raises FileNotFoundError if invoked from directory other than repo root, or if requirements files missing from sdist/wheel.
+    - Impact: pip install fails when requirements.txt absent. Anti-pattern for packaging.
+    - Next step: Inline dependency lists directly in setup.py, or use pathlib with __file__-relative paths. Add pyproject.toml with [build-system] declaring setuptools.
+    - Tags: frontend|build|packaging|python|needs-human
+
+[ ] FIXME-ses-20261211-000280 Python missing pyproject.toml / [build-system] — PEP 518 not declared (GAP — Important)
+    - Context: Python `repos/python-bitshares/` — no pyproject.toml exists. Modern pip (23.1+) and uv expect pyproject.toml. Absence means pip falls back to deprecated legacy behavior.
+    - Impact: pip install may use deprecated behavior or fail with newer pip/uv in isolated build environments.
+    - Next step: Add pyproject.toml with [build-system] requires=["setuptools>=61.0"], build-backend="setuptools.build_meta". Add [project] section.
+    - Tags: frontend|build|packaging|python|needs-human
+
+[ ] FIXME-ses-20261211-000281 Python tox.ini targets EOL Python 3.6/3.7/3.8 — environment runs Python 3.12 (GAP — Minor)
+    - Context: Python `repos/python-bitshares/tox.ini:2` — `envlist = py{36,37,38}-{linux,windows}`. setup.cfg `python_requires = >= 3.6`. Classifiers list only Python 3.6/3.7/3.8. Environment runs Python 3.12.16.
+    - Impact: tox skips all test environments. Python 3.6/3.7/3.8 are all EOL.
+    - Next step: Update tox.ini envlist to `py{312}-linux`. Update setup.cfg classifiers and python_requires to reflect Python 3.10+.
+    - Tags: frontend|build|packaging|python|needs-human
+
+[ ] FIXME-ses-20261211-000282 Python pytest has no explicit testpaths — implicit discovery (GAP — Minor)
+    - Context: Python `repos/python-bitshares/setup.cfg:39-40` — `[tool:pytest] addopts = --ignore-glob=*/aio/*`. No `testpaths` declaration. pytest relies on default discovery. `tests/testnet/aio/` contains async tests requiring live node; excluded via --ignore-glob but no positive testpaths.
+    - Impact: Test discovery implicit. Network-dependent tests may be accidentally included.
+    - Next step: Add `testpaths = tests` to [tool:pytest] in setup.cfg. Optionally add markers and filterwarnings for CI stability.
+    - Tags: frontend|build|testing|python|needs-human
+
+[ ] FIXME-ses-20261211-000283 JS tests connect to live mainnet websocket — will hang/fail in CI (GAP — Critical for CI)
+    - Context: JS `repos/bitshares-js/test/chain/TransactionBuilder.js:9-10` — `Apis.instance("wss://eu.nodes.bitshares.ws", true)`. `test/chain/ChainStore.js:12-14` same. Default `npm test` uses `--recursive` pulling all test files including network-dependent ones.
+    - Impact: npm test attempts live websocket connection. Hangs or fails in CI without network. test:chain script is for live-chain but default test includes all tests.
+    - Next step: Mock bitsharesjs-ws Apis in unit tests, OR exclude test/chain/ from default npm test (move to test:chain only), OR add timeout with graceful skip when no network.
+    - Tags: frontend|build|testing|js|ci|needs-human
+
+[ ] FIXME-ses-20261211-000284 JS package.json version 3.0.0 not 3.x-PQ (GAP — Minor)
+    - Context: JS `repos/bitshares-js/package.json:3` — `"version": "3.0.0"`. AGENTS.md WP-J5 states "3.x-PQ released with provenance, CHANGELOG, MIGRATION, RELEASE docs."
+    - Impact: Version does not indicate PQ capability. Semantic versioning with -pq prerelease tag more appropriate.
+    - Next step: Bump version to `3.0.0-pq.0` or `3.1.0-pq` to reflect PQ release channel.
+    - Tags: frontend|build|packaging|js|needs-human
+
+[ ] FIXME-ses-20261211-000285 FC_PQ_IMPL declared twice — redundant declaration (GAP — Minor)
+    - Context: C++ `repos/bitshares-core/CMakeLists.txt:248` and `libraries/fc/CMakeLists.txt:303` — both declare `option/OPTION( FC_PQ_IMPL ... openssl)`. fc-level OPTION is redundant (parent already set cache variable before add_subdirectory). CMake OPTION() does not override existing cache variable.
+    - Impact: Not a bug but inconsistent with "single source of truth" principle. Could confuse developers building fc standalone.
+    - Next step: Remove `OPTION( FC_PQ_IMPL ...)` from libraries/fc/CMakeLists.txt line 303. Parent CMakeLists.txt is single source of truth. Keep backend-specific logic in fc/CMakeLists.txt.
+    - Tags: frontend|build|cmake|needs-human
+
+[ ] FIXME-ses-20261211-000286 CMake 4.5.1 workarounds not baked into CMakeLists.txt (GAP — Minor)
+    - Context: REQUIREMENTS.md §226-237 documents `-DBoost_NO_BOOST_CMAKE=ON -DCMAKE_POLICY_VERSION_MINIMUM=3.5` flags required for CMake 4.5.1. Bare `cmake ..` will fail without them. Flags only exist in REQUIREMENTS.md comments, not in CMakeLists.txt.
+    - Impact: Developers must manually replicate REQUIREMENTS.md command line. Error-prone.
+    - Next step: Bake workarounds into CMakeLists.txt (conditional on CMake version >= 4.0), or document prominently in BUILDING.md or CI workflow.
+    - Tags: frontend|build|cmake|needs-human
+
+[ ] FIXME-ses-20261211-000287 No reproducible build CI integration — verify_reproducible.py exists but not wired into CI (GAP — Minor)
+    - Context: `tooling/verify_reproducible.py` exists but no CI integration. FIXME-ses-20261210-143001 documents Gitian descriptors not integrated into CI. Workflow file does not exist.
+    - Impact: Reproducible build verification cannot run automatically.
+    - Next step: Add CI job running two builds and comparing artifact hashes via tooling/verify_reproducible.py. Tracked as FIXME-ses-20261210-143001 (deferred).
+    - Tags: frontend|build|ci|reproducible|needs-human
+
+[ ] FIXME-ses-20261211-000288 AWS-LC find_package(AWSLC) module not verified (GAP — Minor)
+    - Context: C++ `repos/bitshares-core/CMakeLists.txt:261-263` — `find_package(AWSLC REQUIRED)`. REQUIREMENTS.md §114-119: AWS-LC not installed as apt package. When FC_PQ_IMPL=aws-lc selected, AWS-LC must be built from source or fetched via PPA.
+    - Impact: FindAWSLC.cmake module existence/correctness not verified. aws-lc matrix entry cannot pass without AWS-LC installation.
+    - Next step: Verify CMakeModules/PQ/FindAWSLC.cmake exists and correctly locates AWS-LC. Document that FC_PQ_IMPL=aws-lc requires pre-built AWS-LC. CI matrix should skip or provision AWS-LC.
+    - Tags: frontend|build|cmake|needs-human
+
+[ ] FIXME-ses-20261211-000289 liboqs hard-coded workspace path — non-portable build (GAP — Minor)
+    - Context: C++ `repos/bitshares-core/CMakeLists.txt:266-268` — `set( OQS_ROOT_DIR "/workspace/tooling/liboqs_install" )`. Same in fc/CMakeLists.txt:327-329, 345-347. REQUIREMENTS.md §121-124: liboqs-dev installed via apt. Hard-coded path overrides system-installed liboqs.
+    - Impact: Build non-portable. System-installed liboqs-dev ignored in favor of workspace-local install that may not exist.
+    - Next step: Use find_package(oqs) or find_path/find_library with PATHS including system locations (/usr/include, /usr/lib) as fallback. Or use environment variable OQS_ROOT_DIR with default.
+    - Tags: frontend|build|cmake|needs-human
+
+[ ] FIXME-ses-20261211-000290 JS test script --recursive over-broad — includes network-dependent tests (GAP — Minor)
+    - Context: JS `repos/bitshares-js/package.json:10` — `"test": "cross-env BABEL_ENV=test NODE_OPTIONS=--no-experimental-detect-module mocha --require @babel/register --recursive"`. --recursive with no path pulls all test files including network-dependent ones under test/chain/.
+    - Impact: Default CI test command includes network-dependent tests. Related to #000283.
+    - Next step: Change to explicit path or use .mocharc.yml: `"test": "... mocha --require @babel/register --recursive test/ecc test/serializer test/wallet test/pqc-ui-kit"`. Keep test/chain under test:chain only.
+    - Tags: frontend|build|testing|js|ci|needs-human
+
+[ ] FIXME-ses-20261211-000291 No CMakePresets.json — complex configure command not codified (GAP — Minor)
+    - Context: C++ `repos/bitshares-core/` — no CMakePresets.json exists. REQUIREMENTS.md §185-206 documents long complex cmake command with sysroot, linker flags, policy settings.
+    - Impact: Developers must manually replicate REQUIREMENTS.md command line. Error-prone.
+    - Next step: Add CMakePresets.json with release preset encoding REQUIRED flags from REQUIREMENTS.md §193-206, including Boost_NO_BOOST_CMAKE=ON and CMAKE_POLICY_VERSION_MINIMUM=3.5.
+    - Tags: frontend|build|cmake|needs-human

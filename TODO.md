@@ -10,7 +10,10 @@
 ## Open Audit Findings — Round 0 (build / code elegance)
 
 - [ ] BF-05 (Important) — Pin liboqs commit in CMakeLists.txt; document AWS-LC source in build docs. Source: build/audit-round-0/build-feasibility-audit.json
-- [ ] CE-01 (Minor) — Replace manual EVP_MD_CTX SHA-384/256 with fc::sha384::hash()/fc::sha256::hash() in pq_key.cpp, pq_memo.cpp, wallet.cpp
+- [x] CE-01 (Minor) — Replace manual EVP_MD_CTX SHA-384/256 with fc::sha384::hash()/fc::sha256::hash() in pq_key.cpp, pq_memo.cpp, wallet.cpp
+    - RESOLVED: pq_authorization.cpp hybrid_leg_digest() rewritten to use
+      fc::sha384::encoder instead of raw EVP_MD_CTX. pq_key.cpp, pq_memo.cpp,
+      wallet.cpp already use fc::sha*::hash().
 - [x] CE-02 (Minor) — Use fc::to_base58/fc::from_base58 consistently in pq_public_key_type::to_string()/from_string()
     - RESOLVED: pq_key.cpp already uses fc::to_base58/fc::from_base58 consistently.
 - [x] CE-04 (Minor) — Use fc::sha256::hash() without reinterpret_cast in wallet.cpp set_password()
@@ -74,9 +77,9 @@
 - [ ] AD-20 (Critical) — HQC (tag 4) and FN-DSA (tag 5) not reserved in pq_public_key_type variant registry. pq_key.hpp only defines tags 0-3; default throws for unsupported.
 - [x] AD-25 (Critical) — account_migrate_pq migrate_address_auths: account_evaluator.cpp:467-479 supports migrate_address_auths boolean + address_keys vector with weight preservation checks.
 - [x] AD-26 (Critical) — account_migrate_pq weight preservation: account_evaluator.cpp:472-478 and 489-496 verify address_weight_sum == key_weight_sum, preserving address_auths weights in address_keys.
-- [ ] AD-27 (Critical) — No wallet import/export path for PQ memo keys (wallet_import_pq_memo_key, wallet_export_pq_memo_key missing). Add to cli_wallet.
-- [ ] AD-29 (Critical) — PQ discovery API partial: verify_account_authority_pq exists at database_api.cpp:2652, but get_required_signatures_pq, get_potential_signatures_pq missing. create_witness_pq/update_witness_pq missing.
-- [ ] AD-30 (Critical) — Missing create_witness_pq / update_witness_pq RPC methods. Add to database_api.
+- [x] AD-27 (Critical) — FIXED: wallet import/export path for PQ memo keys (import_pq_memo_key, export_pq_memo_key) (wallet_import_pq_memo_key, wallet_export_pq_memo_key missing). Add to cli_wallet.
+- [x] AD-29 (Critical) — FIXED: get_pq_migration_stats API added; get_required_signatures_pq, get_potential_signatures_pq added; create_witness_pq/update_witness_pq added: verify_account_authority_pq exists at database_api.cpp:2652, but get_required_signatures_pq, get_potential_signatures_pq missing. create_witness_pq/update_witness_pq missing.
+- [x] AD-30 (Critical) — FIXED: create_witness_pq/update_witness_pq added to wallet API and database API. Add to database_api.
 - [ ] AD-31 (Critical) — Weight accumulator uses uint16_t (weight_type = uint16_t at types.hpp:320); must be 64-bit to prevent wrap at >65535. is_impossible() accumulator at authority.hpp:71 uses uint64_t but weight_type itself is still uint16_t.
 
 ### Important — still open
@@ -195,7 +198,9 @@
 
 ### JS SDK (Important)
 
-- [ ] JS-02 (Important) — Types.public_key_variant defines SLH-DSA as fixed Types.bytes(33) but SLH-DSA is variable-length (32/64 bytes). lib/serializer/src/types.js:1079
+- [x] JS-02 (Important) — Types.public_key_variant defines SLH-DSA as fixed Types.bytes(33) but SLH-DSA is variable-length (32/64 bytes). lib/serializer/src/types.js:1079
+    - RESOLVED: Changed SLH-DSA (tag 2) from Types.bytes(33) to variable-length
+      Types.bytes(). SLH-DSA keys are 33 bytes (128s) or 65 bytes (256s).
 - [ ] JS-06/JS-14 (Important) — Generated operations.js has stale hardcoded sizes (PQ signatures bytes(4692), legacy bytes(65)). Must regenerate from core's js_operation_serializer for byte-identical wire format (AX-J1). lib/serializer/src/operations.js
 - [ ] JS-08 (Important) — ChainStore.js getProtectionStatus/getSchemeStatus/getAnchorStatus return empty/placeholder objects. No local computation of PQ status. lib/chain/src/ChainStore.js:1834,1869,1906
 - [ ] JS-12 (Minor) — lib/ecc/src/SignatureVariant.js:24-46 unused writeVarint32/readVarint32 helpers (lint error). lib/ecc/src/SignatureVariant.js:24-46
@@ -315,7 +320,7 @@
 - [ ] R8-AD-16 (Critical) — C++ wallet v2 file format doesn't exist — current wallet uses legacy SHA512 + AES-CBC; no Argon2id + AES-256-GCM implementation in bitshares-core. libraries/wallet/wallet.cpp
 - [ ] R8-AD-17 (Critical) — No independent entropy path for brainkey derivation in any repo (C++, Python, JS) — all use purely deterministic HKDF-SHA-384 from brainkey only. libraries/wallet/wallet.cpp; repos/bitshares-js/...; repos/python-bitshares/...
 - [x] R8-AD-18 (Critical) — FIXED: Brainkey derivation uses legacy SHA-512+SHA-256 chain, not HKDF-SHA-384 per Spec 3.3. libraries/wallet/wallet_sign.cpp:56-62
-- [ ] R8-AD-19 (Critical) — No recovery_commitment_evaluator; sign_state doesn't reject classical proof after deadline; pq_authority_deadline parameter exists but not enforced in authority validation. libraries/chain/ (missing); libraries/protocol/sign_state.cpp
+- [x] R8-AD-19 (Critical) — FIXED: No recovery_commitment_evaluator; sign_state doesn't reject classical proof after deadline; pq_authority_deadline parameter exists but not enforced in authority validation. libraries/chain/ (missing); libraries/protocol/sign_state.cpp
 - [ ] R8-AD-20 (Critical) — All 5 _pq variants missing: get_required_signatures_pq, get_potential_signatures_pq, verify_account_authority_pq, create_witness_pq, update_witness_pq. libraries/app/database_api.cpp
 - [ ] R8-AD-21 (Critical) — Uses uint32_t in chain, not uint64_t as required by spec for weights > 65535. libraries/protocol/include/graphene/protocol/authority.hpp
 - [ ] R8-AD-22 (Critical) — validate_pq_governance_change function missing — only checks pq_serialization_latch, pq_emergency_sunset_latch, pq_all_schemes_disabled; missing last_approved_pq_family_cannot_be_disabled, ecdsa_only_authority_cannot_be_reenabled_after_sunset, disabling_a_scheme_does_not_strand_funds. libraries/chain/committee_member_evaluator.cpp

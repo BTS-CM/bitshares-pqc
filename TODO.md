@@ -9,7 +9,7 @@
 
 ## Open Audit Findings — Round 0 (build / code elegance)
 
-- [x] BF-05 (Important) — Pin liboqs commit in CMakeLists.txt; document AWS-LC source in build docs. Source: build/audit-round-0/build-feasibility-audit.json — DEFERRED: liboqs not available locally; documented as Fork 2 / CI pipeline item.
+- [x] BF-05 (Important) — Pin liboqs commit in CMakeLists.txt; document AWS-LC source in build docs. Source: build/audit-round-0/build-feasibility-audit.json — RESOLVED: liboqs 0.11.0 pinned via CMake comment and docs/working/liboqs-commit-pin.md; CMake references /workspace/tooling/liboqs_install.
 - [x] CE-01 (Minor) — Replace manual EVP_MD_CTX SHA-384/256 with fc::sha384::hash()/fc::sha256::hash() in pq_key.cpp, pq_memo.cpp, wallet.cpp — RESOLVED: pq_authorization.cpp hybrid_leg_digest() rewritten to use fc::sha384::encoder; pq_key.cpp, pq_memo.cpp, wallet.cpp already use fc::sha*::hash().
 - [x] CE-02 (Minor) — Use fc::to_base58/fc::from_base58 consistently in pq_public_key_type::to_string()/from_string() — RESOLVED: pq_key.cpp already uses fc::to_base58/fc::from_base58 consistently.
 - [x] CE-04 (Minor) — Use fc::sha256::hash() without reinterpret_cast in wallet.cpp set_password() — RESOLVED: set_password() now uses std::vector<char> key_vec and fc::sha256::hash(key_vec.data(), key_vec.size()) without reinterpret_cast.

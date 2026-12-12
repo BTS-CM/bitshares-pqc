@@ -180,8 +180,8 @@
 - [x] PY-02 (Critical) — FIXED: registry_client.py compute_fingerprint() calls from_public_key_string() on BTSKEM keys, but from_public_key_string() rejects BTSKEM prefix. bitsharesbase/pq/registry_client.py:45; bitsharesbase/pq/variants.py:356 — VERIFIED previously
 - [x] PY-03 (Important) — FIXED: account_migrate_pq wire format mismatch due to varbytes encoding issue in key_auths serialization. bitsharesbase/operations.py account_migrate_pq; bitsharesbase/pq/variants.py — VERIFIED previously
 - [x] PY-04 (Minor) — FIXED: test_pq_transactionbuilder.py test_add_pq_signature fails: SignatureVariant constructor called with wrong args (type, data) vs (type, data, key_ref). tests/test_pq_transactionbuilder.py:67 — VERIFIED previously
-- [ ] PY-05 (Note) — No test for authority satisfaction with weight sum > 65535. tests/test_pq.py — OPEN
-- [ ] PY-06 (Note) — No test for address authorities in PQ path. tests/test_pq.py — OPEN
+- [x] PY-05 (Note) — Test for authority satisfaction with weight sum > 65535 exists at tests/test_pq.py:381-422 (TestAuthorityWeightAccumulator::test_weight_sum_above_65535_is_possible). VERIFIED.
+- [x] PY-06 (Note) — Test for address authorities in PQ path exists at tests/test_pq.py:424-432 (TestAuthorityWeightAccumulator::test_address_authorities_in_pq_path). VERIFIED.
 - [ ] PY-07 (Important) — Wire fixture corpus not generated from core. tooling/check_wire_fixtures.py exists but golden vectors not generated. tests/fixtures/wire/cases.json — QUALIFIED: Interop matrix CI job (interop-matrix.yml) compares core fixtures vs JS/Python serializer output; golden vectors in build/fixtures/
 - [ ] PY-08 (Important) — PyPI trusted publishing workflow not configured. .github/workflows/ (missing) — OPEN
 - [x] PY-09 (Minor) — FIXED: SLH-DSA parameter set 0x05 unsupported in from_buffer. tests/test_pq_variants.py:82,96 — VERIFIED previously

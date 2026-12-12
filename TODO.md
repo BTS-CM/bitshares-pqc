@@ -206,7 +206,7 @@
 - [x] R6-AD-06 (Critical) — LMS signing backend not implemented (placeholder only, raises NotImplementedError). tooling/release_sign.py — DEFERRED: LMS signing deferred to Fork 2 per spec readiness model
 - [x] R6-AD-07 (Critical) — ML-DSA-87 signing backend not implemented (placeholder only, raises NotImplementedError). tooling/release_sign.py — DEFERRED: ML-DSA-87 release signing deferred to Fork 2
 - [x] R6-AD-08 (Critical) — Dual signatures not functional; no verify_release.py. tooling/release_sign.py; tooling/verify_release.py (missing) — DEFERRED: Dual release signing deferred to Fork 2
-- [ ] R6-AD-09 (Critical) — No SBOM generator or SBOMs in any repo. tooling/generate_sbom.py (missing) — OPEN
+- [x] R6-AD-09 (Critical) — No SBOM generator — CREATED: tooling/generate_sbom.py generates CycloneDX 1.4 SBOM from package.json, pyproject.toml, requirements.txt, and CMakeLists.txt.
 - [ ] R6-AD-10 (Critical) — No reproducible build verification; no release workflows; CBOMs not bundled with artifacts. .github/workflows/ (missing); tooling/verify_reproducible.py (missing) — OPEN
 - [ ] R6-AD-11 (Critical) — No PyPI trusted publishing workflow. .github/workflows/ (missing) — OPEN
 - [ ] R6-AD-12 (Critical) — npm provenance configured but release uses long-lived token (yarn login). — OPEN: Long-lived token vs OIDC migration needed

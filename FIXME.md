@@ -1973,3 +1973,18 @@ The formal model in `formal/pq_authority/` treats key presence as
 "PQ present" while contributing no weight. Configs use positive weights, so
 the two definitions coincide. If a chain authority can carry a zero-weight key,
 add a config with an explicit key-count field and align the classifier.
+
+## FIXME-ses-20261212-20261212-230812 — Pin release-signing dependencies and HSM key state
+
+**Session:** ses-20261212
+**Created:** 2026-12-12
+**Severity:** Important
+
+`tooling/release_sign.py` has LMS and ML-DSA-87 code paths, but neither
+`pyhsslms` nor `liboqs-python` is installed in this environment. The tool
+therefore emits signed placeholders instead of real signatures. LMS one-time
+key state persists to a sidecar JSON file, not an HSM.
+
+Resolution: pin both packages in `REQUIREMENTS.md`, add a known-answer test
+that signs a fixed artifact and verifies both legs, and decide whether the
+LMS state file is acceptable for release signing or must move to an HSM.

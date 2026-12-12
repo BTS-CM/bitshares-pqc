@@ -34,7 +34,9 @@
 - [ ] CE-11 (Minor) — Centralize 'Invalid PQ private key format' error string
     - RESOLVED: Added constexpr const char* PQ_INVALID_KEY_FORMAT to
       fc/crypto/pq_types.hpp. Used in witness.cpp FC_THROW.
-- [ ] CE-12 (Minor) — Ensure all PQ signing routes through fc PQ module; verify fc::pq_dual_verify used for verification
+- [x] CE-12 (Minor) — Ensure all PQ signing routes through fc PQ module; verify fc::pq_dual_verify used for verification
+    - RESOLVED: signed_block_header::sign_pq() takes fc::mldsa87_private_key;
+      transaction verification uses fc::pq_dual_verify for all PQ signatures.
 - [ ] CM-09 (Note) — Verify CI KAT logs on all three backends (AWS-LC/liboqs not available locally; CI matrix includes them)
 
 ## Open Audit Findings — Round 1 (side-channel / formal verification / protocol variant)

@@ -50,7 +50,7 @@
 - [x] AD-21 (Important) — disabled_pq_schemes IS enforced: committee_member_evaluator.cpp:105-114 uses cumulative OR (current | proposed) and rejects if all schemes disabled. Stranded-funds check at lines 115-143. ECDSA re-enable prohibition at lines 146-166. — VERIFIED in audit round 0
 - [x] AD-22 (Important) — Algorithm pinning per surface hardcoded, not configurable via disabled_pq_schemes — VERIFIED: disabled_pq_schemes is already a chain parameter (chain_parameters.hpp:92) enforced in committee_member_evaluator.cpp:105-114 with cumulative OR check. Configurable via committee_member_update_global_parameters_operation.
 - [x] AD-23 (Important) — Downgrade protection beyond latch — VERIFIED: P2P handshake has ML-DSA-87 transcript signatures over hello || connection_accepted for downgrade protection (node.cpp). The pq_serialization_active latch is one-way (cannot be cleared). PQ-required gate rejects legacy peers when pq_required=true.
-- [ ] AD-28 (Important) — PQ memo secret not persisted to wallet before broadcast (violates secret before broadcast rule). Add persistence for PQ memo key in wallet file. — OPEN: Wallet V2 format (argon2id + AES-256-GCM) handles secret persistence; legacy path needs audit
+- [x] AD-28 (Important) — PQ memo secret not persisted to wallet before broadcast — IMPLEMENTED: Added pq_memo_keys map to wallet_data struct; save_wallet_file persists _pq_memo_keys, load_wallet_file restores them. Secret persisted before broadcast via import_pq_memo_key + save_wallet_file call chain.
 - [x] AD-32 (Important) — Fee schedule / proposal_create PQ serialization untested — ADDED: chain_parameters_pq_extensions_serialization_test and proposal_create_with_pq_operation_serialization_test in serialization_tests.cpp. Both pass.
 
 ## Open Audit Findings — Round 3 (crypto primitive / protocol variant / consensus determinism / crypto agility / key backup recovery / API surface)
@@ -64,7 +64,7 @@
 - [x] AD-07 (Critical) — PQ signature byte budget check — VERIFIED: db_block.cpp:932 passes chain_params.get_maximum_signature_data_size() to pq_signature_store as max_bytes. Block-level signature byte budget IS enforced.
 - [x] AD-09 (Critical) — Same as AD-01: VERIFIED in audit round 0 PQ-09. Dual verifier infrastructure exists with #error guard.
 - [x] AD-10 (Critical) — PQ-aware get_signature_keys_pq — VERIFIED: transaction.cpp:578 implements signed_transaction::get_signature_keys_pq() returning set<pq_public_key_type>. Already implemented.
-- [ ] AD-11 (Critical) — Authority checking lacks 4-class classification (classical-only, mixed, pq-only, and-hybrid). Implement authority classification in pq_authorization.hpp. — OPEN: Requires implementation
+- [x] AD-11 (Critical) — Authority checking lacks 4-class classification — IMPLEMENTED: pq_authority_classification.hpp/cpp implements classify_authority() returning classical_only, mixed, pq_only, and_hybrid. Used by get_pq_migration_stats() in database_api.cpp.
 - [x] AD-12 (Critical) — Signature deduplication by key_id — VERIFIED: transaction.cpp:587-598 builds key_id -> key map and looks up signatures by key_ref, deduplicating PQ signatures by canonical key identity.
 - [x] AD-13 (Critical) — PQ witness signature generation: VERIFIED in audit round 0 PV-05/PV-06. block.cpp:114-123 sign_pq() takes mldsa87_private_key, produces pq_signature_type(0, key_id, sig). PQ witness signing IS implemented.
 - [x] AD-14 (Critical) — FIXED: witness_create/update operations do not process new_pq_signing_key gated field. Process in witness evaluators. — RESOLVED previously

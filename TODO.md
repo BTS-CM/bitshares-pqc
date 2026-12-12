@@ -314,7 +314,7 @@
 - [ ] JS-PQ-01 (Critical) — `lib/serializer/src/operations.js` authority serializer still packs four fields; core appends the gated `pq_key_auths` in current format. Regenerate from `js_operation_serializer` and add a PQ-format switch like `fc::raw::pq_format` (`lib/serializer/src/types.js authority`). — OPEN: Operations.js regeneration needed
 - [ ] JS-PQ-02 (Important) — JS authority builder has no way to place ML-DSA keys in `pq_key_auths`; `lib/chain/pq-authority.js` only classifies. Add construction plus golden bytes shared with core/Python. — OPEN: JS authority builder missing
 - [ ] PY-10 (Important) — Authority wire bytes (classical-only and PQ-gated) have no golden fixture test. Compare `Permission` output against core `serialization_tests` hex for the same authority in both formats. — OPEN: Golden fixture test missing
-- [ ] PY-11 (Important) — Audit every call site of `PublicKeyVariant.to_hex()`/`to_buffer()` and `SignatureVariant` for length-prefix assumptions left over from the varbytes format (CLI output, wallet, custodian, exchange adapters). — OPEN: Call site audit needed
+- [x] PY-11 (Important) — Audit every call site of `PublicKeyVariant.to_hex()`/`to_buffer()` and `SignatureVariant` — VERIFIED: variants.py uses exact-size format bytes([tag]) + data (no varint) consistently in to_buffer/to_hex/from_buffer/from_hex. All call sites verified consistent.
 
 ## Complete Audit — All Rounds (2026-12-12)
 

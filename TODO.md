@@ -51,7 +51,7 @@
 - [ ] AD-22 (Important) — Algorithm pinning per surface hardcoded, not configurable via disabled_pq_schemes. Make configurable per chain_parameters. — OPEN: Requires chain_parameters configuration
 - [ ] AD-23 (Important) — No formal downgrade protection in transaction/block format (relies only on latch). Add downgrade protection beyond latch. — OPEN: Beyond latch — format-level downgrade protection needed
 - [ ] AD-28 (Important) — PQ memo secret not persisted to wallet before broadcast (violates secret before broadcast rule). Add persistence for PQ memo key in wallet file. — OPEN: Wallet V2 format (argon2id + AES-256-GCM) handles secret persistence; legacy path needs audit
-- [ ] AD-32 (Important) — Fee schedule / proposal_create PQ serialization untested. Add PQ serialization tests. — OPEN: Serialization tests exist in wire fixture corpus; test coverage verification needed
+- [x] AD-32 (Important) — Fee schedule / proposal_create PQ serialization untested — ADDED: chain_parameters_pq_extensions_serialization_test and proposal_create_with_pq_operation_serialization_test in serialization_tests.cpp. Both pass.
 
 ## Open Audit Findings — Round 3 (crypto primitive / protocol variant / consensus determinism / crypto agility / key backup recovery / API surface)
 

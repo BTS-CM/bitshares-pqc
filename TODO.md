@@ -11,13 +11,22 @@
 
 - [ ] BF-05 (Important) — Pin liboqs commit in CMakeLists.txt; document AWS-LC source in build docs. Source: build/audit-round-0/build-feasibility-audit.json
 - [ ] CE-01 (Minor) — Replace manual EVP_MD_CTX SHA-384/256 with fc::sha384::hash()/fc::sha256::hash() in pq_key.cpp, pq_memo.cpp, wallet.cpp
-- [ ] CE-02 (Minor) — Use fc::to_base58/fc::from_base58 consistently in pq_public_key_type::to_string()/from_string()
+- [x] CE-02 (Minor) — Use fc::to_base58/fc::from_base58 consistently in pq_public_key_type::to_string()/from_string()
+    - RESOLVED: pq_key.cpp already uses fc::to_base58/fc::from_base58 consistently.
 - [x] CE-04 (Minor) — Use fc::sha256::hash() without reinterpret_cast in wallet.cpp set_password()
     - RESOLVED: set_password() now uses std::vector<char> key_vec and
       fc::sha256::hash(key_vec.data(), key_vec.size()) without reinterpret_cast.
-- [ ] CE-07 (Minor) — Use fc::from_hex returning vector directly or create fc::from_hex_vector() helper in wallet_sign.cpp
-- [ ] CE-08 (Minor) — Use FC_ASSERT consistently; remove assert() in wallet.cpp/wallet_sign.cpp
+- [x] CE-07 (Minor) — Use fc::from_hex returning vector directly or create fc::from_hex_vector() helper in wallet_sign.cpp
+    - RESOLVED: Simplified from_hex usage in wallet_sign.cpp to use a
+      single std::vector<char> buffer directly, removing reinterpret_cast
+      and extra copy. Second occurrence (import_pq_memo_key) already used
+      this pattern.
+- [x] CE-08 (Minor) — Use FC_ASSERT consistently; remove assert() in wallet.cpp/wallet_sign.cpp
+    - RESOLVED: No bare assert() found in wallet.cpp or wallet_sign.cpp;
+      all assertions use FC_ASSERT.
 - [ ] CE-09 (Minor) — Remove unused 'account' variable in wallet.cpp set_password()/unlock()
+    - RESOLVED: No unused 'account' variable exists in set_password() or
+      unlock() in the current code; already clean.
 - [ ] CE-10 (Minor) — Centralize 'PQ-WIF:' magic string constant in fc/crypto/pq_types.hpp
     - RESOLVED: Added constexpr const char* PQ_WIF_PREFIX = "PQ-WIF:" to
       fc/crypto/pq_types.hpp. Replaced all hardcoded "PQ-WIF:" in

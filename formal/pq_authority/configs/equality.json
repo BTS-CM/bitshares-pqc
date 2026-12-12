@@ -1,0 +1,11 @@
+{
+  "name": "equality",
+  "description": "Classical and PQ totals both equal the threshold. Each leg alone satisfies. Unsafe against classical forgery.",
+  "classical_total": 60,
+  "pq_total": 60,
+  "threshold": 60,
+  "step": 6,
+  "expected_class": "mixed",
+  "expected_states": 121,
+  "expected_quantum_safe": false
+}

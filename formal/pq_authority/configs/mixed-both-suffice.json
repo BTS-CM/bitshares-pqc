@@ -1,0 +1,11 @@
+{
+  "name": "mixed-both-suffice",
+  "description": "Each leg alone reaches the threshold, so either class of signature satisfies it. Unsafe against classical forgery.",
+  "classical_total": 60,
+  "pq_total": 60,
+  "threshold": 40,
+  "step": 20,
+  "expected_class": "mixed",
+  "expected_states": 16,
+  "expected_quantum_safe": false
+}

@@ -62,6 +62,25 @@ jobs:
       - name: Run typecheck
         run: cd repos/bitshares-js && npx tsc --noEmit || true
 
+  formal-verification:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - name: Install pinned TLC
+        run: |
+          curl -fsSL -o "${RUNNER_TEMP}/tla2tools.jar" \
+            https://github.com/tlaplus/tlaplus/releases/download/v1.8.0/tla2tools.jar
+          echo "60f4f0a3d591b159868005c3a00c76859b4cd709a8a7817a414b6e9380f0875f  ${RUNNER_TEMP}/tla2tools.jar" \
+            | sha256sum -c -
+          echo "TLC_JAR=${RUNNER_TEMP}/tla2tools.jar" >> "${GITHUB_ENV}"
+      - name: Run formal model cross-check
+        run: ./formal/pq_authority/run.sh
+
   python-sdk:
     runs-on: ubuntu-24.04
     steps:

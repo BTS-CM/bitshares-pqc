@@ -1,101 +1,96 @@
---------------------------- MODULE PQAuthority -------------------------
+------------------------------------------------------------------------------
+-- BTS-PQ-1 Task 0.5 / R18: PQ authority satisfaction model (TLA+)
+--
+-- State:
+--   classical_weight  total classical (secp256k1) weight in the authority
+--   pq_weight         total PQ weight in the authority
+--   threshold         weight required to satisfy the authority
+--   used_classical    classical weight collected by the signature set
+--   used_pq           PQ weight collected by the signature set
+--
+-- Transitions add one classical signature, one PQ signature, or one hybrid
+-- signature that advances both legs. A leg advances by Step and caps at its
+-- total, so a configuration with total W and step s reaches the values
+-- 0, s, 2s, ..., W.
+--
+-- The three total/threshold variables are constants. They are kept as state
+-- variables because the audit skill fixes the five-part state shape.
+--
+-- Invariants:
+--   NoClassicalOnlySpend  audit-skill property for authorities where neither
+--                         leg alone reaches the threshold
+--   QuantumSafe           a classical-forging quantum adversary that controls
+--                         no PQ key cannot satisfy a safe authority
+--   Classification        the mirrored four-class classifier matches the
+--                         class recorded in the configuration file
+--   SafetyLabel           the configuration's quantum-safety flag matches the
+--                         model's own safety criterion
+------------------------------------------------------------------------------
+---------------------------- MODULE PQAuthority ------------------------------
+EXTENDS Naturals, TLC
 
-EXTENDS Naturals, TLC, Sequences
-
-(*******************************************************************
- * BTS-PQ-1 Task 0.5: PQ Authority Satisfaction Model (TLA+)
- *
- * Models authority satisfaction as a state transition system:
- *
- * State variables:
- *   classical_weight - total classical key weight in the authority
- *   pq_weight        - total PQ key weight in the authority
- *   threshold        - weight required to satisfy the authority
- *   used_classical   - classical weight already used
- *   used_pq          - PQ weight already used
- *
- * Transitions:
- *   AddClassicalSig  - add a classical signature
- *   AddPqSig         - add a PQ signature
- *   AddHybridSig     - add a hybrid signature (both legs)
- *
- * Property: NoClassicalOnlySpend
- *   When threshold > classical_weight AND threshold > pq_weight,
- *   no classical-only or PQ-only path reaches threshold.
- *******************************************************************)
+CONSTANTS ClassicalTotal, PqTotal, Threshold, Step,
+          ExpectedClass, ExpectedQuantumSafe
 
 VARIABLES classical_weight, pq_weight, threshold, used_classical, used_pq
 
-(*******************************************************************
- * Initial state: no signatures used yet
- *******************************************************************)
+Min(a, b) == IF a < b THEN a ELSE b
 
-Init == 
-    /\ classical_weight = 60
-    /\ pq_weight = 60
-    /\ threshold = 100
+Init ==
+    /\ classical_weight = ClassicalTotal
+    /\ pq_weight = PqTotal
+    /\ threshold = Threshold
     /\ used_classical = 0
     /\ used_pq = 0
 
-(*******************************************************************
- * Transition: add a classical signature
- *******************************************************************)
-
-AddClassicalSig == 
+AddClassicalSig ==
     /\ used_classical < classical_weight
-    /\ used_classical' = Min(used_classical + 20, classical_weight)
+    /\ used_classical' = Min(used_classical + Step, classical_weight)
     /\ used_pq' = used_pq
     /\ UNCHANGED <<classical_weight, pq_weight, threshold>>
 
-(*******************************************************************
- * Transition: add a PQ signature
- *******************************************************************)
-
-AddPqSig == 
+AddPqSig ==
     /\ used_pq < pq_weight
-    /\ used_pq' = Min(used_pq + 20, pq_weight)
+    /\ used_pq' = Min(used_pq + Step, pq_weight)
     /\ used_classical' = used_classical
     /\ UNCHANGED <<classical_weight, pq_weight, threshold>>
 
-(*******************************************************************
- * Transition: add a hybrid signature (both legs)
- *******************************************************************)
-
-AddHybridSig == 
+AddHybridSig ==
     /\ used_classical < classical_weight
     /\ used_pq < pq_weight
-    /\ used_classical' = Min(used_classical + 20, classical_weight)
-    /\ used_pq' = Min(used_pq + 20, pq_weight)
+    /\ used_classical' = Min(used_classical + Step, classical_weight)
+    /\ used_pq' = Min(used_pq + Step, pq_weight)
     /\ UNCHANGED <<classical_weight, pq_weight, threshold>>
 
-(*******************************************************************
- * Next-state relation: any of the three transitions
- *******************************************************************)
+Next == AddClassicalSig \/ AddPqSig \/ AddHybridSig
 
-Next == 
-    \/ AddClassicalSig
-    \/ AddPqSig
-    \/ AddHybridSig
+HasClassical == ClassicalTotal > 0
+HasPq == PqTotal > 0
 
-(*******************************************************************
- * Invariant: NoClassicalOnlySpend
- * 
- * When threshold > classical_weight AND threshold > pq_weight,
- * no classical-only or PQ-only path reaches threshold.
- *******************************************************************)
+\* Mirrors graphene::chain::classify_authority for positive-weight keys.
+Classify ==
+    IF HasClassical /\ HasPq THEN
+        IF ClassicalTotal >= Threshold /\ PqTotal >= Threshold THEN "mixed"
+        ELSE IF ClassicalTotal < Threshold /\ PqTotal < Threshold
+                /\ ClassicalTotal + PqTotal >= Threshold THEN "and_hybrid"
+        ELSE "mixed"
+    ELSE IF HasPq /\ ~HasClassical THEN "pq_only"
+    ELSE IF HasClassical /\ ~HasPq THEN "classical_only"
+    ELSE "classical_only"
 
-NoClassicalOnlySpend == 
-    /\ threshold > classical_weight
-    /\ threshold > pq_weight
-    /\ ~(used_classical >= threshold /\ used_pq = 0)
-    /\ ~(used_pq >= threshold /\ used_classical = 0)
+NoClassicalOnlySpend ==
+    \/ ~(threshold > classical_weight /\ threshold > pq_weight)
+    \/ /\ ~(used_classical >= threshold /\ used_pq = 0)
+       /\ ~(used_pq >= threshold /\ used_classical = 0)
 
-(*******************************************************************
- * Temporal property: NoClassicalOnlySpend always holds
- *******************************************************************)
+QuantumSafe ==
+    (ClassicalTotal < Threshold) =>
+        ~(used_classical >= Threshold /\ used_pq = 0)
 
-Spec == Init /\ [][Next]_<<classical_weight, pq_weight, threshold, used_classical, used_pq>>
+Classification == Classify = ExpectedClass
 
-Inv == []NoClassicalOnlySpend
+SafetyLabel == (ClassicalTotal < Threshold) = ExpectedQuantumSafe
+
+Inv == NoClassicalOnlySpend /\ QuantumSafe /\ Classification /\ SafetyLabel
 
 =============================================================================

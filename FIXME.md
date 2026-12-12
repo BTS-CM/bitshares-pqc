@@ -1959,3 +1959,17 @@ stub enough of `graphenebase.base58` and `graphenebase.types` to run
 Resolution: restore `graphenelib` availability in the build image (pin the wheel
 in `REQUIREMENTS.md`), then run:
 `PYTHONPATH=. python3 -m pytest tests/test_pq*.py -q`.
+
+## FIXME-ses-20261212-20261212-230614 — Zero-weight keys in the formal authority model
+
+**Session:** ses-20261212
+**Created:** 2026-12-12
+**Severity:** Note
+
+The formal model in `formal/pq_authority/` treats key presence as
+`total_weight > 0`. The C++ classifier in
+`libraries/chain/pq_authority_classification.cpp` treats presence as
+`!key_auths.empty()`, so a zero-weight key makes the authority "classical" or
+"PQ present" while contributing no weight. Configs use positive weights, so
+the two definitions coincide. If a chain authority can carry a zero-weight key,
+add a config with an explicit key-count field and align the classifier.

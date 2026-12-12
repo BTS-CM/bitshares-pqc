@@ -1,0 +1,11 @@
+{
+  "name": "and-hybrid-boundary",
+  "description": "Exact boundary: classical plus PQ equals the threshold. Both legs are below the threshold individually.",
+  "classical_total": 2,
+  "pq_total": 2,
+  "threshold": 3,
+  "step": 1,
+  "expected_class": "and_hybrid",
+  "expected_states": 9,
+  "expected_quantum_safe": true
+}

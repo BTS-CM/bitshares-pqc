@@ -1,0 +1,11 @@
+{
+  "name": "classical-only",
+  "description": "Only classical keys. The classical total alone satisfies the threshold, so a classical-forging quantum adversary can spend.",
+  "classical_total": 60,
+  "pq_total": 0,
+  "threshold": 40,
+  "step": 20,
+  "expected_class": "classical_only",
+  "expected_states": 4,
+  "expected_quantum_safe": false
+}

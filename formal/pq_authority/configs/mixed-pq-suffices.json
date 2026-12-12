@@ -1,0 +1,11 @@
+{
+  "name": "mixed-pq-suffices",
+  "description": "PQ total reaches the threshold, classical side does not. The fallback mixed class. Safe against classical forgery because the classical total is below the threshold.",
+  "classical_total": 10,
+  "pq_total": 60,
+  "threshold": 40,
+  "step": 20,
+  "expected_class": "mixed",
+  "expected_states": 8,
+  "expected_quantum_safe": true
+}

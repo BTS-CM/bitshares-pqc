@@ -1,0 +1,11 @@
+{
+  "name": "pq-only-unsatisfiable",
+  "description": "Only PQ keys, total below the threshold. Cannot be satisfied, but no classical key exists to forge.",
+  "classical_total": 0,
+  "pq_total": 10,
+  "threshold": 40,
+  "step": 20,
+  "expected_class": "pq_only",
+  "expected_states": 2,
+  "expected_quantum_safe": true
+}

@@ -1,0 +1,11 @@
+{
+  "name": "pq-only",
+  "description": "Only PQ keys. No classical key exists to forge, and the PQ total alone satisfies the threshold.",
+  "classical_total": 0,
+  "pq_total": 60,
+  "threshold": 40,
+  "step": 20,
+  "expected_class": "pq_only",
+  "expected_states": 4,
+  "expected_quantum_safe": true
+}

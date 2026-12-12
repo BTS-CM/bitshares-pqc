@@ -1,135 +1,268 @@
 #!/usr/bin/env python3
-"""BTS-PQ-1 Task 0.5: PQ Authority Satisfaction Model (Python BFS).
+"""BTS-PQ-1 Task 0.5 / R18: PQ authority satisfaction model (Python BFS).
 
-Models authority satisfaction as a state exploration problem:
+This model is independent of the TLA+ specification in PQAuthority.tla.
+Both enumerate the same state space, transition by transition, so their
+distinct-state counts must agree. run.sh treats a disagreement as a
+failure.
 
-State: (classical_weight, pq_weight, threshold, used_classical, used_pq)
-- classical_weight: total classical key weight in the authority
-- pq_weight: total PQ key weight in the authority
-- threshold: weight required to satisfy the authority
-- used_classical: classical weight already used in the current signature set
-- used_pq: PQ weight already used in the current signature set
+State: (used_classical, used_pq), the weight each signature leg has
+collected. The authority totals and the threshold are configuration
+constants.
 
 Transitions:
-- Add classical signature: used_classical += classical_weight_of_sig
-- Add PQ signature: used_pq += pq_weight_of_sig
-- Add hybrid signature: used_classical += classical_weight AND used_pq += pq_weight
+- add a classical signature: used_classical grows by Step, capped at the
+  classical total.
+- add a PQ signature: used_pq grows by Step, capped at the PQ total.
+- add a hybrid signature: both legs advance together.
 
-Property: NoClassicalOnlySpend
-When threshold > classical_weight AND threshold > pq_weight, no classical-only
-or PQ-only path reaches threshold. A hybrid signature (both legs) is required.
+A leg with total W and step s reaches 0, s, 2s, ..., W, with the last
+value capped at W when s does not divide W. The reachable set is the
+Cartesian product of the two legs, so the count is
+values(W, s) = floor(W / s) + 1 + (1 if W % s else 0).
 """
 
+from __future__ import annotations
+
+import argparse
+import json
+import sys
 from collections import deque
-from typing import Set, Tuple
+from pathlib import Path
+from typing import Dict, Iterable, List, Set, Tuple
+
+State = Tuple[int, int]
+
+HERE = Path(__file__).resolve().parent
+CONFIG_DIR = HERE / "configs"
 
 
-def bfs_authority_states(
-    classical_weight: int,
-    pq_weight: int,
-    threshold: int,
-    max_classical_sigs: int = 10,
-    max_pq_sigs: int = 10,
-) -> Set[Tuple[int, int, int, int, int]]:
-    """BFS over authority satisfaction states.
+def reachable_states(classical_total: int, pq_total: int, step: int) -> Set[State]:
+    """Return every reachable (used_classical, used_pq) pair."""
+    if step <= 0:
+        raise ValueError("Step must be positive")
+    if classical_total < 0 or pq_total < 0:
+        raise ValueError("Totals must be non-negative")
 
-    Returns the set of all distinct reachable states.
-    """
-    # State: (used_classical, used_pq, classical_sigs_used, pq_sigs_used)
-    start = (0, 0, 0, 0)
-    visited: Set[Tuple[int, int, int, int]] = set()
-    queue = deque([start])
+    start: State = (0, 0)
+    seen: Set[State] = {start}
+    queue: deque[State] = deque([start])
 
     while queue:
-        state = queue.popleft()
-        if state in visited:
-            continue
-        visited.add(state)
+        used_c, used_p = queue.popleft()
 
-        used_c, used_p, cs_used, pq_used = state
+        if used_c < classical_total:
+            nxt = (min(used_c + step, classical_total), used_p)
+            if nxt not in seen:
+                seen.add(nxt)
+                queue.append(nxt)
 
-        # Add classical signature (if we haven't used all classical sig weight)
-        if cs_used < max_classical_sigs and used_c < classical_weight:
-            new_used_c = min(used_c + classical_weight // max_classical_sigs, classical_weight)
-            new_state = (new_used_c, used_p, cs_used + 1, pq_used)
-            if new_state not in visited:
-                queue.append(new_state)
+        if used_p < pq_total:
+            nxt = (used_c, min(used_p + step, pq_total))
+            if nxt not in seen:
+                seen.add(nxt)
+                queue.append(nxt)
 
-        # Add PQ signature
-        if pq_used < max_pq_sigs and used_p < pq_weight:
-            new_used_p = min(used_p + pq_weight // max_pq_sigs, pq_weight)
-            new_state = (used_c, new_used_p, cs_used, pq_used + 1)
-            if new_state not in visited:
-                queue.append(new_state)
+        if used_c < classical_total and used_p < pq_total:
+            nxt = (
+                min(used_c + step, classical_total),
+                min(used_p + step, pq_total),
+            )
+            if nxt not in seen:
+                seen.add(nxt)
+                queue.append(nxt)
 
-        # Add hybrid signature (both legs)
-        if cs_used < max_classical_sigs and pq_used < max_pq_sigs:
-            new_used_c = min(used_c + classical_weight // max_classical_sigs, classical_weight)
-            new_used_p = min(used_p + pq_weight // max_pq_sigs, pq_weight)
-            new_state = (new_used_c, new_used_p, cs_used + 1, pq_used + 1)
-            if new_state not in visited:
-                queue.append(new_state)
-
-    return visited
+    return seen
 
 
-def check_no_classical_only_spend(
-    classical_weight: int,
-    pq_weight: int,
-    threshold: int,
-    max_classical_sigs: int = 10,
-    max_pq_sigs: int = 10,
+def values_reached(total: int, step: int) -> int:
+    """Count the values one leg reaches, matching reachable_states."""
+    if total <= 0:
+        return 1  # only 0
+    return total // step + 1 + (1 if total % step else 0)
+
+
+def classification(classical_total: int, pq_total: int, threshold: int) -> str:
+    """Mirror graphene::chain::classify_authority for positive-weight keys."""
+    has_classical = classical_total > 0
+    has_pq = pq_total > 0
+
+    if has_classical and has_pq:
+        if classical_total >= threshold and pq_total >= threshold:
+            return "mixed"
+        if (
+            classical_total < threshold
+            and pq_total < threshold
+            and classical_total + pq_total >= threshold
+        ):
+            return "and_hybrid"
+        return "mixed"
+    if has_pq and not has_classical:
+        return "pq_only"
+    # Only classical, or empty.
+    return "classical_only"
+
+
+def no_classical_only_spend(
+    states: Iterable[State], classical_total: int, pq_total: int, threshold: int
 ) -> bool:
-    """Check the NoClassicalOnlySpend invariant.
+    """Audit-skill invariant.
 
-    When threshold > classical_weight AND threshold > pq_weight, no
-    classical-only or PQ-only path should reach threshold. A hybrid
-    signature (both legs) is required.
-
-    Returns True if the invariant holds, False otherwise.
+    When threshold > classical_total and threshold > pq_total, no reachable
+    state may satisfy the authority with only one leg.
     """
-    if threshold <= classical_weight or threshold <= pq_weight:
-        # Not applicable: classical or PQ alone can reach threshold
+    if not (threshold > classical_total and threshold > pq_total):
         return True
-
-    visited = bfs_authority_states(
-        classical_weight, pq_weight, threshold,
-        max_classical_sigs, max_pq_sigs,
-    )
-
-    # Check: no state where only classical or only PQ reaches threshold
-    for used_c, used_p, cs_used, pq_used in visited:
-        classical_only = used_c >= threshold and used_p == 0
-        pq_only = used_p >= threshold and used_c == 0
-        if classical_only or pq_only:
+    for used_c, used_p in states:
+        if used_c >= threshold and used_p == 0:
             return False
-
+        if used_p >= threshold and used_c == 0:
+            return False
     return True
 
 
-def count_distinct_states(
-    classical_weight: int,
-    pq_weight: int,
-    threshold: int,
-    max_classical_sigs: int = 10,
-    max_pq_sigs: int = 10,
-) -> int:
-    """Count the number of distinct states reachable from the initial state."""
-    return len(bfs_authority_states(
-        classical_weight, pq_weight, threshold,
-        max_classical_sigs, max_pq_sigs,
-    ))
+def quantum_safe(states: Iterable[State], classical_total: int, threshold: int) -> bool:
+    """Can a classical-forging adversary that controls no PQ key spend?
+
+    The adversary can produce every classical signature, so it contributes at
+    most classical_total. It contributes 0 PQ weight. The authority is safe
+    exactly when no reachable state with used_pq == 0 reaches the threshold.
+    """
+    if classical_total >= threshold:
+        return False
+    for used_c, used_p in states:
+        if used_p == 0 and used_c >= threshold:
+            return False
+    return True
+
+
+def load_config(path: Path) -> Dict:
+    with path.open() as handle:
+        return json.load(handle)
+
+
+def evaluate(config: Dict) -> Dict:
+    classical_total = int(config["classical_total"])
+    pq_total = int(config["pq_total"])
+    threshold = int(config["threshold"])
+    step = int(config["step"])
+
+    states = reachable_states(classical_total, pq_total, step)
+    cls = classification(classical_total, pq_total, threshold)
+    is_quantum_safe = quantum_safe(states, classical_total, threshold)
+    invariant_holds = no_classical_only_spend(
+        states, classical_total, pq_total, threshold
+    )
+
+    expected_states = int(config["expected_states"])
+    expected_class = config["expected_class"]
+    expected_safe = bool(config["expected_quantum_safe"])
+
+    checks = {
+        "states_ok": len(states) == expected_states,
+        "class_ok": cls == expected_class,
+        "quantum_safe_ok": is_quantum_safe == expected_safe,
+        "invariant_ok": invariant_holds,
+    }
+
+    return {
+        "name": config.get("name", ""),
+        "states": len(states),
+        "class": cls,
+        "quantum_safe": is_quantum_safe,
+        "no_classical_only_spend": invariant_holds,
+        "expected": {
+            "states": expected_states,
+            "class": expected_class,
+            "quantum_safe": expected_safe,
+        },
+        "checks": checks,
+        "matches_expected": all(checks.values()),
+    }
+
+
+def emit_tla_config(config: Dict, path: Path) -> None:
+    """Write the TLC configuration file for one JSON configuration."""
+    lines = [
+        "CONSTANT",
+        f"    ClassicalTotal = {int(config['classical_total'])}",
+        f"    PqTotal = {int(config['pq_total'])}",
+        f"    Threshold = {int(config['threshold'])}",
+        f"    Step = {int(config['step'])}",
+        f'    ExpectedClass = "{config["expected_class"]}"',
+        "    ExpectedQuantumSafe = "
+        + ("TRUE" if config["expected_quantum_safe"] else "FALSE"),
+        "INIT Init",
+        "NEXT Next",
+        "INVARIANT Inv",
+        "",
+    ]
+    path.write_text("\n".join(lines))
+
+
+def iter_config_files() -> List[Path]:
+    files = sorted(CONFIG_DIR.glob("*.json"))
+    if not files:
+        raise SystemExit(f"No configuration files found in {CONFIG_DIR}")
+    return files
+
+
+def cmd_single(path: Path, emit_cfg: Path | None) -> int:
+    config = load_config(path)
+    result = evaluate(config)
+    if emit_cfg is not None:
+        emit_tla_config(config, emit_cfg)
+    print(json.dumps(result, sort_keys=True))
+    return 0 if result["matches_expected"] else 1
+
+
+def cmd_all() -> int:
+    failures = 0
+    for path in iter_config_files():
+        result = evaluate(load_config(path))
+        if not result["matches_expected"]:
+            failures += 1
+        print(json.dumps(result, sort_keys=True))
+    return 0 if failures == 0 else 1
+
+
+def cmd_default() -> int:
+    path = CONFIG_DIR / "and-hybrid-original.json"
+    if not path.exists():
+        raise SystemExit(f"Missing default configuration: {path}")
+    result = evaluate(load_config(path))
+    print(f"Distinct states: {result['states']}")
+    print(f"Class: {result['class']}")
+    print(
+        "NoClassicalOnlySpend holds: "
+        f"{result['no_classical_only_spend']}"
+    )
+    print(f"Quantum safe: {result['quantum_safe']}")
+    print(f"Matches expected: {result['matches_expected']}")
+    return 0 if result["matches_expected"] else 1
+
+
+def main(argv: List[str]) -> int:
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--config", type=Path, help="Evaluate one JSON config")
+    parser.add_argument(
+        "--emit-tla-cfg",
+        type=Path,
+        help="Write the TLC .cfg file for --config to this path",
+    )
+    parser.add_argument(
+        "--all", action="store_true", help="Evaluate every config in configs/"
+    )
+    args = parser.parse_args(argv)
+
+    if args.emit_tla_cfg and not args.config:
+        parser.error("--emit-tla-cfg requires --config")
+    if args.config:
+        return cmd_single(args.config, args.emit_tla_cfg)
+    if args.all:
+        return cmd_all()
+    return cmd_default()
 
 
 if __name__ == "__main__":
-    # Example: mixed authority where neither classical nor PQ alone reaches
-    # threshold, but hybrid does.
-    classical_weight = 60
-    pq_weight = 60
-    threshold = 100
-
-    count = count_distinct_states(classical_weight, pq_weight, threshold)
-    holds = check_no_classical_only_spend(classical_weight, pq_weight, threshold)
-
-    print(f"Distinct states: {count}")
-    print(f"NoClassicalOnlySpend holds: {holds}")
+    sys.exit(main(sys.argv[1:]))

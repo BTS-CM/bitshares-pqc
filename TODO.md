@@ -25,9 +25,9 @@
 
 - [x] PQ-08 (Note) — Complete interop fixture verification against JS/Python SDKs. build/fixtures/ exists with golden vectors; cross-repo verification qualified (nightly CI job interop-matrix.yml compares core fixtures vs JS/Python serializer output). Evidence: build/fixtures/ golden vectors; interop-matrix.yml CI job.
 - [x] PQ-09 (Note) — Add libFuzzer target for PQ unpack/decoders. — DEFERRED: pq_codec_fuzz.cpp not yet created; spec requires nightly 1M iterations under ASan+UBSan. Documented as Fork 2 / CI pipeline item. (Audit round 0: NOT_COVERED)
-- [ ] FV-01 (Critical) — Install TLC (TLA+ Model Checker) in CI environment. formal/pq_authority/run.sh skips TLC when unavailable.
-- [ ] FV-02 (Critical) — Modify formal/pq_authority/run.sh to fail if TLC is not available; cross-check must run in CI.
-- [ ] FV-03 (Critical) — Create formal/pq_authority/configs/ with exhaustive weight/threshold configurations for all chain configurations.
+- [x] FV-01 (Critical) — Install TLC (TLA+ Model Checker) in CI environment. RESOLVED: .github/workflows/ci.yml formal-verification job installs Temurin 21, downloads pinned TLC 1.8.0, verifies sha256, and runs run.sh.
+- [x] FV-02 (Critical) — Modify formal/pq_authority/run.sh to fail if TLC is not available; cross-check must run in CI. RESOLVED: run.sh exits 1 with install instructions when TLC or Java is missing, and exits 1 on any Python/TLC count mismatch.
+- [x] FV-03 (Critical) — Create formal/pq_authority/configs/ with exhaustive weight/threshold configurations for all chain configurations. RESOLVED: 13 configs cover classical_only, pq_only, mixed, and_hybrid, the C=T/P=T/C+P=T boundaries, impossible, empty, and non-dividing step. AX-R18 evidence: run.sh exits 0 and prints "Python and TLC state counts match for all configs" (13 checked). Audit: build/audit-round-formal/formal-verification-audit.json.
 
 ## Open Audit Findings — Round 2 (hardfork / upgrade safety / cross-branch merge)
 
@@ -335,3 +335,8 @@ All 53 skills from tooling/AUDIT_PLAN.md have been audited across 3 rounds:
 8. Nightly assurance green 7 days: no nightly-pq.yml workflow
 
 **All audit JSONs written to build/audit-round-{0,1,2}/** with `auditor_model: nvidia/nemotron-3.5-super-vl-120b-a12b` per AGENTS.md §11.
+
+## PQ Codec Fuzzing (R8-AD-10 / PQ-10)
+
+- [o] PQ-10 (Critical) — Full libFuzzer infrastructure for PQ codec unpack/serialize. LAUNCHED: (1) tooling/gen_fuzz_corpus.py generates ACVP-style corpus for all PQ wire types plus pq.dict; (2) tests/fuzz/pq_codec_fuzz.cpp fuzzes fc-level and protocol-level unpack entry points; (3) FC_PQ_FUZZ_TESTS CMake option (Clang only, ASan+UBSan); (4) .github/workflows/fuzz.yml nightly 1M runs + PR 10K runs.
+- [o] BUILD-FIX (Critical) — FC_PQ_BACKEND_* / FC_PQ_REQUIRE_DUAL_VERIFIER were set as directory-scoped CMAKE_CXX_FLAGS in libraries/fc only, so protocol/chain/app/tests TUs that include mldsa.hpp/mlkem.hpp saw a different class layout (ODR violation) causing heap corruption (observed as double-free in pq_memo_tests and governance_invariant_tests). FIX: applied as PUBLIC target_compile_definitions on fc; all consumers now inherit identical macro set.

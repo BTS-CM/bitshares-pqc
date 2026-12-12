@@ -1,0 +1,11 @@
+{
+  "name": "empty",
+  "description": "No keys at all. The classifier falls back to classical_only. Unsatisfiable for a positive threshold.",
+  "classical_total": 0,
+  "pq_total": 0,
+  "threshold": 1,
+  "step": 1,
+  "expected_class": "classical_only",
+  "expected_states": 1,
+  "expected_quantum_safe": true
+}

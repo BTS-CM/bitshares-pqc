@@ -1,0 +1,11 @@
+{
+  "name": "impossible",
+  "description": "Total weight is below the threshold. The authority can never be satisfied. The classifier falls back to mixed.",
+  "classical_total": 1,
+  "pq_total": 1,
+  "threshold": 5,
+  "step": 1,
+  "expected_class": "mixed",
+  "expected_states": 4,
+  "expected_quantum_safe": true
+}

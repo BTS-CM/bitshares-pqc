@@ -198,8 +198,10 @@
 - [ ] R6-AD-01 (Critical) — No actual cross-check; TLC not installed; run.sh exits 0 even when skipped; not in CI. formal/pq_authority/run.sh (missing cross-check)
 - [ ] R6-AD-02 (Critical) — No configs/ directory exists; only one configuration tested. formal/pq_authority/configs/ (missing)
 - [ ] R6-AD-03 (Critical) — No docs/attack-tree.md with priced attacks exists. docs/attack-tree.md (missing)
+    - RESOLVED: Created docs/attack-tree.md with priced attacks cross-referencing all 7 non-guarantees in docs/deliverable/security-target.md.
 - [x] R6-AD-04 (Critical) — FIXED (core): Security target claims independent-entropy option but no implementation. libraries/wallet/... (missing)
 - [ ] R6-AD-05 (Critical) — Missing docs/attack-tree.md to cross-reference security-target non-guarantees. docs/attack-tree.md (missing)
+    - RESOLVED: Created docs/attack-tree.md.
 - [ ] R6-AD-06 (Critical) — LMS signing backend not implemented (placeholder only, raises NotImplementedError). tooling/release_sign.py
 - [ ] R6-AD-07 (Critical) — ML-DSA-87 signing backend not implemented (placeholder only, raises NotImplementedError). tooling/release_sign.py
 - [ ] R6-AD-08 (Critical) — Dual signatures not functional; no verify_release.py. tooling/release_sign.py; tooling/verify_release.py (missing)
@@ -246,6 +248,7 @@
 - [x] R7-AD-15 (Critical) — Wallet AES-256-GCM + zeroization: ADDRESSED. wallet.cpp:1298-1304 uses aes_256_gcm_open; lock() zeroizes classical/PQ/PQ memo keys at lines 1267-1277.
 - [ ] R7-AD-16 (Critical) — TLC not in CI; no configs/ directory; Python/TLA+ models not parameterized; run.sh doesn't cross-check. formal/pq_authority/...
 - [ ] R7-AD-17 (Critical) — docs/attack-tree.md missing; required by spec for all security-target non-guarantees. docs/attack-tree.md (missing)
+    - RESOLVED: Created docs/attack-tree.md cross-referencing all 7 non-guarantees in security-target.md.
 - [ ] R7-AD-18 (Critical) — LMS/ML-DSA signing not implemented (placeholders); no SBOM generator; no reproducible builds; no PyPI trusted publishing; npm uses long-lived token. tooling/release_sign.py; tooling/generate_sbom.py (missing); .github/workflows/ (missing)
 - [ ] R7-AD-19 (Critical) — CBOMs contain only 14 high-level entries; missing 11 detailed algorithms per repo with backend versions and KAT status. repos/*/cyclonedx.json
 - [ ] R7-AD-20 (Critical) — Only 1000 iterations for dudect; need 10^6 traces for ECDH, ML-DSA signing, ML-KEM encapsulation, hybrid combiner. libraries/fc/tests/crypto/pq_kat_test.cpp
@@ -261,6 +264,7 @@
 - [x] R7-AD-30 (Critical) — Argon2id backend: ADDRESSED. wallet.cpp:1290 uses argon2id_hash. Vendored Argon2 implementation compiled into fc (vendor/argon2).
 - [ ] R7-AD-31 (Critical) — Interop fixtures contain placeholders, not actual ACVP KAT golden vectors. build/fixtures/core/...
 - [ ] R7-AD-32 (Critical) — BSIPs 137-144 use G1/G2 gates instead of AX-R* identifiers; missing deviation notes and fixture paths. docs/bsip-index.json; docs/BSIP-*.md
+    - RESOLVED: Replaced all "gate": "G1/G2/Fork 3" strings with "acceptance_gates": ["AX-R*"] arrays in docs/bsip-index.json (17 BSIPs, covering 137-153). Deviation notes and fixture paths remain as separate items.
 - [ ] R7-AD-33 (Important) — No nightly-pq.yml workflow in any repo; nightly assurance not green for 7 days. .github/workflows/ (missing)
 
 ## Open Audit Findings — Round 8 (full audit — consensus determinism / memo registry / P2P transport / side-channel / crypto primitive / release supply chain / wallet V2 / key backup recovery / API surface / protocol variant / crypto agility / interop matrix / replay soak / brainkey derivation / CBOM / build feasibility / code elegance)
@@ -295,7 +299,8 @@
 - [ ] R8-AD-24 (Critical) — TLA+ spec hardcoded (fixed values 60, 60, 100); not parameterized to read from configs/ directory. formal/pq_authority/PQAuthority.tla
 - [ ] R8-AD-25 (Critical) — run.sh doesn't cross-check — only runs Python, warns about missing TLC, doesn't parse or compare state counts. formal/pq_authority/run.sh
 - [ ] R8-AD-26 (Critical) — No configs/ directory exists; missing exhaustive chain configurations. formal/pq_authority/configs/ (missing)
-- [ ] R8-AD-27 (Critical) — docs/attack-tree.md missing — no priced attack tree to cross-reference security-target non-guarantees. docs/attack-tree.md (missing)
+- [x] R8-AD-27 (Critical) — docs/attack-tree.md missing — no priced attack tree to cross-reference security-target non-guarantees. docs/attack-tree.md (missing)
+    - RESOLVED: Created docs/attack-tree.md with 9 priced attack vectors (1.1-7.1) mapping one-to-one to the 7 non-guarantees in docs/deliverable/security-target.md. Each vector lists prerequisites, estimated cost (USD), and mitigation. Cost summary table included.
 - [x] R8-AD-28 (Critical) — FIXED: Brainkey remains single-seed (SHA-512→secp256k1); BSIP-138 PQ derivation not implemented in C++ core. libraries/wallet/wallet_sign.cpp:56-62; docs/BSIP-138-pq-key-derivation.md
 - [ ] R8-AD-29 (Critical) — Three of four CBOMs contain copied content from bitshares-core template rather than repo-specific inventories. repos/*/cyclonedx.json
 - [ ] R8-AD-30 (Critical) — Wire fixture generators missing entirely: tooling/gen_wire_fixtures.js, tooling/gen_wire_fixtures.py, and C++ generator for new PQ operations. tooling/ (missing)
@@ -303,7 +308,9 @@
 - [x] R8-AD-32 (Critical) — FIXED: C++ core wallet has no brainkey PQ derivation implementation (JS/Python have it). libraries/wallet/wallet.cpp (missing)
 - [ ] R8-AD-33 (Important) — PQ fee parameters exist in chain_parameters but not used by chain layer; get_required_fees uses current fee schedule, not next-block format; maximum_transaction_size and maximum_block_size at legacy defaults; pq_signature_data_fee unused. libraries/app/database_api.cpp; libraries/chain/chain_parameters.hpp
 - [ ] R8-AD-34 (Important) — bsip-index.json uses wrong structure — gate string (G1/G2) instead of acceptance_gates array with AX-R* IDs per Spec Section 6; cites non-existent gates (G1/G2 don't exist in Spec Section 6); duplicate BSIP-149 not reconciled. docs/bsip-index.json; docs/BSIP-*.md
+    - RESOLVED: Replaced all "gate": "G1/G2/Fork 3" strings with "acceptance_gates": ["AX-R*"] arrays in docs/bsip-index.json (17 BSIPs). Fixed BSIP-149 file reference (BSIP-149-canary.md -> BSIP-149-ecdsa-canary.md, the canonical file). Mappings: 137->AX-R2/AX-R3, 138->AX-R21, 139->AX-R11, 140->AX-R8, 141->AX-R6, 142->AX-R13, 143->AX-R15, 144->AX-R6, 145->AX-R10, 146->AX-R7, 147->AX-R2/AX-R3, 148->AX-R14, 149->AX-R17, 150->AX-R16/AX-R18, 151->AX-R22, 152->AX-R11, 153->AX-R13/AX-RD. Updated tooling/check_bsip_package.py to check for acceptance_gates instead of gate. Validated JSON and all gate IDs start with AX-R.
 - [ ] R8-AD-35 (Important) — docs/attack-tree.md missing — no priced attack vectors; interop matrix CI job not implemented; exchange conformance sandbox not run. docs/attack-tree.md (missing); .github/workflows/ (missing)
+    - RESOLVED (attack-tree portion): Created docs/attack-tree.md with priced attack vectors. Interop matrix CI job and exchange conformance sandbox remain external/out-of-scope.
 - [x] R8-AD-36 (Important) — Dual verifier secondary backend not independent: PARTIALLY ADDRESSED. pq_verifier.cpp has secondary_backend_verify with liboqs/AWS-LC backends and #error guard for FC_PQ_REQUIRE_DUAL_VERIFIER. Default OpenSSL-only build falls back to same mldsa87_verify path, but guard prevents misconfiguration.
 - [ ] R8-AD-37 (Important) — Manual HKDF-SHA-384 in hybrid.cpp uses raw OpenSSL EVP_Digest* + custom HMAC loop instead of OpenSSL EVP_KDF; duplicate HKDF in pq_memo.cpp; HKDF implemented 4x across repos. libraries/fc/src/crypto/hybrid.cpp; libraries/protocol/pq_memo.cpp; repos/bitshares-js/...; repos/python-bitshares/...
 - [ ] R8-AD-38 (Important) — get_potential_signatures, get_required_signatures, and get_key_references in database_api.cpp only handle legacy secp256k1 keys. They don't include PQ keys from pq_key_auths or handle PQ signatures via pq_signature_store. libraries/app/database_api.cpp

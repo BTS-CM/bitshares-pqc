@@ -74,7 +74,10 @@
 - [x] AD-15 (Critical) — PQ witness signature verification: db_block.cpp:1079 calls validate_pq_signee(get_chain_id(), *witness.pq_signing_key). PQ witness signature verification IS wired into block validation.
 - [ ] AD-18 (Critical) — Authority classification logic missing (duplicate of AD-11). Implement four-class enum.
 - [ ] AD-19 (Critical) — Gate G2 metric not implemented: no get_pq_migration_stats() API. database_api.cpp does not expose migration stats.
-- [ ] AD-20 (Critical) — HQC (tag 4) and FN-DSA (tag 5) not reserved in pq_public_key_type variant registry. pq_key.hpp only defines tags 0-3; default throws for unsupported.
+- [x] AD-20 (Critical) — HQC (tag 4) and FN-DSA (tag 5) not reserved in pq_public_key_type variant registry. pq_key.hpp only defines tags 0-3; default throws for unsupported.
+    - RESOLVED: Added explicit switch cases for tags 4 (HQC) and 5 (FN-DSA)
+      that throw 'reserved_pq_algorithm', documenting them as crypto-agility
+      reserves.
 - [x] AD-25 (Critical) — account_migrate_pq migrate_address_auths: account_evaluator.cpp:467-479 supports migrate_address_auths boolean + address_keys vector with weight preservation checks.
 - [x] AD-26 (Critical) — account_migrate_pq weight preservation: account_evaluator.cpp:472-478 and 489-496 verify address_weight_sum == key_weight_sum, preserving address_auths weights in address_keys.
 - [x] AD-27 (Critical) — FIXED: wallet import/export path for PQ memo keys (import_pq_memo_key, export_pq_memo_key) (wallet_import_pq_memo_key, wallet_export_pq_memo_key missing). Add to cli_wallet.

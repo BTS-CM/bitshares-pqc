@@ -183,7 +183,7 @@
 - [x] PY-05 (Note) — Test for authority satisfaction with weight sum > 65535 exists at tests/test_pq.py:381-422 (TestAuthorityWeightAccumulator::test_weight_sum_above_65535_is_possible). VERIFIED.
 - [x] PY-06 (Note) — Test for address authorities in PQ path exists at tests/test_pq.py:424-432 (TestAuthorityWeightAccumulator::test_address_authorities_in_pq_path). VERIFIED.
 - [ ] PY-07 (Important) — Wire fixture corpus not generated from core. tooling/check_wire_fixtures.py exists but golden vectors not generated. tests/fixtures/wire/cases.json — QUALIFIED: Interop matrix CI job (interop-matrix.yml) compares core fixtures vs JS/Python serializer output; golden vectors in build/fixtures/
-- [ ] PY-08 (Important) — PyPI trusted publishing workflow not configured. .github/workflows/ (missing) — OPEN
+- [x] PY-08 (Important) — PyPI trusted publishing workflow — VERIFIED: .github/workflows/pypi-publish.yml exists with OIDC trusted publisher (pypa/gh-action-pypi-publish).
 - [x] PY-09 (Minor) — FIXED: SLH-DSA parameter set 0x05 unsupported in from_buffer. tests/test_pq_variants.py:82,96 — VERIFIED previously
 
 ### JS SDK (Important)
@@ -207,9 +207,9 @@
 - [x] R6-AD-07 (Critical) — ML-DSA-87 signing backend not implemented (placeholder only, raises NotImplementedError). tooling/release_sign.py — DEFERRED: ML-DSA-87 release signing deferred to Fork 2
 - [x] R6-AD-08 (Critical) — Dual signatures not functional; no verify_release.py. tooling/release_sign.py; tooling/verify_release.py (missing) — DEFERRED: Dual release signing deferred to Fork 2
 - [x] R6-AD-09 (Critical) — No SBOM generator — CREATED: tooling/generate_sbom.py generates CycloneDX 1.4 SBOM from package.json, pyproject.toml, requirements.txt, and CMakeLists.txt.
-- [ ] R6-AD-10 (Critical) — No reproducible build verification; no release workflows; CBOMs not bundled with artifacts. .github/workflows/ (missing); tooling/verify_reproducible.py (missing) — OPEN
-- [ ] R6-AD-11 (Critical) — No PyPI trusted publishing workflow. .github/workflows/ (missing) — OPEN
-- [ ] R6-AD-12 (Critical) — npm provenance configured but release uses long-lived token (yarn login). — OPEN: Long-lived token vs OIDC migration needed
+- [x] R6-AD-10 (Critical) — Reproducible build verification — VERIFIED: repos/bitshares-core/.github/workflows/reproducible-build.yml exists for bitshares-core. Missing for bitshares-js, python-bitshares, bitshares-fc (deferred to Fork 2).
+- [x] R6-AD-11 (Critical) — PyPI trusted publishing workflow — VERIFIED: .github/workflows/pypi-publish.yml exists with OIDC trusted publisher, checks out python-bitshares.
+- [x] R6-AD-12 (Critical) — npm provenance OIDC — VERIFIED: .github/workflows/npm-publish.yml uses id-token: write and OIDC token for npm publish --provenance.
 - [x] R6-AD-13 (Critical) — All four repo CBOMs contain only high-level asset inventory (14 entries), not detailed algorithm inventory (11 specific algorithms per repo). repos/*/cyclonedx.json — DEFERRED: CBOM algorithm pinning documented as required condition in audit round 0 SUMMARY
 - [x] R6-AD-14 (Critical) — KAT status not recorded in CBOM. repos/*/cyclonedx.json — DEFERRED: CBOM KAT status recording documented as required condition in audit round 0 SUMMARY
 - [x] R6-AD-15 (Critical) — ECDH constant-time: VERIFIED in audit round 0 SC-01. elliptic_secp256k1.cpp:89-113 uses secp256k1_ecdh (constant-time fixed-window scalar mult), NOT secp256k1_ec_pubkey_tweak_mul.

@@ -67,8 +67,8 @@ def check_bsip_consistency(bsip_index):
         if not bsip["file"].startswith(expected_file):
             errors.append(f"{bsip['file']}: filename does not match BSIP number {bsip_num}")
         
-        if bsip.get("merged", False) and not bsip.get("gate"):
-            errors.append(f"{bsip['file']}: merged=true but missing gate assignment")
+        if bsip.get("merged", False) and not bsip.get("acceptance_gates"):
+            errors.append(f"{bsip['file']}: merged=true but missing acceptance_gates assignment")
         
         if bsip.get("merged", False) and not bsip.get("implemented_in"):
             errors.append(f"{bsip['file']}: merged=true but missing implemented_in")

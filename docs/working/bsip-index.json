@@ -8,7 +8,7 @@
       "type": "Consensus",
       "created": "2026-12-06",
       "merged": true,
-      "gate": "G1",
+      "acceptance_gates": ["AX-R2", "AX-R3"],
       "implemented_in": "WP-C2, WP-C3, WP-J1, WP-P1"
     },
     {
@@ -19,7 +19,7 @@
       "type": "Cryptography",
       "created": "2026-12-06",
       "merged": true,
-      "gate": "G1",
+      "acceptance_gates": ["AX-R21"],
       "implemented_in": "WP-C1, WP-C3, WP-J2, WP-P2"
     },
     {
@@ -30,7 +30,7 @@
       "type": "Protocol",
       "created": "2026-12-06",
       "merged": true,
-      "gate": "G1",
+      "acceptance_gates": ["AX-R11"],
       "implemented_in": "WP-C3, WP-J2, WP-P2"
     },
     {
@@ -41,7 +41,7 @@
       "type": "Governance",
       "created": "2026-12-06",
       "merged": true,
-      "gate": "G1",
+      "acceptance_gates": ["AX-R8"],
       "implemented_in": "WP-C2, WP-J1, WP-P1"
     },
     {
@@ -52,7 +52,7 @@
       "type": "Governance",
       "created": "2026-12-06",
       "merged": true,
-      "gate": "Fork 3",
+      "acceptance_gates": ["AX-R6"],
       "implemented_in": "WP-C5"
     },
     {
@@ -63,7 +63,7 @@
       "type": "Economics",
       "created": "2026-12-06",
       "merged": true,
-      "gate": "G1",
+      "acceptance_gates": ["AX-R13"],
       "implemented_in": "WP-C2"
     },
     {
@@ -74,7 +74,7 @@
       "type": "Protocol",
       "created": "2026-12-06",
       "merged": true,
-      "gate": "G1",
+      "acceptance_gates": ["AX-R15"],
       "implemented_in": "WP-C2"
     },
     {
@@ -85,7 +85,7 @@
       "type": "Governance",
       "created": "2026-12-06",
       "merged": true,
-      "gate": "G2",
+      "acceptance_gates": ["AX-R6"],
       "implemented_in": "WP-C4"
     },
     {
@@ -96,7 +96,7 @@
       "type": "Consensus",
       "created": "2026-12-06",
       "merged": true,
-      "gate": "G1",
+      "acceptance_gates": ["AX-R10"],
       "implemented_in": "WP-C3"
     },
     {
@@ -107,7 +107,7 @@
       "type": "Cryptography",
       "created": "2026-12-06",
       "merged": true,
-      "gate": "G1",
+      "acceptance_gates": ["AX-R7"],
       "implemented_in": "WP-C1"
     },
     {
@@ -118,7 +118,7 @@
       "type": "Consensus",
       "created": "2026-12-06",
       "merged": true,
-      "gate": "G1",
+      "acceptance_gates": ["AX-R2", "AX-R3"],
       "implemented_in": "WP-C1"
     },
     {
@@ -129,18 +129,18 @@
       "type": "Governance",
       "created": "2026-12-06",
       "merged": true,
-      "gate": "G1",
+      "acceptance_gates": ["AX-R14"],
       "implemented_in": "WP-C3"
     },
     {
       "number": 149,
       "title": "ECDSA Canary",
-      "file": "BSIP-149-canary.md",
+      "file": "BSIP-149-ecdsa-canary.md",
       "status": "Draft",
       "type": "Governance",
       "created": "2026-12-09",
       "merged": true,
-      "gate": "G1",
+      "acceptance_gates": ["AX-R17"],
       "implemented_in": "WP-C3"
     },
     {
@@ -151,7 +151,7 @@
       "type": "Governance",
       "created": "2026-12-06",
       "merged": false,
-      "gate": "G2",
+      "acceptance_gates": ["AX-R16", "AX-R18"],
       "implemented_in": null
     },
     {
@@ -162,7 +162,7 @@
       "type": "Cryptography",
       "created": "2026-12-06",
       "merged": true,
-      "gate": "G1",
+      "acceptance_gates": ["AX-R22"],
       "implemented_in": "WP-C3"
     },
     {
@@ -173,7 +173,7 @@
       "type": "Cryptography",
       "created": "2026-12-06",
       "merged": true,
-      "gate": "G1",
+      "acceptance_gates": ["AX-R11"],
       "implemented_in": "WP-C3"
     },
     {
@@ -184,7 +184,7 @@
       "type": "API",
       "created": "2026-12-06",
       "merged": true,
-      "gate": "G1",
+      "acceptance_gates": ["AX-R13", "AX-RD"],
       "implemented_in": "WP-J1, WP-P1"
     }
   ]

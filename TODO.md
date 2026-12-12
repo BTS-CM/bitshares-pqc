@@ -205,7 +205,10 @@
     - RESOLVED: Changed SLH-DSA (tag 2) from Types.bytes(33) to variable-length
       Types.bytes(). SLH-DSA keys are 33 bytes (128s) or 65 bytes (256s).
 - [ ] JS-06/JS-14 (Important) — Generated operations.js has stale hardcoded sizes (PQ signatures bytes(4692), legacy bytes(65)). Must regenerate from core's js_operation_serializer for byte-identical wire format (AX-J1). lib/serializer/src/operations.js
-- [ ] JS-08 (Important) — ChainStore.js getProtectionStatus/getSchemeStatus/getAnchorStatus return empty/placeholder objects. No local computation of PQ status. lib/chain/src/ChainStore.js:1834,1869,1906
+- [x] JS-08 (Important) — ChainStore.js getProtectionStatus/getSchemeStatus/getAnchorStatus return empty/placeholder objects. No local computation of PQ status. lib/chain/src/ChainStore.js:1834,1869,1906
+    - RESOLVED: All three methods implemented in ChainStore.js using
+      lib/chain/pq-status.js with real local computation (readPqParameters,
+      computeSchemeStatus, computeProtectionStatus, parseAnchorStatus).
 - [ ] JS-12 (Minor) — lib/ecc/src/SignatureVariant.js:24-46 unused writeVarint32/readVarint32 helpers (lint error). lib/ecc/src/SignatureVariant.js:24-46
     - RESOLVED: Removed unused writeVarint32/readVarint32 functions from
       SignatureVariant.js. Lint clean.

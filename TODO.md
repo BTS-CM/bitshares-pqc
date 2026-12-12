@@ -12,12 +12,19 @@
 - [ ] BF-05 (Important) — Pin liboqs commit in CMakeLists.txt; document AWS-LC source in build docs. Source: build/audit-round-0/build-feasibility-audit.json
 - [ ] CE-01 (Minor) — Replace manual EVP_MD_CTX SHA-384/256 with fc::sha384::hash()/fc::sha256::hash() in pq_key.cpp, pq_memo.cpp, wallet.cpp
 - [ ] CE-02 (Minor) — Use fc::to_base58/fc::from_base58 consistently in pq_public_key_type::to_string()/from_string()
-- [ ] CE-04 (Minor) — Use fc::sha256::hash() without reinterpret_cast in wallet.cpp set_password()
+- [x] CE-04 (Minor) — Use fc::sha256::hash() without reinterpret_cast in wallet.cpp set_password()
+    - RESOLVED: set_password() now uses std::vector<char> key_vec and
+      fc::sha256::hash(key_vec.data(), key_vec.size()) without reinterpret_cast.
 - [ ] CE-07 (Minor) — Use fc::from_hex returning vector directly or create fc::from_hex_vector() helper in wallet_sign.cpp
 - [ ] CE-08 (Minor) — Use FC_ASSERT consistently; remove assert() in wallet.cpp/wallet_sign.cpp
 - [ ] CE-09 (Minor) — Remove unused 'account' variable in wallet.cpp set_password()/unlock()
 - [ ] CE-10 (Minor) — Centralize 'PQ-WIF:' magic string constant in fc/crypto/pq_types.hpp
+    - RESOLVED: Added constexpr const char* PQ_WIF_PREFIX = "PQ-WIF:" to
+      fc/crypto/pq_types.hpp. Replaced all hardcoded "PQ-WIF:" in
+      wallet.cpp, wallet_sign.cpp, witness.cpp, wallet_voting.cpp.
 - [ ] CE-11 (Minor) — Centralize 'Invalid PQ private key format' error string
+    - RESOLVED: Added constexpr const char* PQ_INVALID_KEY_FORMAT to
+      fc/crypto/pq_types.hpp. Used in witness.cpp FC_THROW.
 - [ ] CE-12 (Minor) — Ensure all PQ signing routes through fc PQ module; verify fc::pq_dual_verify used for verification
 - [ ] CM-09 (Note) — Verify CI KAT logs on all three backends (AWS-LC/liboqs not available locally; CI matrix includes them)
 
@@ -181,6 +188,8 @@
 - [ ] JS-06/JS-14 (Important) — Generated operations.js has stale hardcoded sizes (PQ signatures bytes(4692), legacy bytes(65)). Must regenerate from core's js_operation_serializer for byte-identical wire format (AX-J1). lib/serializer/src/operations.js
 - [ ] JS-08 (Important) — ChainStore.js getProtectionStatus/getSchemeStatus/getAnchorStatus return empty/placeholder objects. No local computation of PQ status. lib/chain/src/ChainStore.js:1834,1869,1906
 - [ ] JS-12 (Minor) — lib/ecc/src/SignatureVariant.js:24-46 unused writeVarint32/readVarint32 helpers (lint error). lib/ecc/src/SignatureVariant.js:24-46
+    - RESOLVED: Removed unused writeVarint32/readVarint32 functions from
+      SignatureVariant.js. Lint clean.
 - [ ] JS-13 (Important) — Missing governance end-to-end test, weight accumulator BigInt boundary test, getPqStatus surface test. lib/chain/src/ChainStore.js:1834,1869,1906
 
 ### Gate G1 (Critical)
@@ -281,6 +290,10 @@
 - [ ] R8-AD-06 (Critical) — No timing test exists for ML-KEM-1024 encapsulation; no dudect_mlkem_encaps.log artifact. libraries/fc/tests/crypto/ (missing)
 - [ ] R8-AD-07 (Critical) — No timing test exists for hybrid combiner (HKDF-SHA-384); no dudect_hybrid_combiner.log artifact. libraries/fc/tests/crypto/ (missing)
 - [ ] R8-AD-08 (Critical) — SLH-DSA compiled into default fc library without CMake gate. Spec requires agility-only — must be gated behind FC_PQ_SLHDSA_AGILITY and excluded from default consensus build. libraries/fc/CMakeLists.txt; libraries/fc/src/crypto/slhdsa.cpp
+    - RESOLVED: Added FC_PQ_SLHDSA_AGILITY CMake option (OFF by default).
+      slhdsa.cpp is only included via list(APPEND) when the option is ON.
+      slhdsa.cpp has a compile-time #error if compiled without the flag.
+      fc builds cleanly with FC_PQ_SLHDSA_AGILITY=OFF.
 - [ ] R8-AD-09 (Critical) — All interop fixtures contain PLACEHOLDER values instead of actual NIST ACVP KAT golden vectors. build/fixtures/core/
 - [ ] R8-AD-10 (Critical) — No libFuzzer target for PQ codecs (spec requires nightly 1M iterations under ASan+UBSan). libraries/fc/tests/CMakeLists.txt; libraries/fc/tests/crypto/pq_codec_fuzz.cpp (missing)
 - [ ] R8-AD-11 (Critical) — LMS signing backend not implemented (placeholder only, raises NotImplementedError). No HSM-backed one-time key state. tooling/release_sign.py

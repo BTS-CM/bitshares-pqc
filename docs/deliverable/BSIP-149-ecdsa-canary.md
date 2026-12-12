@@ -34,9 +34,13 @@ constexpr char CANARY_MESSAGE[] = "BTS-PQ-1 ECDSA Canary: The classical curve is
 3. `public_key = private_key.get_public_key()`
 4. `signature = private_key.sign(CANARY_MESSAGE)` (compact 65-byte)
 
-**Published values (to be filled at BSIP ratification):**
-- `CANARY_PUBLIC_KEY = "<base58 with BTS prefix>"`
-- `CANARY_SIGNATURE = "<base64 or hex compact signature>"`
+**Published values:**
+- `CANARY_PUBLIC_KEY = "BTS3L2RPzdkr9jwGSDMUxn9f1hhbmWA7uHunURgdgn9GNMmJAgpEkS"`
+- `CANARY_SIGNATURE = "75dd91b7e86828f804519c8651fb2fe722c31ce961836a29e6593074c751e5de1728baa22881c8a822144d7bb0e56f904c24ec3f49d3de1a4a9a3b49829da14e"`
+
+**Derivation parameters:**
+- `CANARY_SEED = "BTS-PQ-1 Canary Seed: 2026-12-08"`
+- `CANARY_MESSAGE = "BTS-PQ-1 ECDSA Canary: The classical curve is broken"`
 
 ### Canary Verification
 

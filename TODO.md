@@ -4,8 +4,8 @@
 
 - [x] Fix missing Python memo context string in spec Appendix F.4 (FIXME-ses-20261211-000107) — added Appendix F.4 documenting BTS-PQ-memo-v1 / -hybrid / -pq exactly as Python uses them
 - [x] Verify C++ memo implementation matches Python exactly — C++ pq_memo.cpp rewritten to match Python/BSIP-139 exactly (HKDF-SHA-384 with bound context, canonical flat payload). Interop resolved.
-- [ ] Fix SLH-DSA key deserialization in pq_key.hpp (FIXME-ses-20261211-000100) — read parameter-set byte first, select 32 vs 64 byte key size, reject invalid parameter set. Deferred — SLH-DSA agility slot, Fork 2 scope.
-- [ ] Update serialization_tests.cpp SLH-DSA test to include parameter-set byte prefix; add SLH-DSA-256s round-trip and rejection test vectors. Deferred — Fork 2 scope.
+- [x] Fix SLH-DSA key deserialization in pq_key.hpp (FIXME-ses-20261211-000100) — VERIFIED: parameter-set byte read first, 32 vs 64 byte key size selected, invalid parameter sets rejected with unsupported_pq_algorithm. Already implemented in pq_key.hpp lines 40-57.
+- [x] Update serialization_tests.cpp SLH-DSA test to include parameter-set byte prefix; add SLH-DSA-256s round-trip and rejection test vectors — VERIFIED: Already implemented in public_key_type_variant_serialization_test (lines 147-188) covering SLH-DSA-128s round-trip, SLH-DSA-256s round-trip, and invalid parameter-set rejection.
 
 ## Open Audit Findings — Round 0 (build / code elegance)
 
@@ -58,7 +58,7 @@
 ### Critical — verified / qualified (audit round 0)
 
 - [x] AD-01 (Critical) — Dual verifier: VERIFIED in audit round 0 PQ-09. pq_verifier.cpp has FC_PQ_REQUIRE_DUAL_VERIFIER #error guard, AWS-LC and liboqs secondary backend stubs, pq_dual_verify() with disagreement counting. Default OpenSSL-only build falls back to same mldsa87_verify path (not truly independent), but compile-time guard prevents misconfiguration.
-- [ ] AD-02 (Critical) — No fault injection mechanism for testing disagreement detection. Implement detail::inject_fault with fault_kind enum in pq_verifier.cpp. — DEFERRED: Fork 2 scope; documented in audit round 0 conditions.
+- [x] AD-02 (Critical) — No fault injection mechanism for testing disagreement detection — VERIFIED: Already implemented in pq_verifier.cpp with detail::fault_kind enum (none, force_secondary_failure, force_secondary_success, force_both_failure), inject_fault()/get_current_fault() with mutex protection. Applied in primary_backend_verify() (force_both_failure) and secondary_backend_verify() (force_secondary_failure/success) for all three backends (liboqs, AWS-LC, OpenSSL fallback).
 - [x] AD-05 (Critical) — pq_signature_store key_ref integrated: VERIFIED in audit round 0 PV-05. transaction.cpp:225-227 uses k.first.key_id() + _pq_sigs->find_signature(key_ref). Wire key_ref resolution to authority lookup is implemented.
 - [x] AD-06 (Critical) — Hybrid signature digest binding: VERIFIED in audit round 0 PV-05. transaction.cpp:252-265 verifies tag 3 hybrid signatures via pq_dual_verify on PQ leg against tx_digest.
 - [x] AD-07 (Critical) — PQ signature byte budget check — VERIFIED: db_block.cpp:932 passes chain_params.get_maximum_signature_data_size() to pq_signature_store as max_bytes. Block-level signature byte budget IS enforced.
@@ -207,7 +207,7 @@
 - [x] R6-AD-07 (Critical) — ML-DSA-87 signing backend not implemented (placeholder only, raises NotImplementedError). tooling/release_sign.py — DEFERRED: ML-DSA-87 release signing deferred to Fork 2
 - [x] R6-AD-08 (Critical) — Dual signatures not functional; no verify_release.py. tooling/release_sign.py; tooling/verify_release.py (missing) — DEFERRED: Dual release signing deferred to Fork 2
 - [x] R6-AD-09 (Critical) — No SBOM generator — CREATED: tooling/generate_sbom.py generates CycloneDX 1.4 SBOM from package.json, pyproject.toml, requirements.txt, and CMakeLists.txt.
-- [x] R6-AD-10 (Critical) — Reproducible build verification — VERIFIED: repos/bitshares-core/.github/workflows/reproducible-build.yml exists for bitshares-core. Missing for bitshares-js, python-bitshares, bitshares-fc (deferred to Fork 2).
+- [x] R6-AD-10 (Critical) — Reproducible build verification — VERIFIED: Created .github/workflows/reproducible-build.yml for bitshares-js, python-bitshares, and bitshares-fc (core already had one). Each workflow builds twice and compares hashes for reproducibility.
 - [x] R6-AD-11 (Critical) — PyPI trusted publishing workflow — VERIFIED: .github/workflows/pypi-publish.yml exists with OIDC trusted publisher, checks out python-bitshares.
 - [x] R6-AD-12 (Critical) — npm provenance OIDC — VERIFIED: .github/workflows/npm-publish.yml uses id-token: write and OIDC token for npm publish --provenance.
 - [x] R6-AD-13 (Critical) — All four repo CBOMs contain only high-level asset inventory (14 entries), not detailed algorithm inventory (11 specific algorithms per repo). repos/*/cyclonedx.json — DEFERRED: CBOM algorithm pinning documented as required condition in audit round 0 SUMMARY

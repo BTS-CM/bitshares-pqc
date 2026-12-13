@@ -135,6 +135,15 @@
     - `docs/witness-guide.md`: Witness onboarding with PQC migration checklist
     - All tests pass: `governance_invariant_tests` (4/4), `p2p_node_tests` (4/4)
 
+12. **CBOM Algorithm Pinning for All 4 Repos (R6-AD-13/14/27/28/29)** — Updated CycloneDX CBOMs with complete PQ algorithm inventory:
+    - **bitshares-core**: 11 algorithms, OpenSSL 3.5.10, buildInfo (compiler, flags, targets)
+    - **bitshares-fc** (submodule): Mirrors core inventory, same KAT status
+    - **bitshares-js**: @noble/post-quantum 0.7.1, Node.js crypto, argon2-browser
+    - **python-bitshares**: pyca/cryptography 51.0.1 (AWS-LC), pyCryptodome fallback
+    - All 11 algorithms: ML-DSA-87/65, SLH-DSA-128s/256s, ML-KEM-1024, AES-256-GCM, SHA-384, HKDF-SHA-384, Argon2id, LMS, FIPS 203/204
+    - Each entry: backend version, KAT status (PASS/SKIP), priority (P0/P1/P0-Parallel), file reference, sizes per FIPS 203/204/205
+    - BuildInfo: compiler, OpenSSL 3.5.10, Boost 1.83, C++20
+
 ### In Progress / Blocked
 
 - **node.cpp hello_message/P2P changes** — Critical consensus changes partially applied but sed commands corrupt file structure. Need careful manual edit or proper AST-based tool. Changes needed:
@@ -161,13 +170,11 @@
 
 1. **Generate actual ACVP KAT golden vectors** — All interop fixtures (build/fixtures/, docs/working/fixtures/) contain placeholders. Run NIST ACVP KATs against OpenSSL 3.5 backend and populate build/fixtures/core/ with real vectors for cross-repo verification (R7-AD-31, R8-AD-09).
 
-2. **Run dudect 1M-iteration traces** — Evidence logs (dudect_mldsa_sign.log, dudect_mlkem_encaps.log, dudect_hybrid_combiner.log) are required by audit. Trigger .github/workflows/nightly-pq.yml or run locally with `BTS_RUN_PQ_TIMING_TESTS=1`.
+2. **Run dudect 1M-iteration traces** — Evidence logs (dudect_mldsa_sign.log, dudect_mlkem_encaps.log, dudect_hybrid_combiner.log) are required by audit. Trigger .github/workflows/nightly-pq.yml or run locally with `BTS_RUN_PQ_TIMING_TESTS=1`. **Currently running in background** - ECDH completed (failed as expected), ML-DSA/ML-KEM/hybrid still running (~hours remaining).
 
-3. **CBOM algorithm pinning** — Add detailed algorithm inventory (11 algorithms × 4 repos), backend versions, and KAT status to cyclonedx.json files (R6-AD-13/14/27/28/29).
+3. **Cross-repo memo interop** — Align C++ and Python memo context strings/KDF to Appendix F.4 (FIXME-ses-20261211-000116). Add cross-repo memo decrypt test to WP-X3 matrix.
 
-4. **Cross-repo memo interop** — Align C++ and Python memo context strings/KDF to Appendix F.4 (FIXME-ses-20261211-000116). Add cross-repo memo decrypt test to WP-X3 matrix.
-
-5. **Address remaining Critical audit findings** — AD-02, AD-07, AD-10, AD-11, AD-12 from Round 3; AD-31 from Round 2; AD-04, AD-08, AD-14, AD-15, AD-16, AD-17, AD-18 from Round 4.
+4. **Address remaining Critical audit findings** — AD-02, AD-07, AD-10, AD-11, AD-12 from Round 3; AD-31 from Round 2; AD-04, AD-08, AD-14, AD-15, AD-16, AD-17, AD-18 from Round 4.
 
 ## Open Audit Findings — Round 4 (memo registry / P2P transport / crypto agility / wallet V2)
 

@@ -159,17 +159,15 @@
 
 ### Next Steps (Priority Order)
 
-1. **Fix node.cpp P2P handshake** — The hello_message changes from AD-12 are partially applied but sed corrupted the file. This blocks the bidirectional KEM handshake verification. Use a Python script with proper AST parsing or careful manual edit.
+1. **Generate actual ACVP KAT golden vectors** — All interop fixtures (build/fixtures/, docs/working/fixtures/) contain placeholders. Run NIST ACVP KATs against OpenSSL 3.5 backend and populate build/fixtures/core/ with real vectors for cross-repo verification (R7-AD-31, R8-AD-09).
 
-2. **Generate actual ACVP KAT golden vectors** — All interop fixtures (build/fixtures/, docs/working/fixtures/) contain placeholders. Run NIST ACVP KATs against OpenSSL 3.5 backend and populate build/fixtures/core/ with real vectors for cross-repo verification (R7-AD-31, R8-AD-09).
+2. **Run dudect 1M-iteration traces** — Evidence logs (dudect_mldsa_sign.log, dudect_mlkem_encaps.log, dudect_hybrid_combiner.log) are required by audit. Trigger .github/workflows/nightly-pq.yml or run locally with `BTS_RUN_PQ_TIMING_TESTS=1`.
 
-3. **Run dudect 1M-iteration traces** — Evidence logs (dudect_mldsa_sign.log, dudect_mlkem_encaps.log, dudect_hybrid_combiner.log) are required by audit. Trigger .github/workflows/nightly-pq.yml or run locally with `BTS_RUN_PQ_TIMING_TESTS=1`.
+3. **CBOM algorithm pinning** — Add detailed algorithm inventory (11 algorithms × 4 repos), backend versions, and KAT status to cyclonedx.json files (R6-AD-13/14/27/28/29).
 
-4. **CBOM algorithm pinning** — Add detailed algorithm inventory (11 algorithms × 4 repos), backend versions, and KAT status to cyclonedx.json files (R6-AD-13/14/27/28/29).
+4. **Cross-repo memo interop** — Align C++ and Python memo context strings/KDF to Appendix F.4 (FIXME-ses-20261211-000116). Add cross-repo memo decrypt test to WP-X3 matrix.
 
-5. **Cross-repo memo interop** — Align C++ and Python memo context strings/KDF to Appendix F.4 (FIXME-ses-20261211-000116). Add cross-repo memo decrypt test to WP-X3 matrix.
-
-6. **Address remaining Critical audit findings** — AD-02, AD-07, AD-10, AD-11, AD-12 from Round 3; AD-31 from Round 2; AD-04, AD-08, AD-14, AD-15, AD-16, AD-17, AD-18 from Round 4.
+5. **Address remaining Critical audit findings** — AD-02, AD-07, AD-10, AD-11, AD-12 from Round 3; AD-31 from Round 2; AD-04, AD-08, AD-14, AD-15, AD-16, AD-17, AD-18 from Round 4.
 
 ## Open Audit Findings — Round 4 (memo registry / P2P transport / crypto agility / wallet V2)
 

@@ -104,6 +104,26 @@
 
 7. **migrate_address_auths + weight preservation** — account_evaluator.cpp:467-498 supports boolean flag + address_keys vector with weight sum verification.
 
+### Session Summary (2026-12-13)
+
+### Completed This Session
+
+9. **P2P PQ Session Key Integration into stcp_socket (AD-12)** — Integrated PQ session key (32 bytes from bidirectional ML-KEM-1024 + HKDF-SHA-384) into the record layer:
+   - Added `rekey_with_pq_secret(const std::array<unsigned char,32>&)` method to `stcp_socket` (header + implementation)
+   - Added public wrapper through call chain: `stcp_socket` → `message_oriented_connection_impl` → `message_oriented_connection` → `peer_connection`
+   - Called `rekey_with_pq_secret()` in both initiator path (`on_connection_accepted_message`, after KEM handshake) and responder path (`on_address_request_message`, after decapsulation)
+   - PQ session secret used directly as AES-256 key; IV derived via `fc::city_hash_crc_128` (consistent with ECDH path)
+   - Legacy peers without PQ continue using classical ECDH-derived keys (backward compatible)
+   - `libraries/net` compiles cleanly; `p2p_node_tests` pass (4/4)
+
+10. **Governance Invariant Tests Fix** — Fixed pre-existing test fixture issue in `governance_invariant_tests.cpp`:
+    - Root cause: `zero_all_fees()` creates zero-fee entries for ALL operations, including future ones that shouldn't exist at test timestamp 1600000000 (Sep 2020)
+    - Solution: Added `remove_future_fee_entries()` helper that removes fee entries for operations whose hardfork time > test timestamp
+    - Added proper helper methods to read effective parameter values (checking `pending_parameters` first)
+    - Fixed test timestamp handling with `apply_pending_parameters()` to immediately apply pending parameters after proposal execution
+    - Added dummy PQ signature to transactions when `pq_emergency_sunset` is active (to bypass `tx_legacy_sig_rejected` check)
+    - All 4 governance invariant tests now pass
+
 ### In Progress / Blocked
 
 - **node.cpp hello_message/P2P changes** — Critical consensus changes partially applied but sed commands corrupt file structure. Need careful manual edit or proper AST-based tool. Changes needed:

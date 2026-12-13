@@ -235,3 +235,39 @@ and CMake < 3.10 compatibility was removed from CMake 4.5. Configure requires:
 
 Without these flags, `cmake ..` fails with Boost-related errors. These flags
 are already reflected in the verification command in WP-C0 step 6 above.
+## Release signing (WP-C7)
+
+The dual LMS + ML-DSA-87 pipeline needs a PKCS#11 token, OpenSSL 3.5, and
+two pinned Python packages.
+
+| Item | Version | Purpose |
+|------|---------|---------|
+| OpenSSL | 3.5.0 or newer | ML-DSA-87 key generation and signing |
+| SoftHSM 2 | 2.6.1 | PKCS#11 token holding the AES-256-GCM vault key |
+| pyhsslms | 2.0.1 | LMS/HSS implementation (RFC 8554, SP 800-208) |
+| python-pkcs11 | 0.10.1 | PKCS#11 bindings used by the vault |
+
+Install the Python packages with hashes:
+
+```
+python3 -m pip install --require-hashes -r tooling/requirements-release-signing.txt
+```
+
+On a host without root, extract the Debian packages locally:
+
+```
+apt-get download softhsm2 libsofthsm2
+mkdir -p /opt/softhsm
+dpkg-deb -x softhsm2_*.deb /opt/softhsm
+dpkg-deb -x libsofthsm2_*.deb /opt/softhsm
+export BTS_SOFTHSM2_UTIL=/opt/softhsm/usr/bin/softhsm2-util
+export BTS_PKCS11_MODULE=/opt/softhsm/usr/lib/softhsm/libsofthsm2.so
+```
+
+SoftHSM reads the token directory from `SOFTHSM2_CONF`. The release signer
+uses the system configuration in production. The test suite creates a
+temporary configuration for each process.
+
+The upgrade rule is: a new pyhsslms or python-pkcs11 version lands only
+after the full release signing test suite passes on a fresh token and the
+wheel hash is reviewed.

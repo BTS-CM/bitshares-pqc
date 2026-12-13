@@ -1,0 +1,28 @@
+# Pinned dependencies for dual LMS + ML-DSA-87 release signing.
+#
+# Install with hashes:
+#   python3 -m pip install --require-hashes -r tooling/requirements-release-signing.txt
+#
+# pyhsslms implements RFC 8554 and SP 800-208. python-pkcs11 talks to
+# SoftHSM or a hardware PKCS#11 module. hashes cover the Linux x86_64
+# wheels used by CI and the release-signer host, plus the sdists.
+#
+# Upgrade rule: a new version lands only after the full release signing
+# test suite passes on a fresh token and the wheel hash is reviewed.
+
+pyhsslms==2.0.1 \
+    --hash=sha256:78e596b09f7c034788d99951595ff8f5c2f88e5a76a5904af7b837ef71f56219 \
+    --hash=sha256:1bac99cd1ec1433e13c620dfb24498f45fdf1b4d9ff392ca8d7461a68019b7b2
+
+python-pkcs11==0.10.1 \
+    --hash=sha256:703d63847db10636d223a21c4b23d5d1d35c748b3e11b6710cc86b53ed449c0b \
+    --hash=sha256:9aa098df6530ab47db289e32bcc4b2d08a741ca5845e97d26e239e04f395d908 \
+    --hash=sha256:431ab2da60074f08e0a96b6cb4aa61816feebf620a93625f7a0f6579dfc7ef5a \
+    --hash=sha256:7270f8844463f2ac713df63a21d4a8c7111c57ca5edfb8bf34156e45d7cb855b \
+    --hash=sha256:98134f4c8ef5f335df9f4f2e60994eb8dbc3872a3aa30641e7002b3c14a40826 \
+    --hash=sha256:969acd3553d6f8777c3aa003395b24e7d03bcd58fc7d84e5840bc1cc669ce8cb \
+    --hash=sha256:e0d7ccede3b3145a678d7c8c59b3c64dcebeb77c9146ad3394a4b1309c4ab2a2
+
+asn1crypto==1.5.1 \
+    --hash=sha256:db4e40728b728508912cbb3d44f19ce188f218e9eba635821bb4b68564f8fd67 \
+    --hash=sha256:13ae38502be632115abf8a24cbe5f4da52e3b5231990aff31123c805306ccb9c

@@ -34,7 +34,7 @@ jobs:
       - name: Build
         run: |
           cd repos/bitshares-core
-          cmake --build build -j$(nproc)
+          nice -n 19 cmake --build build -j4
       - name: Run tests
         run: |
           cd repos/bitshares-core/build
@@ -100,6 +100,30 @@ jobs:
       - name: Run flake8
         run: cd repos/python-bitshares && flake8 || true
 
+  release-signing:
+    runs-on: ubuntu-24.04
+    container: debian:trixie
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install SoftHSM, OpenSSL 3.5, and Python
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends \
+            ca-certificates python3 python3-venv python3-pip \
+            softhsm2 libsofthsm2 openssl
+          openssl version
+          openssl list -signature-algorithms | grep -q ML-DSA-87
+      - name: Install pinned signing dependencies
+        run: |
+          python3 -m venv /opt/release-venv
+          /opt/release-venv/bin/pip install --require-hashes \
+            -r tooling/requirements-release-signing.txt
+      - name: Run release signing tests
+        run: |
+          nice -n 19 /opt/release-venv/bin/python -m unittest \
+            tooling.tests.test_secret_sharing \
+            tooling.tests.test_release_signing -v
+
   reproducible-build:
     runs-on: ubuntu-24.04
     steps:
@@ -114,13 +138,13 @@ jobs:
         run: |
           cd repos/bitshares-core
           cmake -S . -B build1 -DCMAKE_BUILD_TYPE=Release
-          cmake --build build1 -j$(nproc)
+          nice -n 19 cmake --build build1 -j4
           sha256sum build1/programs/witness_node/witness_node > /tmp/hash1.txt
       - name: Build second time
         run: |
           cd repos/bitshares-core
           cmake -S . -B build2 -DCMAKE_BUILD_TYPE=Release
-          cmake --build build2 -j$(nproc)
+          nice -n 19 cmake --build build2 -j4
           sha256sum build2/programs/witness_node/witness_node > /tmp/hash2.txt
       - name: Compare hashes
         run: diff /tmp/hash1.txt /tmp/hash2.txt

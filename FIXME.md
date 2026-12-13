@@ -1974,17 +1974,59 @@ The formal model in `formal/pq_authority/` treats key presence as
 the two definitions coincide. If a chain authority can carry a zero-weight key,
 add a config with an explicit key-count field and align the classifier.
 
-## FIXME-ses-20261212-20261212-230812 — Pin release-signing dependencies and HSM key state
+## [x] FIXME-ses-20261212-20261212-230812 — Pin release-signing dependencies and HSM key state
 
 **Session:** ses-20261212
 **Created:** 2026-12-12
+**Resolved:** 2026-12-13
 **Severity:** Important
 
-`tooling/release_sign.py` has LMS and ML-DSA-87 code paths, but neither
-`pyhsslms` nor `liboqs-python` is installed in this environment. The tool
-therefore emits signed placeholders instead of real signatures. LMS one-time
-key state persists to a sidecar JSON file, not an HSM.
+`tooling/release_sign.py` had LMS and ML-DSA-87 code paths, but neither
+`pyhsslms` nor `liboqs-python` was installed. The tool emitted placeholders
+instead of real signatures, and LMS one-time key state persisted to a sidecar
+JSON file, not an HSM.
 
-Resolution: pin both packages in `REQUIREMENTS.md`, add a known-answer test
-that signs a fixed artifact and verifies both legs, and decide whether the
-LMS state file is acceptable for release signing or must move to an HSM.
+**Resolution:** `pyhsslms==2.0.1` and `python-pkcs11==0.10.1` are pinned by
+wheel hash in `tooling/requirements-release-signing.txt` and recorded in
+`REQUIREMENTS.md`. The LMS key and index ledger are sealed with a
+non-extractable SoftHSM AES-256-GCM key, and ML-DSA-87 signs through OpenSSL
+3.5. The full suite (41 tests) and an end-to-end SoftHSM run pass; evidence is
+in `build/evidence/release-signing-audit.json`.
+
+## FIXME-ses-d9793fce-20261213 — Independent review of the Shamir implementation
+
+**Session:** ses_d9793fcebffe3aIriIEpfGGsap
+**Created:** 2026-12-13
+**Severity:** Important
+**Tag:** frontier
+
+`tooling/secret_sharing.py` splits the token PIN and the backup recovery
+secret 3-of-5 over GF(256). It passes a fixed-polynomial vector, every
+3-of-5 subset, and rejection tests for insufficient, duplicate, and
+mixed-threshold shares. The construction has not had an independent
+cryptographic review. Do not treat it as a reviewed primitive until a
+cryptographer signs off.
+
+## FIXME-ses-d9793fce-20261213b — SoftHSM is a software token, not a hardware HSM
+
+**Session:** ses_d9793fcebffe3aIriIEpfGGsap
+**Created:** 2026-12-13
+**Severity:** Important
+
+SoftHSM 2.6.1 protects the vault key with file permissions on the token
+directory. A root compromise of the signer host defeats both SoftHSM and the
+PIN file. The pipeline uses standard PKCS#11 calls, so a hardware module
+swaps in with no code change. Move to a hardware token before the first
+mainnet release signing ceremony.
+
+## FIXME-ses-d9793fce-20261213c — chain_test reports 165 failures
+
+**Session:** ses_d9793fcebffe3aIriIEpfGGsap
+**Created:** 2026-12-13
+**Severity:** Critical
+
+`chain_test` builds and links but reports 165 failures, including a memory
+access violation in `p2p_node_tests/an_occupied_endpoint_is_waited_for` and
+address-in-use errors. The P2P crash needs triage before the gate can claim a
+clean test run. Split the failures into pre-existing infrastructure faults and
+PQ regressions, then fix or record each one.

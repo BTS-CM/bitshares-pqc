@@ -7,6 +7,21 @@ AES-256-GCM symmetric, SHA-384 hashing, LMS release signing). The work is
 executed as reviewable feature branches and commits across bitshares-core,
 fc, graphene, bitshares-js, and python-bitshares — never one monolithic rewrite.
 
+## Tone
+
+Keep your chat verbiage dense and agentic to conserve tokens while maximizing context.  
+Please batch tool calls as we incur server costs in both token usage and per calls terms. 
+Be methodical.  Be persistant.  Compartmentalize your tasks so you do not become overwhelmed.
+If in your work you find anything that needs to be done add it to TODO.md
+If any task is beyond your capacity skip it, add it to FIXME.md, and find another task on TODO.md
+Code quality matters!  Keep it DRY. Complex crypto or constructions should be commented inline. 
+Always keep busy on other tasks while terminal processes compile. 
+If asked to audit, only audit and append to TODO, and commit; do not repair unless given instruction to switch to repairs. 
+If asked to repair, take responsibility for the task at hand, when its complete, commit, and choose a new TODO.md line item. 
+If asked to build or perform complex repair, first write a spec, then write a plan, then build, then audit your build, then revise, then commit. 
+Use [o] to indicate you claim a task from TODO and [x] to mark it complete; [o] will prevent race conditions with other agents. 
+Always use "nice -n 19 and -j3" when launching cpu and ram intensive tasks.
+
 ---
 
 ## Specification Precedence (Binding — No Ambiguity)
@@ -29,6 +44,9 @@ documents are subordinate and must be corrected to match.
 1. Wire gating, activation, migration metrics, API compatibility, memo correctness, conformance, replay → A2 doctrine wins.
 2. Where A1 and A2 conflict on wire format, activation, migration, P2P directionality, replay → A2 wins.
 3. A1 wins only where A2 is silent: constant-time ECDH, canonical state anchor, canary, formal models, governance floors, KDF tiers, hash-family separation.
+
+**Note:**
+BTS-PQ-1 Base Specification, BTS-PQ-1-A1, and BTS-PQ-1-A2 were developed by a frontier model, are ground truth, and should not be edited. 
 
 ---
 
@@ -106,6 +124,9 @@ fork activates without Gate G1.
   or side-channel analysis you cannot verify, tag it `frontier` and bow out —
   do not guess or implement crypto you cannot verify. Check items off when
   resolved; never delete unresolved items.
+- **Low-priority builds.** Run every build, make, and compile on low priority
+  with `nice -n 19` and `-j4` (for example: `nice -n 19 cmake --build . -j4`).
+  Never use `-j$(nproc)` or bare `-j`.
 
 ## Folder Structure
 
@@ -118,27 +139,65 @@ workspace/
 ├── BitShares_PQC_Build_Specification.md           # converted spec (normative plan BTS-PQ-1, Rank 2)
 ├── BitShares_PQC_Build_Specification.pdf          # source specification
 ├── docs/
-│   ├── BTS-PQ-1-A3-Repair-Specification.md       # Rank 3: merged normative repair spec
-│   ├── superpowers/plans/2026-12-08-pqc-repair-adoption-plan.md  # Rank 4: ordered implementation plan
-│   ├── pre-implementation-formalization.md        # 90-day readiness plan
-│   ├── BSIP-137-variant-types.md                  # BSIP drafts (137-153)
-│   ├── BSIP-138-pq-key-derivation.md
-│   ├── BSIP-139-pq-memo-format.md
-│   ├── BSIP-140-pq-key-registry.md
-│   ├── BSIP-141-confidential-ops-deprecation.md
-│   ├── BSIP-142-fee-schedule.md
-│   ├── BSIP-143-htlc-balance-claim.md
-│   ├── BSIP-144-legacy-sunset.md
-│   ├── BSIP-145-state-hash.md
-│   ├── BSIP-146-dual-verifier.md
-│   ├── BSIP-147-canonical-encoding.md
-│   ├── BSIP-148-governance-invariants.md
-│   ├── BSIP-149-ecdsa-canary.md
-│   ├── BSIP-150-protected-profile.md
-│   ├── BSIP-151-hash-families.md
-│   ├── BSIP-152-commitment-mode.md
-│   ├── BSIP-153-api-compat.md
-│   └── bsip-index.json                            # BSIP → gate mapping
+│   ├── attack-tree.md                              # priced attack vectors (R6-AD-03)
+│   ├── bsip-index.json                             # BSIP → gate mapping
+│   ├── release-signing-runbook.md                  # dual LMS+ML-DSA release signing procedure
+│   ├── deliverable/                                # full spec + BSIPs + whitepapers (PDF + MD)
+│   │   ├── BitShares_PQC_Build_Specification.md    # converted spec (normative plan BTS-PQ-1, Rank 2)
+│   │   ├── BitShares_PQC_Build_Specification.pdf   # source specification
+│   │   ├── BitShares_PQC_Build_Specification_Version_2.0.md  # legacy v2.0
+│   │   ├── BitShares_PQC_Developer_Whitepaper.md   # technical whitepaper
+│   │   ├── BitShares_PQC_Exchange_Pitchdeck.md     # investor pitch deck
+│   │   ├── BitShares_PQC_Investor_Lightpaper.md    # investor lightpaper
+│   │   ├── BSIP-137-variant-types.md               # BSIP drafts (137-153)
+│   │   ├── BSIP-138-pq-key-derivation.md
+│   │   ├── BSIP-139-pq-memo-format.md
+│   │   ├── BSIP-140-pq-key-registry.md
+│   │   ├── BSIP-141-confidential-ops-deprecation.md
+│   │   ├── BSIP-142-fee-schedule.md
+│   │   ├── BSIP-143-htlc-balance-claim.md
+│   │   ├── BSIP-144-legacy-sunset.md
+│   │   ├── BSIP-145-state-hash.md
+│   │   ├── BSIP-146-dual-verifier.md
+│   │   ├── BSIP-147-canonical-encoding.md
+│   │   ├── BSIP-148-governance-invariants.md
+│   │   ├── BSIP-149-ecdsa-canary.md
+│   │   ├── BSIP-150-protected-profile.md
+│   │   ├── BSIP-151-hash-families.md
+│   │   ├── BSIP-152-commitment-mode.md
+│   │   ├── BSIP-153-api-compat.md
+│   │   ├── PQ_API_DOCUMENTATION.md
+│   │   ├── gpg-key-rotation-transition.md
+│   │   ├── replay-scope.md
+│   │   ├── retractions.md
+│   │   ├── security-target.md
+│   │   └── bsip-index.json                         # BSIP → gate mapping
+│   ├── superpowers/                                # superpowers skill plans & specs (canonical)
+│   │   ├── plans/                                  # implementation plans (2026-12-*)
+│   │   └── specs/                                  # design specs (wp-js-pq*-design.md)
+│   └── working/                                    # working docs, evidence, fixtures, plans
+│       ├── BTS-PQ-1-A3-FINAL-AUDIT-REPORT.md
+│       ├── BTS-PQ-1-A3-Repair-Specification.md     # Rank 3: merged normative repair spec
+│       ├── pre-implementation-formalization.md     # 90-day readiness plan
+│       ├── wp-c1-implementation-plan.md            # WP-C1 implementation plan
+│       ├── wp-x3-drift-response-procedure.md
+│       ├── wp-x3-interop-matrix-design.md
+│       ├── wp-x4-exchange-sandbox.md
+│       ├── wp-x4-sunset-guard-drill.md
+│       ├── wp-x4-testnet-rehearsal-plan.md
+│       ├── wp-x4-witness-drill-procedure.md
+│       ├── wp-c1-implementation-plan.md
+│       ├── liboqs-commit-pin.md
+│       ├── operation-tags.csv
+│       ├── references.json
+│       ├── bsip-index.json                         # BSIP → gate mapping
+│       ├── attack-tree.md                          # priced attack vectors (R6-AD-03)
+│       ├── release-signing-runbook.md              # dual LMS+ML-DSA release signing procedure
+│       ├── evidence/                               # audit evidence (formal, timing, interop)
+│       ├── fixtures/                               # test fixtures, ACVP vectors
+│       └── superpowers/                            # superpowers working specs
+│           ├── plans/                              # implementation plans (2026-12-*)
+│           └── specs/                              # design specs (wp-js-pq*-design.md)
 ├── reviews/                                       # Source comparison documents (read-only)
 │   ├── Comparison Spec vs Pi314.md                # Rank 6: A1 (pi314x adoption)
 │   └── Comparison Spec vs Core Pull 2869.md       # Rank 5: A2 (PR #2869 adoption)
@@ -290,6 +349,9 @@ project's audit-director discipline.
 2. **Document the fix** in FIXME.md with sessionID + timestamp.
 3. **Do not leave broken tests or builds** as "pre-existing" excuses — the acceptance criteria (AX-x) require clean builds.
 4. **Core libraries take priority** (graphene_protocol, graphene_chain, graphene_db, witness_node). Test targets must pass before considering a work package complete.
+5. **Build resource limit.** Run every build, make, and compile on low priority
+   with `nice -n 19` and `-j4` (for example: `nice -n 19 cmake --build . -j4`).
+   Never use `-j$(nproc)` or bare `-j`.
 
 This applies to all repos in this workspace: bitshares-core, bitshares-js, python-bitshares.
 
@@ -340,3 +402,102 @@ The build agent (Nemotron 3.5 120B) will execute the ordered tasks in:
 
 Starting with Phase 0 (Tasks 0.0-0.7), then Phase 1 (Tasks 1.1-1.10), etc.
 Each task: write failing test → verify it fails → implement → verify passes → commit with evidence block.
+
+---
+
+## Onboarding Guide for Future Agents
+
+### Quick Start Checklist
+1. **Read AGENTS.md completely** — this is your constitution
+2. **Read TODO.md** — current priorities and session summaries
+3. **Read FIXME.md** — known issues, blockers, frontier items
+4. **Run tests to verify environment**:
+   ```bash
+   cd /workspace/repos/bitshares-core
+   GRAPHENE_TESTING_GENESIS_TIMESTAMP=1600000000 ./build/tests/chain_test --run_test=governance_invariant_tests
+   GRAPHENE_TESTING_GENESIS_TIMESTAMP=1600000000 ./build/tests/chain_test --run_test=p2p_node_tests
+   ```
+5. **Understand the spec hierarchy** (PRECEDENCE in AGENTS.md §2):
+   - Rank 1: External Standards (FIPS 203/204/205, SP 800-56C, CNSA 2.0)
+   - Rank 2: BTS-PQ-1 Base Specification (BitShares_PQC_Build_Specification.md)
+   - Rank 3: BTS-PQ-1-A3 Repair Specification (working/BTS-PQ-1-A3-Repair-Specification.md)
+   - Rank 4: Repair Implementation Plan (working/superpowers/plans/2026-12-08-pqc-repair-adoption-plan.md)
+   - Rank 5-6: Comparison docs (reviews/)
+   - Rank 7: Audit Plan (tooling/AUDIT_PLAN.md)
+   - Rank 8: Individual Skills (skills/*/SKILL.md)
+
+### Key Files to Know
+| File | Purpose |
+|------|---------|
+| `AGENTS.md` | This file — your constitution |
+| `TODO.md` | Running task list, session summaries |
+| `FIXME.md` | Blockers, frontier items, deferred work |
+| `BitShares_PQC_Build_Specification.md` | Normative spec (Rank 2) |
+| `docs/working/BTS-PQ-1-A3-Repair-Specification.md` | Normative repair spec (Rank 3) |
+| `docs/working/superpowers/plans/2026-12-08-pqc-repair-adoption-plan.md` | Ordered task list (Rank 4) |
+| `tooling/AUDIT_PLAN.md` | Master audit coordination (Rank 7) |
+| `skills/*/SKILL.md` | Audit checklists (Rank 8) |
+
+### Critical Workflows
+
+**Before any coding:**
+1. Check TODO.md for current priority
+2. Invoke relevant skill (brainstorming, systematic-debugging, etc.)
+3. Write failing test first (TDD)
+4. Implement, test, commit with conventional message
+
+**When blocked:**
+1. Add to FIXME.md with sessionID + timestamp
+2. Tag `frontier` if crypto/formal verification/side-channel beyond your ability
+3. Pick next TODO item
+
+**When done with a task:**
+1. Run relevant tests
+2. Update TODO.md (check off)
+3. Commit with conventional message
+4. Update FIXME.md if applicable
+
+### Build Commands
+```bash
+# Low-priority build (always use nice -n 19)
+cd /workspace/repos/bitshares-core
+nice -n 19 cmake --build build --target chain_test -j3
+
+# Run specific test suites
+GRAPHENE_TESTING_GENESIS_TIMESTAMP=1600000000 ./build/tests/chain_test --run_test=governance_invariant_tests
+GRAPHENE_TESTING_GENESIS_TIMESTAMP=1600000000 ./build/tests/chain_test --run_test=p2p_node_tests
+
+# PQ KAT tests
+./build/libraries/fc/tests/all_tests --run_test=pq_*
+./build/libraries/fc/tests/all_tests --run_test=acvp_ml_dsa*  # ML-DSA-87 ACVP
+./build/libraries/fc/tests/all_tests --run_test=acvp_ml_kem*  # ML-KEM-1024 ACVP
+
+# Timing tests (nightly only)
+BTS_RUN_PQ_TIMING_TESTS=1 ./build/libraries/fc/tests/all_tests --run_test=mldsa87_constant_time_test
+```
+
+### Repository Map
+| Repo | Purpose | Key Files |
+|------|---------|-----------|
+| `repos/bitshares-core` | Core blockchain (C++) | `libraries/fc/` (crypto), `libraries/chain/` (consensus), `libraries/net/` (P2P) |
+| `repos/bitshares-fc` | Crypto library (submodule) | `src/crypto/` (ML-DSA, ML-KEM, SLH-DSA) |
+| `repos/bitshares-js` | JavaScript SDK | `lib/serializer/` (auto-generated), `lib/ecc/` |
+| `repos/python-bitshares` | Python SDK | `bitshares/`, `bitsharesapi/` |
+
+### Critical Reminders
+- **Never hand-edit `bitshares-js/lib/serializer/src/operations.js`** — it's auto-generated from core's `js_operation_serializer`
+- **Always use `nice -n 19 -j3`** for builds (resource limits)
+- **Pre-existing test failures are not exempt** — fix if you touch the code
+- **Audit subagents are read-only** — they return JSON evidence, never commit
+- **One logical change per commit** with conventional messages
+- **Funding = Zero** — all audits internal via skills
+- **Network is live, value-bearing** — every consensus change is irreversible
+
+### Escalation Path
+1. Skill checklists → `build/audit-round-N/<skill>.json`
+2. Dispatcher compiles findings → synthesizes repair TODOs
+3. Critical/Important findings must close before merge
+4. Gate G1 must pass before mainnet activation (see AGENTS.md §10)
+
+---
+*Last updated: 2026-12-13. Update this section when processes change.*

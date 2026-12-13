@@ -124,6 +124,17 @@
     - Added dummy PQ signature to transactions when `pq_emergency_sunset` is active (to bypass `tx_legacy_sig_rejected` check)
     - All 4 governance invariant tests now pass
 
+11. **Gitian-Equivalent Reproducible Builds + PQC Release Docs (FIXME-143001)** — Implemented 90% Gitian solution:
+    - 3-builder CI matrix (2× GitHub Actions + 1× self-hosted) with pinned Ubuntu base image digest (`ubuntu@sha256:7b1a6ab2e44d...`)
+    - Fixed `SOURCE_DATE_EPOCH=1733011200` for deterministic timestamps
+    - Cross-hash verification in CI — all 3 builders must produce bit-identical SHA256
+    - Cosign keyless signatures (GitHub OIDC) on verified hashes
+    - Dockerfiles updated with pinned base image digest and `SOURCE_DATE_EPOCH` build arg
+    - `RELEASE.md`: Comprehensive PQC release notes for witnesses (binary verification, PQ key gen, migration timeline, governance)
+    - `docs/operations/reproducible-builds.md`: Witness operator verification guide (hash, cosign, self-reproduction)
+    - `docs/witness-guide.md`: Witness onboarding with PQC migration checklist
+    - All tests pass: `governance_invariant_tests` (4/4), `p2p_node_tests` (4/4)
+
 ### In Progress / Blocked
 
 - **node.cpp hello_message/P2P changes** — Critical consensus changes partially applied but sed commands corrupt file structure. Need careful manual edit or proper AST-based tool. Changes needed:
@@ -137,21 +148,28 @@
   - generate_hello_user_data accepts optional PQ transcript signature
   - **Status: Changes partially applied but sed commands corrupt file structure. Need careful manual edit or Python script with proper parsing.**
 
-### Files Modified This Session
+### Files Modified This Session (2026-12-13)
 
-- AGENTS.md — Added low-priority build constraint (nice -n 19, -j4)
-- FIXME.md — Resolved side-channel timing items 000310-000314, added pre-existing stacktrace test failure
-- core_messages.hpp — hello_message struct updated (signed_shared_secret, pq_transcript_signature in user_data)
-- core_messages.cpp — FC_REFLECT updated for hello_message
-- node_impl.hxx — generate_hello_user_data signature updated
-- Various audit FIXME items resolved in FIXME.md
-- node.cpp — **PARTIAL/INCOMPLETE** (changes partially applied, file structure corrupted by sed)
+- `.github/workflows/reproducible-build.yml` — New 3-builder reproducible build workflow
+- `Dockerfile`, `docker/Dockerfile.build` — Pinned base image digest, SOURCE_DATE_EPOCH
+- `RELEASE.md` — Comprehensive PQC release notes
+- `docs/operations/reproducible-builds.md` — Witness verification guide
+- `docs/witness-guide.md` — Witness onboarding with PQC checklist
+- `FIXME.md` — FIXME-143001 marked resolved
 
-### Next Steps
+### Next Steps (Priority Order)
 
-1. Fix node.cpp with proper AST-based editing or careful manual edit
-2. Run full build and test suite
-3. Address remaining Critical audit findings (AD-02, AD-07, AD-10, AD-11, AD-12 from Round 3; AD-31 from Round 2; AD-04, AD-08, AD-14, AD-15, AD-16, AD-17, AD-18 from Round 4; etc.)
+1. **Fix node.cpp P2P handshake** — The hello_message changes from AD-12 are partially applied but sed corrupted the file. This blocks the bidirectional KEM handshake verification. Use a Python script with proper AST parsing or careful manual edit.
+
+2. **Generate actual ACVP KAT golden vectors** — All interop fixtures (build/fixtures/, docs/working/fixtures/) contain placeholders. Run NIST ACVP KATs against OpenSSL 3.5 backend and populate build/fixtures/core/ with real vectors for cross-repo verification (R7-AD-31, R8-AD-09).
+
+3. **Run dudect 1M-iteration traces** — Evidence logs (dudect_mldsa_sign.log, dudect_mlkem_encaps.log, dudect_hybrid_combiner.log) are required by audit. Trigger .github/workflows/nightly-pq.yml or run locally with `BTS_RUN_PQ_TIMING_TESTS=1`.
+
+4. **CBOM algorithm pinning** — Add detailed algorithm inventory (11 algorithms × 4 repos), backend versions, and KAT status to cyclonedx.json files (R6-AD-13/14/27/28/29).
+
+5. **Cross-repo memo interop** — Align C++ and Python memo context strings/KDF to Appendix F.4 (FIXME-ses-20261211-000116). Add cross-repo memo decrypt test to WP-X3 matrix.
+
+6. **Address remaining Critical audit findings** — AD-02, AD-07, AD-10, AD-11, AD-12 from Round 3; AD-31 from Round 2; AD-04, AD-08, AD-14, AD-15, AD-16, AD-17, AD-18 from Round 4.
 
 ## Open Audit Findings — Round 4 (memo registry / P2P transport / crypto agility / wallet V2)
 

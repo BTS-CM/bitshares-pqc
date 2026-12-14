@@ -46,7 +46,7 @@ documents are subordinate and must be corrected to match.
 3. A1 wins only where A2 is silent: constant-time ECDH, canonical state anchor, canary, formal models, governance floors, KDF tiers, hash-family separation.
 
 **Note:**
-BTS-PQ-1 Base Specification, BTS-PQ-1-A1, and BTS-PQ-1-A2 were developed by a frontier model, are ground truth, and should not be edited. 
+BTS-PQ-1 Base Specification, BTS-PQ-1-A1, and BTS-PQ-1-A2 were developed by a frontier model, are ground truth, and should not be edited, but should only be consulted if BTS-PQ-1-A3 Consolidated Repair Specification is ambiguous or clearly incorrect. 
 
 ---
 
@@ -125,7 +125,7 @@ fork activates without Gate G1.
   do not guess or implement crypto you cannot verify. Check items off when
   resolved; never delete unresolved items.
 - **Low-priority builds.** Run every build, make, and compile on low priority
-  with `nice -n 19` and `-j4` (for example: `nice -n 19 cmake --build . -j4`).
+  with `nice -n 19` and `-j3` (for example: `nice -n 19 cmake --build . -j3`).
   Never use `-j$(nproc)` or bare `-j`.
 
 ## Folder Structure

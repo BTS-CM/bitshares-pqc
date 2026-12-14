@@ -234,19 +234,19 @@
 
 These were found by executing the existing test binaries against current source. They block any claim that Gate G1 is passable.
 
-- [ ] RF-20261214-001 — pq_memo_tests.cpp all 9 cases abort with SIGABRT
+- [x] RF-20261214-001 — pq_memo_tests.cpp all 9 cases abort with SIGABRT — RESOLVED 2026-12-14: rebuild after the BUILD-FIX (PUBLIC FC_PQ_* compile definitions) and fresh chain_test; `--run_test=pq_memo_tests` exits 0, "No errors detected".
     - Context: `tests/tests/pq_memo_tests.cpp` exists (Dec 11) and is linked into chain_test (binary built Dec 12). All 9 cases abort at runtime: roundtrip_recovers_plaintext, canonical_payload_layout, wrong_key_fails_closed, tampered_aead_ciphertext_fails_closed, tampered_kem_ciphertext_fails_closed, mismatched_recipient_ek_fails_closed, hybrid_context_is_distinct, ephemeral_keys_are_unique_per_memo, unsupported_version_is_rejected.
     - Impact: PQ memo path (WP-C3 Task 3.1) is implemented but not verified at runtime. Cannot claim memo fail-closed behavior.
     - Next step: Run each case with a debugger/coredump to find the aborting assertion; likely an FC_ASSERT or exception in pq_memo.cpp or wallet.cpp.
     - Tags: runtime|failure|memo|gate-blocking|needs-human
 
-- [ ] RF-20261214-002 — governance_invariant_tests.cpp aborts (assert + SIGABRT)
+- [x] RF-20261214-002 — governance_invariant_tests.cpp aborts (assert + SIGABRT) — RESOLVED 2026-12-14: same rebuild; `--run_test=governance_invariant_tests` exits 0, "No errors detected".
     - Context: `tests/tests/governance_invariant_tests.cpp` exists (Dec 13), 4 cases: pq_emergency_sunset_latch_cannot_be_cleared, cannot_disable_all_pq_schemes, cannot_disable_pq_scheme_stranding_funds, cannot_extend_or_clear_deadline_after_sunset. All abort with assert_exception/SIGABRT during teardown (pop_block would leave head block null).
     - Impact: Governance invariants (WP-C3 Task 3.4) implemented but not verified at runtime. Cannot claim Gate G1 enforcement of crypto-agility floors.
     - Next step: Reproduce each case, inspect the assert stack trace; the abort appears to be in test teardown (database close), not necessarily the assertion under test.
     - Tags: runtime|failure|governance|gate-blocking|needs-human
 
-- [ ] RF-20261214-003 — chain_test binary is stale relative to source
+- [x] RF-20261214-003 — chain_test binary is stale relative to source — RESOLVED 2026-12-14: chain_test rebuilt in build/; operation_unit_tests, wire_corpus_tests, pq_gated_fields_tests, registry_tests, p2p_node_tests all exit 0.
     - Context: `_build/tests/chain_test` built 2026-12-12 17:53. `tests/tests/serialization_tests.cpp` modified 2026-12-14 02:14 (newer). Tests `operation_tags_are_append_only`, `fee_parameter_tags_follow`, `pq_nested_exact_size_serialization_test`, etc. exist in source but did not match in the binary ("no test cases matching filter").
     - Impact: Serialization gate (AX-R3/AX-R4/AX-R5) not verified. Plan Task 1.5/1.6/1.7 wire-compat tests cannot run.
     - Next step: Rebuild chain_test with `nice -n 19 cmake --build _build --target chain_test -j4`, then rerun the serialization test filter.

@@ -171,3 +171,18 @@ case that fails before and passes after.
 4. `state_hash_tests.cpp` plus `tooling/state_hash_reference.py`, resolving the
    AD-04 scope question first.
 5. `api_arity_tests.cpp`, which overlaps R8-AD-38.
+
+## Rulings during the review fix pass
+
+- A zero `max_bytes` means "no budget enforced". The chain-parameter getter
+  returns 0 when the extension is unset and its declaration says so. The store
+  now accepts on a zero budget. Cost if wrong: a deployment that intended a
+  zero-byte cap cannot express it; no deployment does, and 0 already means
+  "unset" everywhere in `chain_parameters`.
+- The digest test now recomputes the SHA-384 over the documented byte layout
+  independently, so the domain string, input order, and all four inputs are
+  pinned. This closes the review finding that a digest ignoring `chain_id` or
+  the domain string would still pass.
+- The mass-rejection case reuses one prepared bad envelope and asserts both
+  `size()` and `total_bytes()` are unchanged, so it measures the store and not
+  test-side allocation.

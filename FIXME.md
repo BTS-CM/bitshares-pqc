@@ -2242,3 +2242,16 @@ Cross-ref: AD-14 (Critical) resolved in audit round 0 — enforcement code verif
       latch, and add `tests/tests/format_serving_tests.cpp` with a
       pre-activation block byte comparison.
     - Tags: consensus|serving|replay|gate-coverage
+
+[x] FIXME-ses_d8e29e78-20261214-052500 pq_signature_store rejected all signatures under the default chain budget
+    - Context: `chain_parameters::get_maximum_signature_data_size()` returns 0
+      when the extension is unset and documents 0 as "no per-block
+      signature-byte budget enforced". `db_block.cpp` builds the store from
+      that getter. The store's byte check treated 0 as a zero-byte cap, so
+      every PQ signature was rejected and authority verification failed
+      silently in `append_block`.
+    - Impact: any PQ-signed transaction was rejected on a chain where the
+      extension was unset, including the default chain parameters.
+    - Resolved: commit ba7f618. A zero budget now accepts. Regression case
+      `zero_byte_budget_means_unlimited` in `pq_signature_store_tests`.
+    - Tags: resolved|consensus|signature-store

@@ -2224,30 +2224,31 @@ Cross-ref: AD-14 (Critical) resolved in audit round 0 — enforcement code verif
       add a test that a full PQ signed transaction fits.
     - Tags: p0-blocking|consensus
 
-[ ] FIXME-ses_d8e29e78-20261214-051500 Block serving format helpers are dead code (RF-004 format_serving slice)
-    - Context: `database::serialization_format_for_block` (db_block.cpp:88) and
-      `database::fetch_block_for_serving` (db_block.cpp:105) exist but no caller
-      uses them (`grep -rn serialization_format_for_block libraries` matches
-      only the declaration and definition). `fetch_block_for_serving` currently
-      returns `fetch_block_by_id(id)` without applying any format. The net layer
-      builds block messages under the caller's default pq_format.
-    - Impact: a node that re-packs a pre-activation block under
-      `pq_format::current` serves bytes that hash to a different block id, so
-      peers reject the block as unlinkable. A mixed-version network cannot sync.
-      The repair plan task card also requires reading the activation point from
-      chain state, not only the compile-time `HARDFORK_BTS_PQ_1_TIME`.
-    - Progress 2026-12-14: activation height is now recorded at latch
-      promotion (`db_maint.cpp`), `serialization_format_for_block` reads that
-      height instead of the compile-time constant, and generation, fork-switch
-      storage, block fetch, and `application_impl::get_item` all pack/unpack
-      under the block's own format (commits c00dcd1, bc7a1f9).
+[x] FIXME-ses_d8e29e78-20261214-051500 Block serving format helpers are dead code — PROGRESSED 2026-12-14
+    - Context: `database::serialization_format_for_block` (db_block.cpp) and
+      `database::fetch_block_for_serving` (db_block.cpp) exist but no caller
+      uses them. `fetch_block_for_serving` returns `fetch_block_by_id(id)`
+      without applying any format. The net layer builds block messages under
+      the caller's default pq_format.
+    - Progress: activation height is now recorded at latch promotion
+      (`db_maint.cpp`), `serialization_format_for_block` reads that height
+      (plus `is_pq_serialization_active()` for sunset/time-floor paths), and
+      generation, fork-switch storage, block fetch, and
+      `application_impl::get_item` all pack/unpack under the block's own format
+      (commits c00dcd1, bc7a1f9, f4d0ba1, d346077, 74edf4c).
       `format_serving_tests` covers the default, the height decision, the
-      promotion stamp, and a post-activation storage round trip.
-    - Remaining: P2P reception still unpacks an incoming block message under
-      the ambient format (plan Task 5), and transaction relay still uses the
-      ambient format (plan Task 6). Until Task 5 lands, a mixed-format network
-      can serve the right bytes but the receiver can misread them.
-    - Tags: consensus|serving|reception|replay|gate-coverage
+      promotion stamp, a post-activation storage round trip, a direct
+      block_database provider test, and an empty witness PQ signature.
+      block_database now takes a format provider wired at `database::open`, so
+      the reindex/open path (`last()`, `fetch_by_number`, `last_index_entry`)
+      decodes with the right format and no longer truncates post-activation
+      index entries.
+    - Remaining (blocked by other agent's net WIP): P2P reception still unpacks
+      incoming block messages under the ambient format (Task 5), and transaction
+      relay still uses the ambient format (Task 6). Until Task 5 lands, a
+      mixed-format network can serve the right bytes but the receiver can
+      misread them.
+    - Tags: consensus|serving|reception|replay|gate-coverage|blocked
 
 [x] FIXME-ses_d8e29e78-20261214-052500 pq_signature_store rejected all signatures under the default chain budget
     - Context: `chain_parameters::get_maximum_signature_data_size()` returns 0
@@ -2262,7 +2263,7 @@ Cross-ref: AD-14 (Critical) resolved in audit round 0 — enforcement code verif
       `zero_byte_budget_means_unlimited` in `pq_signature_store_tests`.
     - Tags: resolved|consensus|signature-store
 
-[ ] FIXME-ses_d8e29e78-20261214-164500 Current-format block cannot represent an absent PQ witness signature
+[x] FIXME-ses_d8e29e78-20261214-164500 Current-format block cannot represent an absent PQ witness signature — RESOLVED 2026-12-14
     - Context: `signed_block_header::witness_pq_signature` is
       `fc::raw::pq_gated<pq_signature_type>` (not optional). Under
       `pq_format::current` the gated field is always emitted, and an empty
@@ -2271,14 +2272,15 @@ Cross-ref: AD-14 (Critical) resolved in audit round 0 — enforcement code verif
       a PQ signing key therefore cannot produce a serializable current-format
       block.
     - Impact: after activation, before all witnesses register PQ keys, block
-      production or relay with an empty PQ signature aborts on pack/unpack.
-    - Evidence: `format_serving_tests/block_database_uses_the_format_provider`
-      failed with "insufficient bytes for pq_signature_type" until the test
-      supplied a 4627-byte signature.
-    - Next step: make the field `pq_gated<optional<pq_signature_type>>` or allow
-      a zero-length sig as the explicit "no PQ signature" encoding, update the
-      reflect and the block digest, and add a pack/unpack test for both states.
-    - Tags: consensus|serialization|p0-blocking
+      production or relay with an empty PQ signature aborted on pack/unpack.
+    - Resolved: commit e161659 added absent-tag 0xFF: tag(1) || key_ref(32)
+      with no signature bytes. Pack emits 0xFF when sig is empty; unpack
+      reconstructs an empty signature. Empty signatures are never accepted by
+      authority validation (`validate_pq_signee` requires 4627-byte sig), so
+      this is purely a wire encoding. Tests: `empty_signature_round_trip`,
+      `empty_signature_unpacks_from_current_wire`,
+      `empty_witness_pq_signature_round_trips`.
+    - Tags: consensus|serialization|resolved
 
 [ ] FIXME-ses_d8e29e78-20261214-164500 P2P block reception does not choose a format
     - Context: `libraries/net/node.cpp:3864` calls
@@ -2295,21 +2297,20 @@ Cross-ref: AD-14 (Critical) resolved in audit round 0 — enforcement code verif
       wire-compat test that crosses the boundary.
     - Tags: p2p|consensus|serialization|p0-blocking
 
-[ ] FIXME-ses_d8e29e78-20261214-164500 Two sources of truth for "PQ active"
+[x] FIXME-ses_d8e29e78-20261214-164500 Two sources of truth for "PQ active" — RESOLVED 2026-12-14
     - Context: `database::is_pq_serialization_active()` returns true on the
       latch, the emergency sunset, or the hardfork time floor.
-      `serialization_format_for_block()` reads only the recorded activation
-      height. Past the time floor with no promoted stamp, generation sets
-      `state_anchor` and PQ-signs the header (digested under current) but
-      serializes the block legacy, so the anchor and signature never reach the
-      wire and cannot validate.
-    - Impact: a chain that reaches the time floor without a governance latch
-      produces blocks whose PQ fields are dropped.
-    - Next step: derive both functions from one recorded state. Either stamp the
-      activation height when the time floor is first crossed, or make
-      serialization activation depend only on the latch and document the time
-      floor as a governance deadline.
-    - Tags: consensus|governance|serialization|p0-blocking
+      `serialization_format_for_block()` read only the recorded activation
+      height.
+    - Impact: past the time floor with no promoted stamp, generation set
+      `state_anchor` and PQ-signed the header (digested under current) but
+      serialized the block legacy, so the anchor and signature never reached
+      the wire.
+    - Resolved: commit 74edf4c made `serialization_format_for_block()` consult
+      `is_pq_serialization_active()` first. Once PQ is active for any reason,
+      blocks from the next height onward are current-format. The recorded
+      activation height still governs the normal governance-promotion path.
+    - Tags: consensus|governance|serialization|resolved
 
 [ ] FIXME-ses_d8e29e78-20261214-164500 Fork-switch store now keys by data.id()
     - Context: the per-block format scopes changed

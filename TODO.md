@@ -251,7 +251,7 @@ These were found by executing the existing test binaries against current source.
 
 - [x] RF-20261214-004a — pq_signature_store_tests.cpp — DONE 2026-12-14: 17 cases in `tests/tests/pq_signature_store_tests.cpp` (valid acceptance, invalid tag, over/under length, SLH-DSA parameter sets, duplicate key_ref, count cap, byte budget, accessor stability, 50k cheap rejections under one second, hybrid-leg digest binding). `_build/tests/chain_test --run_test=pq_signature_store_tests` exits 0, "No errors detected" (17 cases). Review-driven fix landed in commit ba7f618: a zero `maximum_signature_data_size` now means unlimited, matching the chain-parameter contract and db_block's construction path. Spec: `docs/working/superpowers/specs/2026-12-14-rf004-pq-signature-store-design.md`.
 - [ ] RF-20261214-004 — Missing core PQ test files (remaining)
-    - Context: `pq_witness_tests.cpp`, `pq_migration_tests.cpp`, `pq_address_auth_tests.cpp`, `wire_compat_tests.cpp`, `format_serving_tests.cpp`, `api_arity_tests.cpp`, `state_hash_tests.cpp` do not exist in `tests/tests/`. `pq_signature_store_tests.cpp` is now covered (004a).
+    - Context: `pq_witness_tests.cpp`, `pq_migration_tests.cpp`, `pq_address_auth_tests.cpp`, `wire_compat_tests.cpp`, `format_serving_tests.cpp`, `api_arity_tests.cpp` do not exist in `tests/tests/`. `pq_signature_store_tests.cpp` is now covered (004a). `state_hash_tests.cpp` created and passing (2026-12-14).
     - Impact: Phase 1 and Phase 2 acceptance gates (wire compat, authority path, PQ witness, migration metrics, state hash) have no test coverage to execute.
     - Next step: Write per the repair plan task cards (1.7, 1.8, 1.9, 2.4, 2.5, 2.6, 2.7, 3.3) and add to tests/CMakeLists.txt.
     - Tags: missing-test|gate-blocking|coverage

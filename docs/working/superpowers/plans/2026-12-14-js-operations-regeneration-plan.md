@@ -1,0 +1,35 @@
+# JS operations.js regeneration plan (JS-06 / JS-14)
+
+**Spec:** `docs/working/superpowers/specs/2026-12-14-js-operations-regeneration-design.md`
+
+## Phase 1: Reflector
+
+- [ ] 1.1 Fix `object_downcast_t` use so object ids render `protocol_id_type("<name>")`.
+- [ ] 1.2 Add `js_name` and `serializer` specializations for `pq_gated<T>`, `std::pair<K,V>`, and `zero_initialized_array<unsigned char,N>`.
+- [ ] 1.3 Add no-emit mappings for `public_key_type`, `pq_public_key_type`, `signature_type`, `pq_signature_type`, and `extensions_type`.
+- [ ] 1.4 Give unnamed `static_variant` instantiations stable identifiers.
+- [ ] 1.5 Rebuild `js_operation_serializer`; confirm output contains no `pq_gated,` bare fields, no `pair<...>`, no `zero_initialized_array<...>`, and no `protocol_id_type("object")` for typed ids.
+
+## Phase 2: JS types
+
+- [ ] 2.1 Add `Types.pair`.
+- [ ] 2.2 Replace `Types.signature_variant` with exact-size `[tag][key_ref(32)][sig]`; implement tag 2 size selection.
+- [ ] 2.3 Update `lib/ecc/src/SignatureVariant.js` to exact-size encode/decode.
+- [ ] 2.4 Update `pq_variant_test.js` expectations to BSIP-137.
+
+## Phase 3: Generator
+
+- [ ] 3.1 Write `tooling/gen_js_operations.py` (normalization, overrides, marker replacement, prettier).
+- [ ] 3.2 Write `tooling/check_js_operations_sync.py`.
+- [ ] 3.3 Run the generator; inspect the diff.
+
+## Phase 4: Verify and repair
+
+- [ ] 4.1 Run `npm run test:serializer` and fix failures.
+- [ ] 4.2 Add a JS test comparing `authority(pq_key_auths)` and `account_migrate_pq` hex against core-produced fixtures.
+- [ ] 4.3 Run the full JS test suite.
+- [ ] 4.4 Record evidence and update TODO/FIXME.
+
+## Phase 5: Commit
+
+- [ ] 5.1 One commit per logical unit: reflector, JS types, generator, regeneration, tests.

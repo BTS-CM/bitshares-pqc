@@ -2223,3 +2223,22 @@ Cross-ref: AD-14 (Critical) resolved in audit round 0 — enforcement code verif
       size) in the hard-fork chain_parameters, document it in BSIP-142, and
       add a test that a full PQ signed transaction fits.
     - Tags: p0-blocking|consensus
+
+[ ] FIXME-ses_d8e29e78-20261214-051500 Block serving format helpers are dead code (RF-004 format_serving slice)
+    - Context: `database::serialization_format_for_block` (db_block.cpp:88) and
+      `database::fetch_block_for_serving` (db_block.cpp:105) exist but no caller
+      uses them (`grep -rn serialization_format_for_block libraries` matches
+      only the declaration and definition). `fetch_block_for_serving` currently
+      returns `fetch_block_by_id(id)` without applying any format. The net layer
+      builds block messages under the caller's default pq_format.
+    - Impact: a node that re-packs a pre-activation block under
+      `pq_format::current` serves bytes that hash to a different block id, so
+      peers reject the block as unlinkable. A mixed-version network cannot sync.
+      The repair plan task card also requires reading the activation point from
+      chain state, not only the compile-time `HARDFORK_BTS_PQ_1_TIME`.
+    - Next step: wrap block and transaction packing in
+      `fc::raw::scoped_pq_format(serialization_format_for_block(num))` on the
+      serving path, drive the activation block from the `pq_serialization_active`
+      latch, and add `tests/tests/format_serving_tests.cpp` with a
+      pre-activation block byte comparison.
+    - Tags: consensus|serving|replay|gate-coverage

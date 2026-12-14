@@ -2261,3 +2261,65 @@ Cross-ref: AD-14 (Critical) resolved in audit round 0 — enforcement code verif
     - Resolved: commit ba7f618. A zero budget now accepts. Regression case
       `zero_byte_budget_means_unlimited` in `pq_signature_store_tests`.
     - Tags: resolved|consensus|signature-store
+
+[ ] FIXME-ses_d8e29e78-20261214-164500 Current-format block cannot represent an absent PQ witness signature
+    - Context: `signed_block_header::witness_pq_signature` is
+      `fc::raw::pq_gated<pq_signature_type>` (not optional). Under
+      `pq_format::current` the gated field is always emitted, and an empty
+      `pq_signature_type` (tag 0, zero-length sig) fails the exact-size unpack:
+      `s > remaining() >= sig_size` in pq_signature.hpp unpack. A witness without
+      a PQ signing key therefore cannot produce a serializable current-format
+      block.
+    - Impact: after activation, before all witnesses register PQ keys, block
+      production or relay with an empty PQ signature aborts on pack/unpack.
+    - Evidence: `format_serving_tests/block_database_uses_the_format_provider`
+      failed with "insufficient bytes for pq_signature_type" until the test
+      supplied a 4627-byte signature.
+    - Next step: make the field `pq_gated<optional<pq_signature_type>>` or allow
+      a zero-length sig as the explicit "no PQ signature" encoding, update the
+      reflect and the block digest, and add a pack/unpack test for both states.
+    - Tags: consensus|serialization|p0-blocking
+
+[ ] FIXME-ses_d8e29e78-20261214-164500 P2P block reception does not choose a format
+    - Context: `libraries/net/node.cpp:3864` calls
+      `message_to_process.as<block_message>()`, which unpacks under the ambient
+      thread-local format (default legacy). No `scoped_pq_format` exists in
+      `libraries/net`. The plan's Task 5 peek is infeasible as written because
+      `block_message` reflects `(block)(block_id)` (core_messages.cpp:56), so the
+      leading bytes are the block, not the id.
+    - Impact: a peer that serves a current-format block is mis-parsed by a
+      receiver using legacy, so sync stalls at the first post-activation block.
+    - Next step: either move `block_id` ahead of `block` in `block_message`
+      (wire change, version-gated) or attempt legacy unpack, validate
+      `block.id() == block_id`, and retry under current on mismatch. Add a
+      wire-compat test that crosses the boundary.
+    - Tags: p2p|consensus|serialization|p0-blocking
+
+[ ] FIXME-ses_d8e29e78-20261214-164500 Two sources of truth for "PQ active"
+    - Context: `database::is_pq_serialization_active()` returns true on the
+      latch, the emergency sunset, or the hardfork time floor.
+      `serialization_format_for_block()` reads only the recorded activation
+      height. Past the time floor with no promoted stamp, generation sets
+      `state_anchor` and PQ-signs the header (digested under current) but
+      serializes the block legacy, so the anchor and signature never reach the
+      wire and cannot validate.
+    - Impact: a chain that reaches the time floor without a governance latch
+      produces blocks whose PQ fields are dropped.
+    - Next step: derive both functions from one recorded state. Either stamp the
+      activation height when the time floor is first crossed, or make
+      serialization activation depend only on the latch and document the time
+      floor as a governance deadline.
+    - Tags: consensus|governance|serialization|p0-blocking
+
+[ ] FIXME-ses_d8e29e78-20261214-164500 Fork-switch store now keys by data.id()
+    - Context: the per-block format scopes changed
+      `_block_id_to_block.store( (*ritr)->id, ... )` to
+      `(*ritr)->data.id()` so the packed bytes and index id use one format.
+      When a fork item was decoded under a different format than its own block
+      height (possible once reception is fixed), the fork-db id and the
+      recomputed id can diverge.
+    - Impact: harmless today because all blocks are legacy; a hazard once
+      reception selects a format.
+    - Next step: after the reception fix, assert the two ids agree at fork
+      insertion and keep the format-scoped recomputation.
+    - Tags: consensus|fork|minor

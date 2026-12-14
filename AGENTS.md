@@ -249,6 +249,8 @@ workspace/
 │   ├── state_hash_reference.py
 │   ├── pq_canary.py
 │   ├── audit_consensus_hashes.py
+│   ├── websearch.py                    # POST helper for open-websearch /search endpoint
+│   ├── websearch.sh                    # shell wrapper for local open-websearch daemon
 │   └── ...
 ├── build/                                         # evidence, artifacts, audit rounds (gitignored)
 │   ├── audit-round-N/                             # per-round auditor JSON + REPAIRS.md

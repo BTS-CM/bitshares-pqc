@@ -276,6 +276,27 @@ The interop matrix (WP-X3) must verify byte-identical serialization between core
 
 ---
 
+## Web Search (when the native tool is blocked)
+
+The native `websearch` tool returns HTTP 402 (blocked at the backend / no quota)
+when the backend quota is exhausted. To restore web search in this environment:
+
+1. **Ask the user to restart their VPN** — outbound network access to search
+   engines requires an active VPN.
+2. **Verify the daemon:** `curl -s http://127.0.0.1:3000/health`
+   → `{"status":"ok","data":{"daemon":"running"},...}`
+3. **If the daemon is not running:** start it with
+   `nohup npx -y open-websearch@latest serve --host 127.0.0.1 --port 3000 \
+     > /tmp/opencode/owsserver.log 2>&1 &` then wait ~8s and re-check `/health`.
+4. **Query:** Use `tooling/websearch.py "<query>" [limit] [engine]` or
+   `tooling/websearch.sh "<query>" [engine] [limit]`. The default engine is
+   DuckDuckGo; use `bing` if DuckDuckGo is blocked.
+
+See `skills/self-heal-websearch/SKILL.md` for the full procedure, and
+`tooling/websearch.py` / `tooling/websearch.sh` for the helper scripts.
+
+---
+
 ## How Work Flows Here
 
 1. Pick a work package from the spec (WP-C0..C8, WP-J0..J5, WP-P0..P4,

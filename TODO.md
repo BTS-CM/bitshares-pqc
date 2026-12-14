@@ -251,9 +251,9 @@ These were found by executing the existing test binaries against current source.
 
 - [x] RF-20261214-004a — pq_signature_store_tests.cpp — DONE 2026-12-14: 17 cases in `tests/tests/pq_signature_store_tests.cpp` (valid acceptance, invalid tag, over/under length, SLH-DSA parameter sets, duplicate key_ref, count cap, byte budget, accessor stability, 50k cheap rejections under one second, hybrid-leg digest binding). `_build/tests/chain_test --run_test=pq_signature_store_tests` exits 0, "No errors detected" (17 cases). Review-driven fix landed in commit ba7f618: a zero `maximum_signature_data_size` now means unlimited, matching the chain-parameter contract and db_block's construction path. Spec: `docs/working/superpowers/specs/2026-12-14-rf004-pq-signature-store-design.md`.
 - [x] RF-20261214-004 — Missing core PQ test files (remaining)
-    - Context: `pq_witness_tests.cpp` created and passing (2026-12-14). `state_hash_tests.cpp` created and passing. Remaining: `pq_migration_tests.cpp`, `pq_address_auth_tests.cpp`, `wire_compat_tests.cpp`, `format_serving_tests.cpp`, `api_arity_tests.cpp`.
-    - Impact: Phase 1 and Phase 2 acceptance gates (wire compat, authority path, PQ witness, migration metrics, state hash) have partial test coverage.
-    - Next step: Write `pq_migration_tests.cpp` next per repair plan task cards.
+    - Context: `pq_witness_tests.cpp`, `pq_migration_tests.cpp`, `format_serving_tests.cpp`, `state_hash_tests.cpp` all created and passing (2026-12-14). Remaining: `pq_address_auth_tests.cpp`, `wire_compat_tests.cpp`, `api_arity_tests.cpp`.
+    - Impact: Phase 1 and Phase 2 acceptance gates have near-complete test coverage.
+    - Next step: Write `pq_address_auth_tests.cpp` per repair plan task cards.
     - Tags: missing-test|gate-blocking|coverage
 
 ## Open Audit Findings — Round 4 (memo registry / P2P transport / crypto agility / wallet V2)

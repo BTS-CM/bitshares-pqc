@@ -193,6 +193,14 @@ EXTRA_DEFINITIONS = """var extendable_operation_result = types.lazy(function () 
 
 """
 
+# Backward-compatible aliases emitted after the generated block. The reflector
+# strips a trailing "_operation" from struct names, so the canonical JS name is
+# core's operation tag name. Clients that used the struct-style name keep
+# working through an alias.
+GENERATED_ALIASES = {
+    "unblind_to_pq_account_operation": "unblind_to_pq_account",
+}
+
 # Ordered C++ to JS name rewrites. Longer, more specific patterns first.
 NAME_RULES = [
     (
@@ -330,6 +338,16 @@ def assign_operation_list(text):
     return pattern.sub(lambda _m: replacement, text, count=1)
 
 
+def append_aliases(text):
+    lines = [
+        f"export const {alias} = {target};"
+        for alias, target in GENERATED_ALIASES.items()
+    ]
+    if not lines:
+        return text
+    return text.rstrip() + "\n\n" + "\n".join(lines) + "\n"
+
+
 def format_js(text, target):
     """Format a JS fragment with the repo's pinned prettier."""
     if not os.path.exists(PRETTIER):
@@ -361,6 +379,7 @@ def build_block(reflector):
     text = make_variants_lazy(text)
     text = hoist_variants(text)
     text = assign_operation_list(text)
+    text = append_aliases(text)
     # A trailing blank line keeps the end marker separated.
     text = text.rstrip() + "\n\n"
     return text, missing

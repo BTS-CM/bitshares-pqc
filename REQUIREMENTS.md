@@ -128,12 +128,19 @@ only — never shipped as a production validation claim (spec §8.3).
 | Package | Version | Purpose |
 |---------|---------|---------|
 | pypdf | 7.3.0 | PDF → MD conversion (spec conversion, already done) |
+| graphenelib | >=1.5.0,<2.0.0 | Required by python-bitshares (ships graphenebase/graphenecommon). Not on PyPI — install from local wheel or private index. Required to run python-bitshares test suite. |
 
 Installed via:
 ```
 pip3 install pypdf
 ```
 (or `uv pip install pypdf` in this environment)
+
+graphenelib (not on PyPI):
+```
+pip install --no-index /path/to/graphenelib.whl
+```
+or from a private PyPI mirror. Required for `pytest` in repos/python-bitshares.
 
 ## Workspace structure (create if missing)
 

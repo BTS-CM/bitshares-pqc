@@ -73,14 +73,9 @@ int main() {
     migrate.active = auth;
     migrate.new_memo_key = pq_key;
 
-    {
-        fc::datastream<size_t> dbg;
-        fc::raw::pack(dbg, trx);
-        std::cerr << "debug trx stream size " << dbg.tellp() << "\n";
-    }
     std::cout << "{\n";
-    std::cout << "  \"signed_transaction_pq\": \"" << pack_hex(trx) << "\",\n";
     std::cout << "  \"authority_pq\": \"" << pack_hex(auth) << "\",\n";
+    std::cout << "  \"signed_transaction_pq\": \"" << pack_hex(trx) << "\",\n";
     std::cout << "  \"unblind_to_pq_account\": \"" << pack_hex(unblind) << "\",\n";
     std::cout << "  \"account_migrate_pq\": \"" << pack_hex(migrate) << "\"\n";
     std::cout << "}\n";

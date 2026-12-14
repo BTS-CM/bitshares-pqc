@@ -95,3 +95,30 @@ The hand-written header, custom types, and export footer stay in the file.
 - Renaming generated identifiers changes JS internals. The generator keeps
   public names stable through the normalization table; tests catch breakage.
 - Prettier version drift. The check uses the repo's pinned prettier.
+
+## Outcome (2026-12-14)
+
+Implemented as designed, with three additions found during the build.
+
+1. **fc nested-dispatch repair.** The reflected `fc::raw` dispatch
+   (`if_reflected` -> `if_enum` -> reflector) bypassed the exact-size codecs,
+   so a `pq_public_key_type` or `pq_signature_type` nested in a map, pair,
+   vector or static_variant was serialized as `tag || varint(len) || data`
+   instead of the BSIP-137 `tag || data(n)`. `authority` had the same defect,
+   which also disabled the legacy/current format switch for nested
+   authorities. Exact-size specializations now live in `pq_key.hpp`,
+   `pq_signature.hpp` and `authority.hpp`, and `types.hpp` includes
+   `pq_key.hpp` so every translation unit sees them. Core test
+   `pq_nested_exact_size_serialization_test` pins the sizes.
+2. **Lazy generated codecs.** Generated static variants can be mutually
+   recursive with the serializers that use them (`restriction.argument`
+   contains `vector<restriction>`). The generator wraps every generated
+   `static_variant` in `types.lazy` and hoists them to the top of the block.
+   `operation` keeps the header placeholder and is filled with
+   `operation.st_operations = [...]`.
+3. **Core wire oracle.** `tooling/pq_wire_interop.cpp` packs an authority,
+   a signed transaction, `unblind_to_pq_account` and `account_migrate_pq`
+   with the C++ serializer and writes
+   `repos/bitshares-js/test/fixtures/pq_wire_interop.json`.
+   `test/serializer/pq_wire_interop_test.js` asserts byte equality, which is
+   the AX-J1 gate.

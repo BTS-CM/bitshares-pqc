@@ -2080,3 +2080,43 @@ A custom test fixture that:
 ### Priority
 Low - The invariant enforcement code is production-ready. Tests are validation-only.
 
+
+[ ] FIXME-ses_d8e29e78-20261214-013526 RegistryClient fingerprint cannot parse BTSKEM keys
+    - Context: lib/chain/registry-client.js `computeFingerprint` calls
+      PublicKeyVariant.fromPublicKeyString(pqMemoKey). BTSKEM keys use the
+      separate KEM namespace (PREFIX_KEM is deliberately absent from
+      TYPE_BY_PREFIX), so fromPublicKeyString throws. Three tests in
+      test/chain/RegistryClient.js fail (derives an 8-hex-char fingerprint,
+      is deterministic, differs for different keys). The descriptor also
+      reads `.data` off a key that fromKemString returns differently.
+    - Impact: registry client fingerprint display is broken for the only key
+      type it accepts (BTSKEM).
+    - Next step: parse BTSKEM strings with PublicKeyVariant.fromKemString, or
+      detect the prefix and dispatch. Add a regression test with a real
+      BTSKEM string.
+    - Tags: deferred
+
+[ ] FIXME-ses_d8e29e78-20261214-013526 Extension override gaps in generated operations.js
+    - Context: tooling/gen_js_operations.py maps `extension<T>` to
+      `set(future_extensions)` unless EXTENSION_OVERRIDES has an entry. The
+      empty-extension encoding is byte-identical, but a non-empty value would
+      not be. Unmapped types: account_create_operation::ext,
+      account_update_operation::ext (special authorities, buyback options),
+      asset_update_operation::ext (new_precision, skip_core_exchange_rate),
+      asset_publish_feed_operation::ext (initial_collateral_ratio),
+      chain_parameters::ext, htlc_create_operation::additional_options_type,
+      credit_offer_accept_operation::ext.
+    - Impact: JS cannot serialize those extensions yet; AX-J1 holds only for
+      empty extension sets (the common case).
+    - Next step: add JS codecs for special_authority and buyback_options,
+      then extend EXTENSION_OVERRIDES for every mapped type.
+    - Tags: deferred
+
+[ ] FIXME-ses_d8e29e78-20261214-013526 JS operation name change for unblind_to_pq_account
+    - Context: regeneration renamed the JS serializer from
+      `unblind_to_pq_account_operation` to core's `unblind_to_pq_account`.
+      ChainTypes.operations, TransactionBuilder and tests were updated.
+      Downstream SDK users that referenced the old key need the rename.
+    - Impact: source-compatibility break in a pre-release PQ API.
+    - Next step: note the rename in MIGRATION/CHANGELOG for the next JS cut.
+    - Tags: deferred

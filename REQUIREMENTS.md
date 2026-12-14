@@ -41,3 +41,26 @@ Usage (run from each repo root):
 
 See the `workspace-format-delint` skill (`skills/workspace-format-delint/SKILL.md`)
 for the per-language checklist and how findings are grouped by severity.
+
+## Web search (self-heal)
+
+The native `websearch` tool returns HTTP 402 (blocked at the backend / no quota).
+The `self-heal-websearch` skill (`skills/self-heal-websearch/SKILL.md`) restores it
+by running the open-websearch MCP server locally via `npx` and querying it
+through `webfetch` (POST endpoints via a Python `urllib` helper).
+
+| Tool | Role | Installed | Config |
+|------|------|-----------|--------|
+| open-websearch | Web search MCP server daemon | No (install via `npx -y open-websearch@latest`) | Runs on `http://127.0.0.1:3000` |
+| websearch.py | POST helper for `/search` | No (create at `tooling/websearch.py`) | Queries `http://127.0.0.1:3000/search` |
+
+Procedure (from `skills/self-heal-websearch/SKILL.md`):
+
+1. **Ask the user to restart their VPN** — outbound network access to search engines requires an active VPN.
+2. Verify the daemon: `curl -s http://127.0.0.1:3000/health` → `{"status":"ok"}`
+3. Install: `npx -y open-websearch@latest --help` (confirm "open-websearch CLI" prints)
+4. Start daemon: `nohup npx -y open-websearch@latest serve --host 127.0.0.1 --port 3000 > /tmp/opencode/owsserver.log 2>&1 &`
+5. Create `tooling/websearch.py` (Python `urllib` POST helper to `/search`) and `tooling/websearch.sh` (shell wrapper).
+6. Default engine is Bing; set `DEFAULT_SEARCH_ENGINE=duckduckgo` if Bing is blocked.
+
+**First step — ask the user to restart the VPN** before running the heal procedure. Do not proceed with search-dependent work until the VPN is confirmed working via `/health`.

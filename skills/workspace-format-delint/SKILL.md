@@ -30,6 +30,26 @@ read-through for things tools cannot catch (line-length drift introduced by
 generated code, mixed idioms across repos, TODO/FIXME left in committed code,
 etc.).
 
+## Indentation style — per-repo, never changed
+
+The indentation style of each repo was determined from `git HEAD` (pre-PQC
+baseline) and **must never be changed**. Formatters are configured or used
+only in ways that preserve each repo's existing style:
+
+| Repo | Indentation | Source |
+|------|-------------|--------|
+| `repos/python-bitshares` | **4 spaces** | `git show HEAD:bitshares/__init__.py` — `    "bitshares",` |
+| `repos/bitshares-js` | **4 spaces** | `git show HEAD:lib/serializer/src/types.js` — `    fromByteBuffer(b) {` then `        return b.readUint8();` |
+| `repos/bitshares-core` | **3 spaces** | `git show HEAD:libraries/protocol/include/graphene/protocol/pq_signature.hpp` — `   { return std::tie(...)` inside `namespace` |
+
+**Rule:** No formatter may change a file's indentation style. If black,
+prettier, or clang-format would re-indent to a different depth than the
+repo's established style, do not apply it — file a finding instead.
+- Python: black already uses 4 spaces; matches. ✅
+- JavaScript: prettier with `.prettierrc` `tabWidth: 4` uses 4 spaces; matches. ✅
+- C++: clang-format is not installed; hand-check 3-space indent against
+  neighbouring code. Do not add a `.clang-format` with a different indent.
+
 ## Tooling (terminal)
 
 ### Python — repos/python-bitshares (and workspace/tooling *.py)
@@ -96,23 +116,25 @@ BitShares core code — it will fight the project's implicit conventions
 ### 1. Python (black / ruff / flake8 / isort)
 
 - [ ] `black --check repos/python-bitshares` reports no diff (or apply with `black repos/python-bitshares`)
-- [ ] `ruff check repos/python-bitshares` reports no findings (apply with `ruff check --fix`)
+- [ ] `ruff check repos/python-bitshares` reports no findings (apply with `ruff check --fix` **only for safe fixes**; never apply `--fix --unsafe-fixes` which may change semantics or remove needed imports)
 - [ ] `flake8 repos/python-bitshares` reports no findings (install flake8 first)
 - [ ] `isort --check-only repos/python-bitshares` reports no diff (install isort first)
 - [ ] `black --check` and `ruff check` on `tooling/*.py` report no diff/findings
+- [ ] Indentation is 4 spaces throughout; black default matches. ✅
 
 ### 2. JavaScript (prettier / eslint)
 
 - [ ] `npx prettier --check repos/bitshares-js/lib repos/bitshares-js/test` reports no diff
 - [ ] `npx eslint repos/bitshares-js/lib repos/bitshares-js/test` reports no findings
 - [ ] `lib/serializer/src/operations.js` is eslint-ignored (generated from core); verify it is in sync via `tooling/check_js_operations_sync.py`
+- [ ] Indentation is 4 spaces throughout; prettier `tabWidth: 4` matches. ✅
 
 ### 3. C++ (clang-format / clang-tidy / cppcheck — not installed)
 
 - [ ] clang-format not installed; skip until `.clang-format` added and reviewed
 - [ ] clang-tidy not installed; skip
 - [ ] cppcheck not installed; skip
-- [ ] Hand-check brace placement, 3-space indent, include hygiene against neighbouring code
+- [ ] Hand-check brace placement, **3-space indent**, include hygiene against neighbouring code
 
 ### 4. Generated-code invariants
 
@@ -183,3 +205,4 @@ Severity:
 - Any formatter changing consensus-critical C++ code — review by hand, do not blindly apply
 - `operations.js` hand-edited (must be regenerated from core's `js_operation_serializer`)
 - Any inline script outside `tooling/` (AGENTS.md rule) — move to `tooling/` with descriptive name
+- Any formatter or linter changing a file's indentation depth away from the repo's established style (Python 4, JavaScript 4, C++ 3) — **reject the change, do not commit it**

@@ -20,6 +20,16 @@ tooling/liboqs_install/
 .pytest_cache/
 .superpowers/
 
+# Build artifacts (bitshares-core)
+*.o
+Testing/
+_build/
+_build_liboqs/
+_build_test/
+sbom.json
+state-hash-at-hf.json
+words.txt
+
 # OS
 .DS_Store
 Thumbs.db

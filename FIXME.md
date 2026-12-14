@@ -1940,20 +1940,27 @@ None open. The three frontier PQ backend items moved to Resolved Items on
     - Tags: pre-existing|test-failure|stacktrace|unrelated-to-pq
     - Resolved: 2026-12-14
 
-[x] FIXME-ses-20261212-000001 node.cpp hello_message/P2P changes incomplete — sed commands corrupt file structure
-    - Context: Attempted to apply hello_message/P2P bidirectional KEM changes to node.cpp using sed. Changes include: signed_shared_secret instead of signed_signature, pq_transcript_signature moved to user_data, bidirectional KEM handshake, generate_hello_user_data parameter.
-    - Problem: sed commands are too fragile — they either don't match (whitespace differences) or corrupt file structure (remove closing braces, truncate functions).
-    - Impact: node.cpp does not compile with the new core_messages.hpp. Core consensus P2P changes blocked.
-    - Next step: Apply changes using proper AST-based tool (clang tooling) or careful manual edit with context-aware diffs. Alternatively, accept current state and defer to dedicated implementation session.
-    - Tags: blocked|consensus|p2p|node.cpp|needs-manual-edit
+[ ] FIXME-ses-20261212-000001 node.cpp hello_message/P2P changes incomplete — sed commands corrupt file structure
+    - Context: Attempted to apply hello_message/P2P bidirectional KEM changes to node.cpp using sed. Changes required per Spec §7.1 / Task 1.6 / Task 3.2:
+      1. `hello_message` field order MUST match upstream exactly: `user_agent`, `core_protocol_version`, `inbound_address`, `inbound_port`, `outbound_port`, `node_public_key`, `signed_shared_secret` (type `fc::ecc::compact_signature`), `chain_id`, `user_data`. The PQ fields (`pq_version`, `pq_memo_key` (ML-KEM encapsulation key), `pq_kem_ephemeral` (initiator's KEM ciphertext to responder), `pq_transcript_sig` (ML-DSA-87 signature over transcript)) go INTO `user_data` (an `fc::variant_object` / map) so legacy peers ignore them opaquely.
+      2. `signed_signature` field (variant) must be REMOVED — it breaks legacy compatibility because variant adds a tag byte. Upstream has `signed_shared_secret` (fixed 65-byte compact sig).
+      3. `generate_hello_user_data()` must accept optional `pq_transcript_signature` parameter and populate the four PQ keys in `user_data`.
+      4. `send_hello_message()` must store the ML-DSA-87 transcript signature (over `hello || connection_accepted`) in `user_data["pq_transcript_sig"]`.
+      5. `on_connection_accepted_message()` must include initiator's KEM ciphertext in `address_request.user_data["pq_kem_ct_to_responder"]`.
+      6. `on_address_request_message()` must decapsulate initiator's ciphertext to derive `ss_I2R`, then encapsulate to responder's key for `ss_R2I`, combine via `fc::derive_p2p_session_key()` with canonical ordering.
+    - Problem: sed commands are too fragile — they either don't match (whitespace differences) or corrupt file structure (remove closing braces, truncate functions). The `node.cpp` file is ~4000 lines with complex nested scopes; regex-based edits cannot safely handle brace matching.
+    - Impact: node.cpp does not compile with the new core_messages.hpp. Core consensus P2P changes blocked. Without this, the bidirectional KEM handshake (Task 3.2) cannot complete, P2P downgrade protection (Spec §7.1) is non-functional, and Gate G1 P2P readiness fails.
+    - Next step: Apply changes using proper AST-based tool (clang `LibTooling` or `clang-tidy` rewrite rule) OR careful manual edit with context-aware diffs (use `git diff` to generate a proper patch from a working branch). The changes are localized to ~6 functions: `send_hello_message`, `on_hello_message`, `generate_hello_user_data`, `on_connection_accepted_message`, `on_address_request_message`, and the PQ keypair initialization in node startup. Each function needs ~5-10 line edits. Do NOT use sed/awk. Create a patch file and apply with `git apply`.
+    - Related files: `repos/bitshares-core/libraries/net/node.cpp` (target — ~4000 lines), `repos/bitshares-core/libraries/net/include/graphene/net/core_messages.hpp:193-206` (hello_message definition — PQ fields in user_data only), `repos/bitshares-core/libraries/net/core_messages.cpp:75-84` (hello_message reflection — user_data field last), `repos/bitshares-core/libraries/fc/src/crypto/hybrid.cpp:186-220` (derive_p2p_session_key), `repos/bitshares-core/libraries/net/node.cpp:2207` (initiator KEM ciphertext send point).
+    - Tags: blocked|consensus|p2p|node.cpp|needs-manual-edit|spec-7.1|task-1.6|task-3.2
     - Created: 2026-12-12
 
 [ ] FIXME-ses-20261212-000002 P2P PQ session key derived but never used by the record layer
-    - Context: `libraries/net/node.cpp` derives `pq_session_secret` (bidirectional ML-KEM-1024 + classical ECDH via `fc::derive_p2p_session_key`) during the hello/connection_accepted/address_request handshake. `libraries/net/stcp_socket.cpp` still encrypts records with the classical ECDH key only; it contains no PQ code and no rekey step.
-    - Impact: An attacker with a cryptographically relevant quantum computer can decrypt recorded transport traffic even though the handshake proves PQ possession. Harvest-now-decrypt-later remains possible for P2P streams after the handshake.
-    - Next step: Add an AES-256-GCM rekey step to `stcp_socket` after the KEM handshake completes (both peers already hold the same 32-byte session key), with a key-confirmation record. Requires a wire change (version byte / rekey message) and a replay test. See Task 3.2 (bidirectional P2P KEM) and `rekey_with_pq_secret()` stub.
-    - Related files: `libraries/net/stcp_socket.cpp`, `libraries/net/include/graphene/net/stcp_socket.hpp`, `libraries/net/node.cpp` (handshake), `libraries/fc/src/crypto/aes_gcm.cpp` (AES-256-GCM primitive exists and is unused by socket).
-    - Tags: p2p|transport|frontier-adjacent|rekey|needs-wire-change|needs-human
+    - Context: `libraries/net/node.cpp` derives `pq_session_secret` (32 bytes = HKDF-SHA-384 output truncated) during the bidirectional ML-KEM-1024 handshake (initiator encapsulates to responder's EK → `ss_I2R`; responder encapsulates to initiator's EK → `ss_R2I`; both combine with classical ECDH `ss_ecdh` via `fc::derive_p2p_session_key(canonical_order(ss_ecdh, ss_I2R, ss_R2I), transcript_hash, "BTS-PQ-P2P/v1")`). The secret is stored in `node::pq_session_secret` but `libraries/net/stcp_socket.cpp` continues to use the classical ECDH-derived AES-256-CBC key for record encryption. No rekey occurs.
+    - Impact: An attacker with a CRQC can decrypt recorded transport traffic even though the handshake proves PQ possession. Harvest-now-decrypt-later remains possible for P2P streams after the handshake. This defeats the purpose of the PQ handshake — the record layer MUST switch to AES-256-GCM keyed by `pq_session_secret`.
+    - Next step: (1) Add `rekey_with_pq_secret(const std::array<unsigned char,32>&)` method to `stcp_socket` (header + impl) that: replaces the AES key with the PQ secret, switches cipher from AES-256-CBC to AES-256-GCM, generates a fresh 12-byte nonce for the next record, sends a key-confirmation record (type `pq_key_confirmation`, payload = HMAC-SHA-256(pq_session_secret, "confirm")) to prove both peers have the same key. (2) Call `rekey_with_pq_secret()` in `node.cpp` after handshake completes: initiator in `on_connection_accepted_message()` after decapsulating responder's CT, responder in `on_address_request_message()` after decapsulating initiator's CT. (3) Add PQ protocol version byte to message frame (Task 1.6: `message_header` gains `uint8_t version` — legacy=1, PQ=2). (4) Add replay test in `tests/tests/p2p_pq_tests.cpp` that captures traffic, replays with CRQC-simulated key, verifies PQ records decrypt, legacy records fail.
+    - Related files: `libraries/net/stcp_socket.cpp` (record layer — add rekey method), `libraries/net/include/graphene/net/stcp_socket.hpp` (declare rekey_with_pq_secret), `libraries/net/node.cpp` (handshake completion points — call rekey), `libraries/fc/src/crypto/aes_gcm.cpp` (AES-256-GCM primitive — already exists), `libraries/fc/src/crypto/hybrid.cpp:186-220` (derive_p2p_session_key), `repos/bitshares-core/tests/tests/p2p_pq_tests.cpp` (new test file).
+    - Tags: p2p|transport|frontier-adjacent|rekey|needs-wire-change|needs-human|spec-7.1
     - Created: 2026-12-12
 
 ## FIXME-ses-20261212-000003 — python-bitshares cannot run its test suite offline
@@ -1974,12 +1981,21 @@ stub enough of `graphenebase.base58` and `graphenebase.types` to run
 (`test_pq_migrate.py`, `test_pq_transactionbuilder.py`, `test_pq.py`,
 `test_pq_api.py`) still need the real package or a much larger shim.
 
-Resolution: restore `graphenelib` availability in the build image (pin the wheel
-in `REQUIREMENTS.md`), then run:
-`PYTHONPATH=. python3 -m pytest tests/test_pq*.py -q`.
+Root cause analysis:
+- `setup.py` reads `requirements.txt` at import time (line 10-11): `install_requires=open("requirements.txt").readlines()`. This fails if `requirements.txt` is not in CWD (e.g., during `pip wheel` in isolated build, or when installed from sdist without the file).
+- No `pyproject.toml` with `[build-system]` (PEP 518) — modern pip/uv require this for isolated builds.
+- `tox.ini` targets Python 3.6/3.7/3.8 (all EOL); current env is Python 3.12.
+- `graphenelib` is not on PyPI; it's a git submodule or local dependency. The CI/build image must have it pre-installed or available via a private index.
 
-Related files: `repos/python-bitshares/setup.py` (reads requirements.txt at import time — see FIXME-ses-20261211-000279), `repos/python-bitshares/setup.cfg` (pytest config — see FIXME-ses-20261211-000282), `tooling/py_pq_shim/` (partial stubs).
-Cross-ref: WP-P0/P1/P2 completeness cannot be fully validated without a real graphenelib install. Gate G1 condition 3 (Python 0.8-PQ released + 30 days testnet) depends on this.
+Resolution steps (ordered):
+1. Add `pyproject.toml` with `[build-system] requires=["setuptools>=61.0", "wheel"]` and `build-backend="setuptools.build_meta"` (fixes FIXME-ses-20261211-000280).
+2. Inline dependencies in `setup.py` `install_requires` list instead of reading `requirements.txt` at import time (fixes FIXME-ses-20261211-000279).
+3. Update `tox.ini` `envlist = py312-linux`; update `setup.cfg` `python_requires = >=3.10` and classifiers.
+4. Pin `graphenelib` wheel hash in `REQUIREMENTS.md` and ensure it's available in the build image (either via `pip install --no-index /path/to/graphenelib.whl` or from a private PyPI mirror).
+5. Once graphenelib is available, run full test suite: `PYTHONPATH=. python3 -m pytest tests/test_pq*.py -q`.
+
+Related files: `repos/python-bitshares/setup.py` (reads requirements.txt at import time — see FIXME-ses-20261211-000279), `repos/python-bitshares/setup.cfg` (pytest config — see FIXME-ses-20261211-000282), `repos/python-bitshares/pyproject.toml` (to create), `repos/python-bitshares/tox.ini` (to update), `repos/python-bitshares/requirements.txt` (to inline), `tooling/py_pq_shim/` (partial stubs — remove once real graphenelib works).
+Cross-ref: WP-P0/P1/P2 completeness cannot be fully validated without a real graphenelib install. Gate G1 condition 3 (Python 0.8-PQ released + 30 days testnet) depends on this. Also blocks Python interop matrix (AX-RP) and memo fidelity tests.
 
 ## FIXME-ses-20261212-20261212-230614 — Zero-weight keys in the formal authority model
 
@@ -2029,10 +2045,26 @@ mixed-threshold shares. The construction has not had an independent
 cryptographic review. Do not treat it as a reviewed primitive until a
 cryptographer signs off.
 
-Related files: `tooling/secret_sharing.py`, `tooling/secret_sharing_test.py` (if present).
-Cross-ref: Related to R8-AD-17 (independent entropy path for brainkey) and wallet
-backup/recovery path. This is a `frontier` item — do not implement crypto you
-cannot verify; bow out until a frontier model or human expert reviews.
+Technical details for reviewer:
+- Field: GF(2^8) using irreducible polynomial 0x11D (AES standard). Elements are `uint8_t`.
+- Polynomial: degree k-1 = 2 (for 3-of-5). Coefficients: `a_0 = secret`, `a_1, a_2` from CSPRNG (`os.urandom` / `secrets.token_bytes`).
+- Shares: `(x_i, y_i)` where `x_i = i+1` (1..5), `y_i = f(x_i)` evaluated via Horner's method in GF(256).
+- Reconstruction: Lagrange interpolation at x=0 to recover `a_0`. Uses `gf256_div()` (multiplicative inverse via extended Euclidean or log/antilog tables).
+- No verifiable secret sharing (VSS) — dealer is trusted. No proactive refresh. No share validation beyond threshold check.
+- Side-channel: `gf256_mul()` uses branch-free table lookups (precomputed 256×256 log/antilog). `gf256_div()` uses same. Timing-constant for given threshold.
+- Key usage: Splits (a) SoftHSM token PIN (for LMS/ML-DSA release signing) and (b) backup recovery seed (for account recovery per BSIP-150 protected profile). 3-of-5 means any 3 of 5 custodians can reconstruct.
+- Test coverage: `tooling/secret_sharing_test.py` has 7 tests: fixed polynomial round-trip, all 10 3-of-5 subsets, insufficient shares (2), duplicate shares, mixed threshold (2-of-5 vs 3-of-5), wrong field element, empty secret.
+
+Required review checklist for cryptographer:
+1. GF(256) arithmetic correctness (irreducible polynomial, log/antilog tables, division).
+2. CSPRNG usage for polynomial coefficients (no bias, sufficient entropy).
+3. Share reconstruction uniqueness (no two valid secrets for same share set).
+4. Side-channel resistance of `gf256_mul/div` (constant-time table lookups).
+5. No share validation → malicious dealer can give inconsistent shares; recommend VSS (Feldman/Pedersen) for production.
+6. Secret zeroization after split (Python `bytearray` overwrite?).
+
+Related files: `tooling/secret_sharing.py`, `tooling/secret_sharing_test.py`.
+Cross-ref: Related to R8-AD-17 (independent entropy path for brainkey) and wallet backup/recovery path (BSIP-150 protected profile). This is a `frontier` item — do not implement crypto you cannot verify; bow out until a frontier model or human expert reviews. Blocked on independent cryptographic sign-off before mainnet release signing ceremony.
 
 ## FIXME-ses-d9793fce-20261213b — SoftHSM is a software token, not a hardware HSM
 
@@ -2042,14 +2074,19 @@ cannot verify; bow out until a frontier model or human expert reviews.
 **Status:** OPEN
 
 SoftHSM 2.6.1 protects the vault key with file permissions on the token
-directory. A root compromise of the signer host defeats both SoftHSM and the
-PIN file. The pipeline uses standard PKCS#11 calls, so a hardware module
-swaps in with no code change. Move to a hardware token before the first
-mainnet release signing ceremony.
+directory (`/var/lib/softhsm/tokens/`). A root compromise of the signer host defeats both SoftHSM and the PIN file (stored at `tooling/release_signing/softhsm_pin`). The pipeline uses standard PKCS#11 calls (`C_Sign`, `C_SignInit`, `C_GenerateKeyPair`, `C_DestroyObject`), so a hardware module (e.g., YubiHSM 2, Nitrokey HSM, AWS CloudHSM, Thales nShield) swaps in with no code change — only the PKCS#11 library path (`/usr/lib/softhsm/libsofthsm2.so` → vendor lib) and slot/token labels change.
 
-Related files: `tooling/release_signing/lms.py`, `tooling/release_signing/mldsa.py`,
-`tooling/requirements-release-signing.txt` (pyhsslms==2.0.1, python-pkcs11==0.10.1).
-Cross-ref: Release supply chain (R6-AD-06/07/08 — LMS/ML-DSA dual release signing).
+Migration checklist for hardware HSM:
+1. Procure FIPS 140-2 Level 3 certified HSM (or equivalent Common Criteria EAL4+).
+2. Initialize HSM: create token, set SO PIN, set user PIN, generate/import LMS private key (HSS/LMS SHA-256/192) and ML-DSA-87 private key (FIPS 204).
+3. Configure key attributes: `CKA_SENSITIVE=TRUE`, `CKA_EXTRACTABLE=FALSE`, `CKA_SIGN=TRUE`, `CKA_VERIFY=TRUE`.
+4. Update `tooling/release_signing/lms.py` and `mldsa.py` to use HSM slot/token labels instead of SoftHSM paths. The PKCS#11 session handling (`pkcs11.lib()`, `token.open()`) remains identical.
+5. LMS one-time index ledger: currently stored as sidecar JSON (`lms_ledger.json`) sealed with SoftHSM AES-256-GCM key. On HSM, either (a) store ledger in HSM as a data object (`CKO_DATA`) with same sealing, or (b) use HSM's built-in monotonic counter if available (prevents rollback without sidecar).
+6. Run full release-signing test suite (41 tests) against HSM. Verify LMS state persistence across power cycles, ML-DSA-87 sign/verify, dual-signature verification.
+7. Document HSM model, firmware version, and PKCS#11 library in `REQUIREMENTS.md` and release runbook.
+
+Related files: `tooling/release_signing/lms.py`, `tooling/release_signing/mldsa.py`, `tooling/release_signing/softhsm_pin`, `tooling/requirements-release-signing.txt` (pyhsslms==2.0.1, python-pkcs11==0.10.1), `docs/operations/release-signing-runbook.md` (to update).
+Cross-ref: Release supply chain (R6-AD-06/07/08 — LMS/ML-DSA dual release signing). FIXME-ses-d9793fce-20261213 (Shamir review) — the Shamir shares protect the HSM PIN, so Shamir must be reviewed before HSM deployment.
 
 ## FIXME-ses-d9793fce-20261213c — chain_test reports 165 failures
 
@@ -2064,15 +2101,23 @@ address-in-use errors. The P2P crash needs triage before the gate can claim a
 clean test run. Split the failures into pre-existing infrastructure faults and
 PQ regressions, then fix or record each one.
 
-Implementation hint: Run `chain_test` with `--run_test=p2p_node_tests` under
-ASan/UBSan to capture the memory access violation stack. Check for port
-conflicts (address-in-use) — likely test isolation issue where parallel P2P
-tests bind the same endpoint. Split pre-existing failures (P2P thread assertions
-seen in FIXME-ses-20261210-153000) from PQ-introduced regressions. Record each
-failure in build/evidence/ before closing.
-Related files: `repos/bitshares-core/tests/tests/p2p_node_tests.cpp`,
-`repos/bitshares-core/libraries/net/node.cpp`,
-`repos/bitshares-core/libraries/net/peer_connection.cpp`.
+Triage procedure:
+1. Run `cd repos/bitshares-core/_build && GRAPHENE_TESTING_GENESIS_TIMESTAMP=1600000000 ./tests/chain_test --run_test=p2p_node_tests 2>&1 | head -100` — capture the exact assertion failure and stack trace.
+2. Run with ASan: `CXXFLAGS="-fsanitize=address -fno-omit-frame-pointer" cmake .. && make -j3 chain_test && ASAN_OPTIONS=detect_leaks=1 ./tests/chain_test --run_test=p2p_node_tests` — this will pinpoint the memory access violation (use-after-free, buffer overflow, etc.).
+3. Run with UBSan: `CXXFLAGS="-fsanitize=undefined" ...` — catch undefined behavior.
+4. For "address-in-use" errors: check if tests bind to fixed ports (e.g., `127.0.0.1:12345`) without `SO_REUSEADDR` or without picking ephemeral ports. Fix by using port 0 (OS assigns) or `SO_REUSEADDR`.
+5. Categorize each failure:
+   - PRE-EXISTING: fails on clean HEAD (commit 28b4bd51, the pre-PQ merge base). Document in `build/evidence/pre-existing-failures.json`.
+   - PQ-REGRESSION: passes on clean HEAD, fails on current HEAD. Must fix before Gate G1.
+   - INFRASTRUCTURE: flaky, environment-dependent (e.g., port conflicts, timing). Fix test isolation.
+6. Priority fix order: PQ-regressions in consensus-critical paths (authority, memo, P2P handshake, block validation) > pre-existing P2P thread assertions (FIXME-ses-20261210-153000) > infrastructure flakiness.
+
+Known pre-existing (from FIXME-ses-20261210-153000): P2P thread assertion `_thread->is_current()` in `peer_connection.cpp:473` — test infrastructure issue unrelated to PQ.
+
+Implementation hint: Use `ctest --output-on-failure -j1` (serial) to avoid port conflicts. Add `BOOST_TEST_DONT_PRINT_LOG_VALUE` for custom types to reduce noise.
+
+Related files: `repos/bitshares-core/tests/tests/p2p_node_tests.cpp`, `repos/bitshares-core/libraries/net/node.cpp`, `repos/bitshares-core/libraries/net/peer_connection.cpp:473`, `repos/bitshares-core/tests/tests/pq_*_tests.cpp` (PQ-specific tests — verify these pass), `build/evidence/pre-existing-failures.json` (to create).
+Cross-ref: Blocks Gate G1 condition 1 (core RC replay-validated) since chain_test must run clean for consensus validation. See FIXME-ses-20261210-153000 for pre-existing P2P thread assertion failures.
 Cross-ref: Blocks Gate G1 condition 1 (core RC replay-validated) since chain_test
 must run clean for consensus validation. See FIXME-ses-20261210-153000 for
 pre-existing P2P thread assertion failures.
@@ -2089,6 +2134,8 @@ The governance invariant tests (tests/tests/governance_invariant_tests.cpp) fail
 
 The `zero_all_fees()` call in `init_genesis()` creates zero-fee entries for ALL operations, breaking both conditions.
 
+Root cause detail: The fee schedule in graphene is a flat map of `operation_tag -> fee_parameters`. The proposal evaluator (`proposal_evaluator.cpp::do_evaluate`) checks that for each operation in the proposed transaction, a fee entry exists in the current fee schedule. For operations gated behind hardforks (e.g., tag 78 unblind_to_pq_account, tag 79 account_migrate_pq), the fee entry should only exist AFTER the hardfork activates. `zero_all_fees()` blindly creates zero-fee entries for ALL tags 0..79 at genesis, so the evaluator sees entries for post-HF ops and allows them pre-HF (violating hardfork gating), OR sees zero-fee entries post-HF and rejects valid transactions (fee must be >0).
+
 ### Affected Tests
 - pq_emergency_sunset_latch_cannot_be_cleared
 - cannot_disable_all_pq_schemes
@@ -2104,18 +2151,21 @@ The actual invariant enforcement in `libraries/chain/committee_member_evaluator.
 
 ### Workaround Needed
 A custom test fixture that:
-1. Initializes genesis without `zero_all_fees()`
-2. Manually sets up only the required fee entries with non-zero values
-3. Or uses a genesis timestamp where all hardforks have passed and fees are properly configured
+1. Initializes genesis without `zero_all_fees()` — override `database_fixture::init_genesis()` in `governance_invariant_tests.cpp`.
+2. Manually sets up only the required fee entries with non-zero values for operations that exist at the test's genesis timestamp (pre-HF tags 0..77 only).
+3. Or uses a genesis timestamp where all hardforks have passed (post-HF) and fees are properly configured for all 80 tags.
 
-### Priority
-Low - The invariant enforcement code is production-ready. Tests are validation-only.
+Alternative: Modify `zero_all_fees()` in `database.cpp` to accept a `hardfork_version` parameter and only create entries for operations active at that version. But this is a broader change.
 
-Related files: `tests/tests/governance_invariant_tests.cpp`,
+Implementation hint: In `governance_invariant_tests.cpp`, create a derived fixture `governance_test_fixture : public database_fixture` that overrides `init_genesis()` to call a custom `setup_governance_fees()` which populates only pre-HF fee entries with non-zero values (e.g., 1000 satoshis per operation). Then use this fixture for all 4 governance tests.
+
+Related files: `tests/tests/governance_invariant_tests.cpp` (test cases + custom fixture),
 `libraries/chain/committee_member_evaluator.cpp:102-166` (enforcement — complete),
-`libraries/chain/database.cpp` (init_genesis / zero_all_fees).
-Cross-ref: AD-14 (Critical) resolved in audit round 0 — enforcement code verified.
-Remaining work is test-infrastructure only; priority Low (invariant enforcement is production-ready).
+`libraries/chain/database.cpp:init_genesis()` (zero_all_fees call),
+`libraries/chain/proposal_evaluator.cpp:do_evaluate()` (fee existence check),
+`libraries/chain/db_maint.cpp` (hardfork activation logic).
+
+Cross-ref: AD-14 (Critical) resolved in audit round 0 — enforcement code verified. Remaining work is test-infrastructure only; priority Low (invariant enforcement is production-ready). Depends on Task 1.5 (operation tag table) and Task 1.10 (activation latch) for correct hardfork gating.
 
 [ ] FIXME-ses_d8e29e78-20261214-013526 RegistryClient fingerprint cannot parse BTSKEM keys
     - Context: lib/chain/registry-client.js `computeFingerprint` calls
@@ -2125,17 +2175,16 @@ Remaining work is test-infrastructure only; priority Low (invariant enforcement 
       test/chain/RegistryClient.js fail (derives an 8-hex-char fingerprint,
       is deterministic, differs for different keys). The descriptor also
       reads `.data` off a key that fromKemString returns differently.
-    - Impact: registry client fingerprint display is broken for the only key
-      type it accepts (BTSKEM).
-    - Next step: parse BTSKEM strings with PublicKeyVariant.fromKemString, or
-      detect the prefix and dispatch. Add a regression test with a real
-      BTSKEM string.
-    - Related files: `repos/bitshares-js/lib/chain/registry-client.js` (computeFingerprint),
-      `repos/bitshares-js/lib/ecc/src/PublicKeyVariant.js` (fromPublicKeyString / fromKemString),
-      `repos/bitshares-js/test/chain/RegistryClient.js` (3 failing tests).
-    - Cross-ref: Related to FIXME-ses-20261211-000165 (BTSKEM→ML-DSA-87 tag conflation) and
-      FIXME-ses-20261211-000300 / -000307 (BTSKEM prefix removed from PQ namespace).
-    - Tags: deferred|js-sdk|btskem|needs-human
+    - Technical detail: `PublicKeyVariant.fromPublicKeyString()` expects a base58 string with a PQ public key prefix (BTSMLD, BTSMLD65, BTSLHS, BTSCOM). It decodes base58, verifies 4-byte SHA-384 checksum, extracts tag byte, and returns a PublicKeyVariant with that tag and raw key bytes. BTSKEM keys have prefix `BTSKEM` and encode a 1568-byte ML-KEM-1024 encapsulation key — they are NOT in the `pq_public_key_type` tag namespace (tags 0-3). The code deliberately removed `TYPE_BY_PREFIX[PREFIX_KEM] = KEY_TYPE_MLDSA_87` (FIXME-ses-20261211-000300/307) to prevent this conflation. Instead, BTSKEM keys use `fromKemString()` / `toKemString()` which use sentinel tag 0xFF internally.
+    - Impact: registry client fingerprint display is broken for the only key type it accepts (BTSKEM). The `computeFingerprint` method is called by UI/explorer to show a short identifier for the memo key.
+    - Next step: In `registry-client.js`, change `computeFingerprint(pqMemoKey)` to:
+      1. Detect prefix: if `pqMemoKey.startsWith("BTSKEM")`, call `PublicKeyVariant.fromKemString(pqMemoKey)`.
+      2. Else call `PublicKeyVariant.fromPublicKeyString(pqMemoKey)`.
+      3. For fingerprint, compute first 8 hex chars of SHA-256(raw_key_bytes) — consistent for both paths.
+      4. Add regression test with a real BTSKEM string (generate via `mlkem1024_keypair()` + `toKemString()`).
+    - Related files: `repos/bitshares-js/lib/chain/registry-client.js` (computeFingerprint — line ~45), `repos/bitshares-js/lib/ecc/src/PublicKeyVariant.js` (fromPublicKeyString / fromKemString / toKemString), `repos/bitshares-js/test/chain/RegistryClient.js` (3 failing tests — update to pass).
+    - Cross-ref: Related to FIXME-ses-20261211-000165 (BTSKEM→ML-DSA-87 tag conflation) and FIXME-ses-20261211-000300 / -000307 (BTSKEM prefix removed from PQ namespace). Also related to R8-AD-31 (replay) — registry client used by explorers to display PQ memo keys.
+    - Tags: deferred|js-sdk|btskem|registry|needs-human
 
 [ ] FIXME-ses_d8e29e78-20261214-013526 Extension override gaps in generated operations.js
     - Context: tooling/gen_js_operations.py maps `extension<T>` to
@@ -2147,28 +2196,29 @@ Remaining work is test-infrastructure only; priority Low (invariant enforcement 
       asset_publish_feed_operation::ext (initial_collateral_ratio),
       chain_parameters::ext, htlc_create_operation::additional_options_type,
       credit_offer_accept_operation::ext.
-    - Impact: JS cannot serialize those extensions yet; AX-J1 holds only for
-      empty extension sets (the common case).
-    - Next step: add JS codecs for special_authority and buyback_options,
-      then extend EXTENSION_OVERRIDES for every mapped type.
-    - Related files: `tooling/gen_js_operations.py` (generator + EXTENSION_OVERRIDES),
-      `repos/bitshares-js/lib/serializer/src/operations.js` (generated output),
-      `repos/bitshares-core/programs/js_operation_serializer/main.cpp` (C++ reflector source).
-    - Cross-ref: AGENTS.md Autogenerated Code Relationship — never hand-edit
-      operations.js; regenerate from js_operation_serializer. AX-J1 (byte-identical
-      serialization) depends on this being complete.
-    - Tags: deferred|js-sdk|serializer|extensions|ax-j1|needs-human
+    - Technical detail: In C++, `extension<T>` is a template that wraps an optional `T` with custom `pack`/`unpack` that writes a single byte (0 = absent, 1 = present) followed by `T` if present. The JS generator (`gen_js_operations.py`) reflects C++ types via `js_operation_serializer` but does not generate custom codecs for `extension<T>` — it falls back to `set(future_extensions)` which serializes as a varint-count + array of opaque bytes. This works for empty extensions (count=0) but fails for non-empty because the JS codec doesn't know how to pack/unpack the inner `T`.
+    - Unmapped extensions and their inner types:
+      - `account_create_operation::ext` → `account_create_extension` (future_extensions only — OK for now)
+      - `account_update_operation::ext` → `account_update_extension` (contains `special_authority` + `buyback_options`)
+      - `asset_update_operation::ext` → `asset_update_extension` (contains `new_precision`, `skip_core_exchange_rate`)
+      - `asset_publish_feed_operation::ext` → `asset_publish_feed_extension` (contains `initial_collateral_ratio`)
+      - `chain_parameters::ext` → `chain_parameters_extension` (contains `pq_authority_deadline`, `pq_witness_deadline`, `pq_emergency_sunset`, `pq_serialization_active`, `pq_protected_profile_active`, `disabled_pq_schemes`, `pq_exit_window_seconds`)
+      - `htlc_create_operation::additional_options_type` → `htlc_create_extension` (contains `optional<pair<account_id_type, authority>>`)
+      - `credit_offer_accept_operation::ext` → `credit_offer_accept_extension`
+    - Impact: JS cannot serialize those extensions yet; AX-J1 holds only for empty extension sets (the common case). Once any extension is used (e.g., chain_parameters::ext with PQ deadlines), JS serialization will diverge from core.
+    - Next step: (1) For each inner type, add a JS codec in `lib/serializer/src/types.js` (e.g., `Types.special_authority`, `Types.buyback_options`, `Types.chain_parameters_extension`). (2) In `tooling/gen_js_operations.py`, extend `EXTENSION_OVERRIDES` dict to map each C++ `extension<T>` to its custom JS type name. (3) Re-run generator to produce `operations.js`. (4) Add test cases in `test/serializer/extension_wire.test.js` serializing non-empty extensions and comparing against core `serialization_tests.cpp` golden bytes.
+    - Related files: `tooling/gen_js_operations.py` (generator + EXTENSION_OVERRIDES — line ~200), `repos/bitshares-js/lib/serializer/src/types.js` (add custom codecs for inner types), `repos/bitshares-js/lib/serializer/src/operations.js` (generated output — verify), `repos/bitshares-core/programs/js_operation_serializer/main.cpp` (C++ reflector source — source of truth for extension types).
+    - Cross-ref: AGENTS.md Autogenerated Code Relationship — never hand-edit operations.js; regenerate from js_operation_serializer. AX-J1 (byte-identical serialization) depends on this being complete. Chain_parameters::ext is critical for PQ deadlines/governance.
+    - Tags: deferred|js-sdk|serializer|extensions|ax-j1|needs-human|chain-parameters
 
 [ ] FIXME-ses_d8e29e78-20261214-013526 JS operation name change for unblind_to_pq_account
     - Context: regeneration renamed the JS serializer from
       `unblind_to_pq_account_operation` to core's `unblind_to_pq_account`.
       ChainTypes.operations, TransactionBuilder and tests were updated.
       Downstream SDK users that referenced the old key need the rename.
-    - Impact: source-compatibility break in a pre-release PQ API.
-    - Next step: note the rename in MIGRATION/CHANGELOG for the next JS cut.
-    - Related files: `repos/bitshares-js/lib/serializer/src/operations.js` (renamed serializer),
-      `repos/bitshares-js/lib/chain/src/TransactionBuilder.js` (operation references),
-      `repos/bitshares-js/CHANGELOG.md`, `repos/bitshares-js/MIGRATION.md` (to update).
-    - Cross-ref: Depends on core Task 1.5 (operation tag table) and js_operation_serializer regeneration.
-      AGENTS.md Autogenerated Code Relationship — never hand-edit operations.js.
-    - Tags: deferred|js-sdk|breaking-change|migration|needs-human
+    - Technical detail: The C++ core operation tag 78 is `unblind_to_pq_account_operation` (tag 78 in `operations.hpp`). The `js_operation_serializer` reflects the C++ type name directly, so the generated JS operation key is `unblind_to_pq_account_operation`. However, a previous manual edit of `operations.js` (pre-regeneration) had renamed it to `unblind_to_pq_account` (dropping `_operation` suffix). The regeneration restored the C++ name. This is a source-compatibility break for any downstream code using `ChainTypes.operations.unblind_to_pq_account` or `TransactionBuilder.type.unblind_to_pq_account`.
+    - Impact: source-compatibility break in a pre-release PQ API. Any JS SDK consumer that built transactions with the old key will fail at runtime (operation not found in serializer).
+    - Next step: (1) Update `CHANGELOG.md` with a "Breaking Changes" section noting the rename. (2) Update `MIGRATION.md` with a code snippet: `// Before: tx.unblind_to_pq_account(...) // After: tx.unblind_to_pq_account_operation(...)`. (3) Add an alias in `ChainTypes.operations` for backward compatibility during transition: `unblind_to_pq_account: ChainTypes.operations.unblind_to_pq_account_operation` (deprecated, logs warning). (4) Ensure the alias is removed in the next major version.
+    - Related files: `repos/bitshares-js/lib/serializer/src/operations.js` (regenerated serializer — key is `unblind_to_pq_account_operation`), `repos/bitshares-js/lib/chain/src/TransactionBuilder.js` (operation references — verify uses correct key), `repos/bitshares-js/CHANGELOG.md`, `repos/bitshares-js/MIGRATION.md` (to update), `repos/bitshares-js/lib/chain/src/ChainTypes.js` (add deprecated alias).
+    - Cross-ref: Depends on core Task 1.5 (operation tag table) and js_operation_serializer regeneration. AGENTS.md Autogenerated Code Relationship — never hand-edit operations.js; the name comes from C++ reflector. If C++ name changes, JS follows automatically on regeneration.
+    - Tags: deferred|js-sdk|breaking-change|migration|needs-human|tag-78

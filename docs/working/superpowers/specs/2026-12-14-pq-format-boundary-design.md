@@ -77,8 +77,10 @@ helpers (`serialization_format_for_block`, `fetch_block_for_serving`, and the
 
 - `chain_parameters::ext::pq_activation_block_num` (optional `uint32_t`,
   appended last). `get_pq_activation_block_num()` returns 0 when unset.
-- `db_maint.cpp` promotion stamps the height with `next_block.block_num()` the
-  first time `pq_serialization_active` is true.
+- `db_maint.cpp` promotion stamps the height with `next_block.block_num() + 1`
+  the first time `pq_serialization_active` is true. The maintenance block was
+  generated and stored under the previous parameters, so it stays legacy; the
+  first current-format block is the one after it.
 - `database::serialization_format_for_block(block_num)` returns `current` iff
   `activation != 0 && block_num >= activation`, else `legacy`.
 - Boundaries that must wrap work in
@@ -128,3 +130,13 @@ helpers (`serialization_format_for_block`, `fetch_block_for_serving`, and the
 4. Wrap `application_impl::get_item` for the block branch.
 5. Reception peek by block id, plus a `block_message` field-order pin.
 6. Transaction relay format via the message header version byte.
+
+## Rulings during implementation
+
+- The activation height is the first block produced under the new parameters,
+  not the block that promoted them. Cost if wrong: the promotion block is
+  decoded with the current format while its stored bytes are legacy, so its id
+  no longer matches.
+- Fork-switch loops scope each block individually rather than the whole branch,
+  because a branch can cross the activation height. Cost if wrong: a block on
+  the far side of the boundary is packed in its neighbour's format.

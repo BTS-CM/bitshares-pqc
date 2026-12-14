@@ -2236,12 +2236,18 @@ Cross-ref: AD-14 (Critical) resolved in audit round 0 — enforcement code verif
       peers reject the block as unlinkable. A mixed-version network cannot sync.
       The repair plan task card also requires reading the activation point from
       chain state, not only the compile-time `HARDFORK_BTS_PQ_1_TIME`.
-    - Next step: wrap block and transaction packing in
-      `fc::raw::scoped_pq_format(serialization_format_for_block(num))` on the
-      serving path, drive the activation block from the `pq_serialization_active`
-      latch, and add `tests/tests/format_serving_tests.cpp` with a
-      pre-activation block byte comparison.
-    - Tags: consensus|serving|replay|gate-coverage
+    - Progress 2026-12-14: activation height is now recorded at latch
+      promotion (`db_maint.cpp`), `serialization_format_for_block` reads that
+      height instead of the compile-time constant, and generation, fork-switch
+      storage, block fetch, and `application_impl::get_item` all pack/unpack
+      under the block's own format (commits c00dcd1, bc7a1f9).
+      `format_serving_tests` covers the default, the height decision, the
+      promotion stamp, and a post-activation storage round trip.
+    - Remaining: P2P reception still unpacks an incoming block message under
+      the ambient format (plan Task 5), and transaction relay still uses the
+      ambient format (plan Task 6). Until Task 5 lands, a mixed-format network
+      can serve the right bytes but the receiver can misread them.
+    - Tags: consensus|serving|reception|replay|gate-coverage
 
 [x] FIXME-ses_d8e29e78-20261214-052500 pq_signature_store rejected all signatures under the default chain budget
     - Context: `chain_parameters::get_maximum_signature_data_size()` returns 0

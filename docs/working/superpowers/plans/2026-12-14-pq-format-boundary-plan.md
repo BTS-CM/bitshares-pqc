@@ -51,7 +51,7 @@
 - Consumes: `database::serialization_format_for_block`, `block_database::store/fetch_optional/fetch_by_number`.
 - Produces: `database::store_block`/`fetch_block_by_id`/`fetch_block_by_number` pack and unpack under the block's format.
 
-- [ ] **Step 1: Write the failing test**
+- [x] **Step 1: Write the failing test**
 
 ```cpp
 BOOST_AUTO_TEST_CASE( stored_block_round_trips_across_the_boundary )
@@ -72,18 +72,18 @@ BOOST_AUTO_TEST_CASE( stored_block_round_trips_across_the_boundary )
 }
 ```
 
-- [ ] **Step 2: Run to verify it fails** for the wrong reason (the raw store path is still ambient), then implement.
+- [x] **Step 2: Run to verify it fails** for the wrong reason (the raw store path is still ambient), then implement.
 
-- [ ] **Step 3: Wrap store and fetch**
+- [x] **Step 3: Wrap store and fetch**
 
 In `db_block.cpp`, wrap each `_block_id_to_block.store(...)` and each
 `_block_id_to_block.fetch_*` in
 `fc::raw::scoped_pq_format fmt( serialization_format_for_block(num) )`, where
 `num` is the block number of the block being stored or fetched.
 
-- [ ] **Step 4: Run the suite, then the neighbouring suites.**
+- [x] **Step 4: Run the suite, then the neighbouring suites.**
 
-- [ ] **Step 5: Commit.**
+- [x] **Step 5: Commit.**
 
 ---
 
@@ -96,11 +96,11 @@ In `db_block.cpp`, wrap each `_block_id_to_block.store(...)` and each
 **Interfaces:**
 - Consumes: `database::is_pq_serialization_active`, `serialization_format_for_block`.
 
-- [ ] **Step 1: Write the failing test**: pre-activation, generate a block, assert its id equals the id recomputed under `legacy` while the ambient format is `current`.
-- [ ] **Step 2: Run to verify it fails.**
-- [ ] **Step 3: Wrap `_generate_block` and `push_block`** bodies in a scope whose format is `serialization_format_for_block(next_block_num)`.
-- [ ] **Step 4: Run the suite and the neighbours.**
-- [ ] **Step 5: Commit.**
+- [x] **Step 1: Write the failing test**: pre-activation, generate a block, assert its id equals the id recomputed under `legacy` while the ambient format is `current`.
+- [x] **Step 2: Run to verify it fails.**
+- [x] **Step 3: Wrap `_generate_block` and `push_block`** bodies in a scope whose format is `serialization_format_for_block(next_block_num)`.
+- [x] **Step 4: Run the suite and the neighbours.**
+- [x] **Step 5: Commit.**
 
 ---
 
@@ -110,9 +110,9 @@ In `db_block.cpp`, wrap each `_block_id_to_block.store(...)` and each
 - Modify: `libraries/app/application.cpp`
 - Test: hard to unit test at the application layer; covered by the helper test plus a manual served-bytes check.
 
-- [ ] **Step 1: Wrap the block branch of `application_impl::get_item`** in `scoped_pq_format( _chain_db->serialization_format_for_block( block_header::num_from_id( id.item_hash ) ) )` before building the `block_message`.
-- [ ] **Step 2: Build the app target.**
-- [ ] **Step 3: Commit** with a note that the served-bytes assertion lives in the helper test.
+- [x] **Step 1: Wrap the block branch of `application_impl::get_item`** in `scoped_pq_format( _chain_db->serialization_format_for_block( block_header::num_from_id( id.item_hash ) ) )` before building the `block_message`.
+- [x] **Step 2: Build the app target.**
+- [x] **Step 3: Commit** with a note that the served-bytes assertion lives in the helper test.
 
 ---
 

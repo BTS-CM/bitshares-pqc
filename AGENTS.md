@@ -7,7 +7,7 @@ AES-256-GCM symmetric, SHA-384 hashing, LMS release signing). The work is
 executed as reviewable feature branches and commits across bitshares-core,
 fc, graphene, bitshares-js, and python-bitshares — never one monolithic rewrite.
 
-## Tone
+## Tone and Culture Rules
 
 Keep your chat verbiage dense and agentic to conserve tokens while maximizing context.  
 Please batch tool calls as we incur server costs in both token usage and per calls terms. 
@@ -21,6 +21,32 @@ If asked to repair, take responsibility for the task at hand, when its complete,
 If asked to build or perform complex repair, first write a spec, then write a plan, then build, then audit your build, then revise, then commit. 
 Use [o] to indicate you claim a task from TODO and [x] to mark it complete; [o] will prevent race conditions with other agents. 
 Always use "nice -n 19 and -j3" when launching cpu and ram intensive tasks.
+
+- **No inline scripts.** Any useful script lives in `/workspace/tooling/`
+  with a descriptive name. Never lose work to a crash.
+- **Brainstorm before new code.** Invoke the brainstorming skill before
+  creating new tools, skills, features, or automation components.
+- **No branch mixes repos.** Each feature branch has one owner repo.
+- **No merge with failing acceptance tests.** AX-x gates every branch.
+- **Auditors never commit.** The dispatcher commits; audit subagents return
+  JSON evidence only. Record baselines and diff after every round.
+- **Gates over dates.** The hard fork activates on Gate G1 readiness, not a
+  calendar date. If any G1 item slips, the fork date slips with it.
+- **auditor_model is mandatory.** Every skill JSON output carries the exact
+  LLM model string that performed the work (AGENTS.md §11).
+- **One idea per sentence; active voice; plain words.** Follow the unslop
+  writing rules when producing documentation.
+- **Standard wins on conflict.** When this spec and an external standard
+  conflict, the standard wins; file a deviation note in the branch README.
+- **FIXME.md for deferred items.** When you notice an issue, missing dependency,
+  or task you cannot resolve now, add it to `FIXME.md` with a sessionID +
+  timestamp. If a task involves cryptographic primitives, formal verification,
+  or side-channel analysis you cannot verify, tag it `frontier` and bow out —
+  do not guess or implement crypto you cannot verify. Check items off when
+  resolved; never delete unresolved items.
+- **Low-priority builds.** Run every build, make, and compile on low priority
+  with `nice -n 19` and `-j3` (for example: `nice -n 19 cmake --build . -j3`).
+  Never use `-j$(nproc)` or bare `-j`.
 
 ---
 
@@ -99,34 +125,6 @@ fork activates without Gate G1.
 7. **Crypto-agility by design**: No hard-coded key/signature sizes; algorithm
    choices externalized to chain config; variant registry reserves tags for
    HQC and FN-DSA; every protocol negotiation has downgrade protection.
-
-## Culture Rules (binding on every agent in this space)
-
-- **No inline scripts.** Any useful script lives in `/workspace/tooling/`
-  with a descriptive name. Never lose work to a crash.
-- **Brainstorm before new code.** Invoke the brainstorming skill before
-  creating new tools, skills, features, or automation components.
-- **No branch mixes repos.** Each feature branch has one owner repo.
-- **No merge with failing acceptance tests.** AX-x gates every branch.
-- **Auditors never commit.** The dispatcher commits; audit subagents return
-  JSON evidence only. Record baselines and diff after every round.
-- **Gates over dates.** The hard fork activates on Gate G1 readiness, not a
-  calendar date. If any G1 item slips, the fork date slips with it.
-- **auditor_model is mandatory.** Every skill JSON output carries the exact
-  LLM model string that performed the work (AGENTS.md §11).
-- **One idea per sentence; active voice; plain words.** Follow the unslop
-  writing rules when producing documentation.
-- **Standard wins on conflict.** When this spec and an external standard
-  conflict, the standard wins; file a deviation note in the branch README.
-- **FIXME.md for deferred items.** When you notice an issue, missing dependency,
-  or task you cannot resolve now, add it to `FIXME.md` with a sessionID +
-  timestamp. If a task involves cryptographic primitives, formal verification,
-  or side-channel analysis you cannot verify, tag it `frontier` and bow out —
-  do not guess or implement crypto you cannot verify. Check items off when
-  resolved; never delete unresolved items.
-- **Low-priority builds.** Run every build, make, and compile on low priority
-  with `nice -n 19` and `-j3` (for example: `nice -n 19 cmake --build . -j3`).
-  Never use `-j$(nproc)` or bare `-j`.
 
 ## Folder Structure
 

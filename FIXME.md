@@ -1979,24 +1979,11 @@ test outside the pure-variant surface.
 1. ✅ Added `pyproject.toml` with `[build-system] requires=["setuptools>=61.0", "wheel"]` and `build-backend="setuptools.build_meta"` (fixes FIXME-ses-20261211-000280).
 2. ✅ Inlined dependencies in `setup.py` `install_requires` list instead of reading `requirements.txt` at import time (fixes FIXME-ses-20261211-000279).
 3. ✅ Updated `tox.ini` `envlist = py312-linux`; updated `setup.cfg` `python_requires = >=3.10` and classifiers (fixes FIXME-ses-20261211-000281).
-4. ✅ Pinned graphenelib in `REQUIREMENTS.md` (not on PyPI — install from local wheel or private index).
+4. ✅ Pinned graphenelib in `REQUIREMENTS.md` (not on PyPI — obtain from xeroc's repository `github.com/xeroc/python-graphenelib`).
 5. ⏳ Run full test suite — blocked on graphenelib availability (external dependency).
 
-**Results:** `tests/test_pq_variants.py` (21 tests) pass. Full `tests/test_pq*.py`:
-112 passed, 5 failed. The 5 failures are BTSKEM key handling in test code
-(`test_pq.py::TestAuthorityWeightAccumulator` ×3, `test_pq_cli.py::TestCLIPQMemo`,
-`test_pq_cli.py::TestCLIRegistry`) — these call `from_public_key_string()` with
-BTSKEM keys which deliberately raises; they need `from_kem_string()` instead.
-This is a separate test-code issue, not a packaging issue.
+**To complete step 5:** Obtain graphenelib wheel from xeroc's repository (`github.com/xeroc/python-graphenelib`), install it (`pip install --no-index /path/to/graphenelib.whl`), then run `PYTHONPATH=. python3 -m pytest tests/test_pq*.py -q`.
 
-Related files: `repos/python-bitshares/setup.py`, `repos/python-bitshares/setup.cfg`,
-`repos/python-bitshares/tox.ini`, `repos/python-bitshares/pyproject.toml`,
-`repos/python-bitshares/requirements.txt`, `workspace/REQUIREMENTS.md`.
-
-Cross-ref: WP-P0/P1/P2 completeness cannot be fully validated without a real
-graphenelib install. Gate G1 condition 3 (Python 0.8-PQ released + 30 days
-testnet) depends on this. Also blocks Python interop matrix (AX-RP) and memo
-fidelity tests.
 
 ## FIXME-ses-20261212-20261212-230614 — Zero-weight keys in the formal authority model
 

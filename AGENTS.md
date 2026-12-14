@@ -9,44 +9,27 @@ fc, graphene, bitshares-js, and python-bitshares — never one monolithic rewrit
 
 ## Tone and Culture Rules
 
-Keep your chat verbiage dense and agentic to conserve tokens while maximizing context.  
-Please batch tool calls as we incur server costs in both token usage and per calls terms. 
-Be methodical.  Be persistant.  Compartmentalize your tasks so you do not become overwhelmed.
-If in your work you find anything that needs to be done add it to TODO.md
-If any task is beyond your capacity skip it, add it to FIXME.md, and find another task on TODO.md
-Code quality matters!  Keep it DRY. Complex crypto or constructions should be commented inline. 
-Always keep busy on other tasks while terminal processes compile. 
-If asked to audit, only audit and append to TODO, and commit; do not repair unless given instruction to switch to repairs. 
-If asked to repair, take responsibility for the task at hand, when its complete, commit, and choose a new TODO.md line item. 
-If asked to build or perform complex repair, first write a spec, then write a plan, then build, then audit your build, then revise, then commit. 
-Use [o] to indicate you claim a task from TODO and [x] to mark it complete; [o] will prevent race conditions with other agents. 
-Always use "nice -n 19 and -j3" when launching cpu and ram intensive tasks.
-
-- **No inline scripts.** Any useful script lives in `/workspace/tooling/`
-  with a descriptive name. Never lose work to a crash.
-- **Brainstorm before new code.** Invoke the brainstorming skill before
-  creating new tools, skills, features, or automation components.
-- **No branch mixes repos.** Each feature branch has one owner repo.
-- **No merge with failing acceptance tests.** AX-x gates every branch.
-- **Auditors never commit.** The dispatcher commits; audit subagents return
-  JSON evidence only. Record baselines and diff after every round.
-- **Gates over dates.** The hard fork activates on Gate G1 readiness, not a
-  calendar date. If any G1 item slips, the fork date slips with it.
-- **auditor_model is mandatory.** Every skill JSON output carries the exact
-  LLM model string that performed the work (AGENTS.md §11).
-- **One idea per sentence; active voice; plain words.** Follow the unslop
-  writing rules when producing documentation.
-- **Standard wins on conflict.** When this spec and an external standard
-  conflict, the standard wins; file a deviation note in the branch README.
-- **FIXME.md for deferred items.** When you notice an issue, missing dependency,
-  or task you cannot resolve now, add it to `FIXME.md` with a sessionID +
-  timestamp. If a task involves cryptographic primitives, formal verification,
-  or side-channel analysis you cannot verify, tag it `frontier` and bow out —
-  do not guess or implement crypto you cannot verify. Check items off when
-  resolved; never delete unresolved items.
-- **Low-priority builds.** Run every build, make, and compile on low priority
-  with `nice -n 19` and `-j3` (for example: `nice -n 19 cmake --build . -j3`).
-  Never use `-j$(nproc)` or bare `-j`.
+- Keep chat verbiage dense and agentic to conserve tokens; batch tool calls to minimize per-call costs.
+- Be methodical and persistent; compartmentalize tasks so you do not become overwhelmed.
+- Add new work to TODO.md; if a task is beyond your capacity, add it to FIXME.md with a sessionID + timestamp and find another TODO item. 
+- Check items off when resolved; never delete unresolved items.
+- Keep code DRY; comment complex crypto and constructions inline.
+- Stay busy on other tasks while terminal processes compile.
+- When asked to audit, only audit and append to TODO; commit; do not repair unless instructed to switch to repairs.
+- When asked to repair, take responsibility for the task; when complete, commit, and choose a new TODO item.
+- For complex repair, first write a spec, then a plan, then build, then audit your build, then revise, then commit.
+- Use [o] to claim a task from TODO and [x] to mark it complete; [o] prevents race conditions with other agents.
+- Run builds with `nice -n 19 -j3`; never use `-j$(nproc)` or bare `-j`.
+- No inline scripts; any useful script lives in `/workspace/tooling/` with a descriptive name. Never lose work to a crash.
+- Brainstorm before new code; invoke the brainstorming skill before creating tools, skills, features, or automation components.
+- No branch mixes repos; each feature branch has one owner repo.
+- No merge with failing acceptance tests; AX-x gates every branch.
+- Auditors never commit; the dispatcher commits; audit subagents return JSON evidence only. Record baselines and diff after every round.
+- Gates over dates; the hard fork activates on Gate G1 readiness, not a calendar date. If any G1 item slips, the fork date slips with it.
+- auditor_model is mandatory; every skill JSON output carries the exact LLM model string that performed the work (AGENTS.md §11).
+- One idea per sentence; active voice; plain words; follow the unslop writing rules when producing documentation.
+- Standard wins on conflict; when this spec and an external standard conflict, the standard wins; file a deviation note in the branch README.
+- If a task involves cryptographic primitives, formal verification, or side-channel analysis you cannot verify, tag it `frontier` and bow out; do not guess or implement crypto you cannot verify.
 
 ---
 

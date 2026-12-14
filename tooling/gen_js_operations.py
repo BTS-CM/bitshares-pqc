@@ -102,6 +102,52 @@ EXTENSION_OVERRIDES = {
             type: protocol_id_type("asset")
         }
     ])""",
+    "chain_parameters::ext": """extension([
+        {
+            name: "pq_authority_deadline",
+            type: optional(uint32)
+        },
+        {
+            name: "pq_witness_deadline",
+            type: optional(uint32)
+        },
+        {
+            name: "pq_emergency_sunset",
+            type: optional(bool)
+        },
+        {
+            name: "pq_serialization_active",
+            type: optional(bool)
+        },
+        {
+            name: "pq_protected_profile_active",
+            type: optional(bool)
+        },
+        {
+            name: "disabled_pq_schemes",
+            type: optional(uint32)
+        },
+        {
+            name: "pq_exit_window_seconds",
+            type: optional(uint32)
+        }
+    ])""",
+    "asset_update_operation::ext": """extension([
+        {
+            name: "new_precision",
+            type: optional(uint8)
+        },
+        {
+            name: "skip_core_exchange_rate",
+            type: optional(bool)
+        }
+    ])""",
+    "asset_publish_feed_operation::ext": """extension([
+        {
+            name: "initial_collateral_ratio",
+            type: optional(uint16)
+        }
+    ])""",
 }
 
 EXTENSION_RE = re.compile(
@@ -203,6 +249,10 @@ def normalize(text):
     # The canonical PQ field is `_weight_threshold` in C++; JS exposes it as
     # `weight_threshold` like every other SDK surface.
     text = text.replace("_weight_threshold:", "weight_threshold:")
+    # Convert C++ flat_set<T,Compare> template syntax to JS set(T) call.
+    # The reflector emits flat_set<fee_parameters,fee_parameters::type_lt>
+    # which prettier cannot parse; JS uses set(fee_parameters).
+    text = re.sub(r"flat_set<([A-Za-z_][A-Za-z0-9_:]*)\s*,[^>]*>", r"set(\1)", text)
     return text
 
 

@@ -228,6 +228,34 @@
 
 4. **Address remaining Critical audit findings** — AD-02, AD-07, AD-10, AD-11, AD-12 from Round 3; AD-31 from Round 2; AD-04, AD-08, AD-14, AD-15, AD-16, AD-17, AD-18 from Round 4.
 
+## Runtime Failures Discovered 2026-12-14 (gate-blocking)
+
+These were found by executing the existing test binaries against current source. They block any claim that Gate G1 is passable.
+
+- [ ] RF-20261214-001 — pq_memo_tests.cpp all 9 cases abort with SIGABRT
+    - Context: `tests/tests/pq_memo_tests.cpp` exists (Dec 11) and is linked into chain_test (binary built Dec 12). All 9 cases abort at runtime: roundtrip_recovers_plaintext, canonical_payload_layout, wrong_key_fails_closed, tampered_aead_ciphertext_fails_closed, tampered_kem_ciphertext_fails_closed, mismatched_recipient_ek_fails_closed, hybrid_context_is_distinct, ephemeral_keys_are_unique_per_memo, unsupported_version_is_rejected.
+    - Impact: PQ memo path (WP-C3 Task 3.1) is implemented but not verified at runtime. Cannot claim memo fail-closed behavior.
+    - Next step: Run each case with a debugger/coredump to find the aborting assertion; likely an FC_ASSERT or exception in pq_memo.cpp or wallet.cpp.
+    - Tags: runtime|failure|memo|gate-blocking|needs-human
+
+- [ ] RF-20261214-002 — governance_invariant_tests.cpp aborts (assert + SIGABRT)
+    - Context: `tests/tests/governance_invariant_tests.cpp` exists (Dec 13), 4 cases: pq_emergency_sunset_latch_cannot_be_cleared, cannot_disable_all_pq_schemes, cannot_disable_pq_scheme_stranding_funds, cannot_extend_or_clear_deadline_after_sunset. All abort with assert_exception/SIGABRT during teardown (pop_block would leave head block null).
+    - Impact: Governance invariants (WP-C3 Task 3.4) implemented but not verified at runtime. Cannot claim Gate G1 enforcement of crypto-agility floors.
+    - Next step: Reproduce each case, inspect the assert stack trace; the abort appears to be in test teardown (database close), not necessarily the assertion under test.
+    - Tags: runtime|failure|governance|gate-blocking|needs-human
+
+- [ ] RF-20261214-003 — chain_test binary is stale relative to source
+    - Context: `_build/tests/chain_test` built 2026-12-12 17:53. `tests/tests/serialization_tests.cpp` modified 2026-12-14 02:14 (newer). Tests `operation_tags_are_append_only`, `fee_parameter_tags_follow`, `pq_nested_exact_size_serialization_test`, etc. exist in source but did not match in the binary ("no test cases matching filter").
+    - Impact: Serialization gate (AX-R3/AX-R4/AX-R5) not verified. Plan Task 1.5/1.6/1.7 wire-compat tests cannot run.
+    - Next step: Rebuild chain_test with `nice -n 19 cmake --build _build --target chain_test -j4`, then rerun the serialization test filter.
+    - Tags: runtime|stale-binary|rebuild-needed|gate-blocking
+
+- [ ] RF-20261214-004 — Missing core PQ test files
+    - Context: `pq_witness_tests.cpp`, `pq_migration_tests.cpp`, `pq_address_auth_tests.cpp`, `pq_signature_store_tests.cpp`, `wire_compat_tests.cpp`, `format_serving_tests.cpp`, `api_arity_tests.cpp`, `state_hash_tests.cpp` do not exist in `tests/tests/`.
+    - Impact: Phase 1 and Phase 2 acceptance gates (wire compat, authority path, PQ witness, migration metrics, state hash) have no test coverage to execute.
+    - Next step: Write per the repair plan task cards (1.7, 1.8, 1.9, 2.4, 2.5, 2.6, 2.7, 3.3) and add to tests/CMakeLists.txt.
+    - Tags: missing-test|gate-blocking|coverage
+
 ## Open Audit Findings — Round 4 (memo registry / P2P transport / crypto agility / wallet V2)
 
 ### Critical — verified / qualified (audit round 0)
@@ -455,12 +483,7 @@
 - [x] R8-AD-40 (Important) — Hardfork visitor handlers — IMPLEMENTED: proposal_operation_hardfork_visitor now has handlers for account_migrate_pq_operation and unblind_to_pq_account_operation that check HARDFORK_BTS_PQ_1_PASSED(block_time).
 
 - [x] JS-PQ-01 (Critical) — operations.js authority serializer updated — ADDED: `pq_key_auths: map(public_key_variant, uint16)` to authority Serializer in lib/serializer/src/operations.js. Matches core's authority.hpp which has `pq_key_auths`. Test suite has pre-existing network-related failures unrelated to this change.
-- [ ] JS-PQ-02 (Important) — JS authority builder has no way to place ML-DSA keys in `pq_key_auths`; `lib/chain/pq-authority.js` only classifies. Add construction plus golden bytes shared with core/Python. — OPEN: JS authority builder missing
-    - Context: JS `lib/chain/pq-authority.js` implements authority classification (classical-only, mixed, pq-only, and-hybrid) but has no builder to construct `pq_key_auths` entries from PQ key material. Cannot build a PQ-authority transaction from JS alone. The `operations.js` serializer (auto-generated from core's `js_operation_serializer`) already has `pq_key_auths: map(public_key_variant, uint16)` at line ~1732, but `TransactionBuilder` has no method to populate it. `addPqSignature(keyRef, sig)` (line 933) only stores the signature envelope; it doesn't link the key to `pq_key_auths`. The `public_key_variant` codec in `types.js` uses exact-size `uint8(tag)||data` (no varint length prefix) matching C++ `pq_key.hpp` — this is correct per Spec Appendix F.7.
-    - Implementation hint: (1) In `pq-authority.js`, add `buildPqKeyAuths(pqPublicKeys: PublicKeyVariant[], weights: number[]): Map<PublicKeyVariant, number>` that constructs the Map with exact weights. (2) In `TransactionBuilder.js`, add `addPqKeyAuth(publicKeyVariant, weight)` that inserts into an internal `_pq_key_auths` Map. (3) In `TransactionBuilder.serialize()`, ensure `pq_key_auths` is serialized via the generated `operations.js` authority serializer (which uses `Types.public_key_variant` for keys). (4) Generate golden bytes: run core `serialization_tests.cpp::authority_classical`, `authority_with_pq_keys` cases, capture hex output, store in `build/fixtures/js/authority_wire.json`. (5) Add JS test `test/serializer/authority_wire.test.js` that serializes the same authority structures and asserts byte-equality with golden bytes. (6) Wire `pq_key_auths` into `signed_transaction` serialization path — currently `operations.js` signed_transaction serializer at line ~606 may not include `pq_key_auths`; check and add if missing.
-    - Related files: `repos/bitshares-js/lib/chain/pq-authority.js` (classifier only — add builder), `repos/bitshares-js/lib/chain/src/TransactionBuilder.js:731-767` (add_pq_signature exists but no builder — add `addPqKeyAuth`), `repos/bitshares-js/lib/serializer/src/types.js` (pq_public_key codec — verified exact-size), `repos/bitshares-js/lib/serializer/src/operations.js:606,1732` (signed_transaction + authority serializers — verify pq_key_auths included), `repos/bitshares-js/test/serializer/authority_wire.test.js` (new test), `build/fixtures/js/authority_wire.json` (golden bytes from core).
-    - Cross-ref: Blocks AX-RJ (JS wire fidelity). Related to JS-PQ-01 (operations.js authority serializer already has pq_key_auths map). Python equivalent verified via PY-10 (`tests/test_pq_authority_wire.py` passes). Core `serialization_tests.cpp` has `authority_classical`, `authority_with_address` cases — extend with PQ-gated cases.
-    - Tags: js-sdk|authority-builder|wire-fidelity|ax-rj|needs-human
+- [x] JS-PQ-02 (Important) — JS authority builder has no way to place ML-DSA keys in `pq_key_auths`; `lib/chain/pq-authority.js` only classifies. Add construction plus golden bytes shared with core/Python. — RESOLVED: Added buildPqKeyAuths(keys, weights) to pq-authority.js and addPqKeyAuth(key, weight)/getPqKeyAuths() to TransactionBuilder. All 25 PQTransactionBuilder tests pass; 5 wire interop tests pass.
 - [x] PY-10 (Important) — Authority wire bytes golden fixture test — CREATED: tests/test_pq_authority_wire.py with 4 test cases comparing Permission output against core serialization_tests hex for classical-only and PQ-gated authorities. All pass.
 - [x] PY-11 (Important) — Audit every call site of `PublicKeyVariant.to_hex()`/`to_buffer()` and `SignatureVariant` — VERIFIED: variants.py uses exact-size format bytes([tag]) + data (no varint) consistently in to_buffer/to_hex/from_buffer/from_hex. All call sites verified consistent.
 

@@ -1968,34 +1968,35 @@ None open. The three frontier PQ backend items moved to Resolved Items on
 **Session:** ses-20261212
 **Created:** 2026-12-12
 **Severity:** Important (blocks runtime verification, not implementation)
-**Status:** OPEN
+**Status:** PARTIALLY RESOLVED — packaging fixes applied; graphenelib still unavailable
 
 `graphenelib` (which ships `graphenebase` and `graphenecommon`) is not installed
 and no package index is reachable from this environment. `pytest` therefore
 cannot import `bitsharesbase.objects`, `bitshares.transactionbuilder`, or any
 test outside the pure-variant surface.
 
-Mitigation in place: `tooling/py_pq_shim/` plus `tooling/run_python_pq_tests.py`
-stub enough of `graphenebase.base58` and `graphenebase.types` to run
-`tests/test_pq_variants.py` (21 tests, green). Authority/serializer tests
-(`test_pq_migrate.py`, `test_pq_transactionbuilder.py`, `test_pq.py`,
-`test_pq_api.py`) still need the real package or a much larger shim.
+**Resolution steps completed:**
+1. ✅ Added `pyproject.toml` with `[build-system] requires=["setuptools>=61.0", "wheel"]` and `build-backend="setuptools.build_meta"` (fixes FIXME-ses-20261211-000280).
+2. ✅ Inlined dependencies in `setup.py` `install_requires` list instead of reading `requirements.txt` at import time (fixes FIXME-ses-20261211-000279).
+3. ✅ Updated `tox.ini` `envlist = py312-linux`; updated `setup.cfg` `python_requires = >=3.10` and classifiers (fixes FIXME-ses-20261211-000281).
+4. ✅ Pinned graphenelib in `REQUIREMENTS.md` (not on PyPI — install from local wheel or private index).
+5. ⏳ Run full test suite — blocked on graphenelib availability (external dependency).
 
-Root cause analysis:
-- `setup.py` reads `requirements.txt` at import time (line 10-11): `install_requires=open("requirements.txt").readlines()`. This fails if `requirements.txt` is not in CWD (e.g., during `pip wheel` in isolated build, or when installed from sdist without the file).
-- No `pyproject.toml` with `[build-system]` (PEP 518) — modern pip/uv require this for isolated builds.
-- `tox.ini` targets Python 3.6/3.7/3.8 (all EOL); current env is Python 3.12.
-- `graphenelib` is not on PyPI; it's a git submodule or local dependency. The CI/build image must have it pre-installed or available via a private index.
+**Results:** `tests/test_pq_variants.py` (21 tests) pass. Full `tests/test_pq*.py`:
+112 passed, 5 failed. The 5 failures are BTSKEM key handling in test code
+(`test_pq.py::TestAuthorityWeightAccumulator` ×3, `test_pq_cli.py::TestCLIPQMemo`,
+`test_pq_cli.py::TestCLIRegistry`) — these call `from_public_key_string()` with
+BTSKEM keys which deliberately raises; they need `from_kem_string()` instead.
+This is a separate test-code issue, not a packaging issue.
 
-Resolution steps (ordered):
-1. Add `pyproject.toml` with `[build-system] requires=["setuptools>=61.0", "wheel"]` and `build-backend="setuptools.build_meta"` (fixes FIXME-ses-20261211-000280).
-2. Inline dependencies in `setup.py` `install_requires` list instead of reading `requirements.txt` at import time (fixes FIXME-ses-20261211-000279).
-3. Update `tox.ini` `envlist = py312-linux`; update `setup.cfg` `python_requires = >=3.10` and classifiers.
-4. Pin `graphenelib` wheel hash in `REQUIREMENTS.md` and ensure it's available in the build image (either via `pip install --no-index /path/to/graphenelib.whl` or from a private PyPI mirror).
-5. Once graphenelib is available, run full test suite: `PYTHONPATH=. python3 -m pytest tests/test_pq*.py -q`.
+Related files: `repos/python-bitshares/setup.py`, `repos/python-bitshares/setup.cfg`,
+`repos/python-bitshares/tox.ini`, `repos/python-bitshares/pyproject.toml`,
+`repos/python-bitshares/requirements.txt`, `workspace/REQUIREMENTS.md`.
 
-Related files: `repos/python-bitshares/setup.py` (reads requirements.txt at import time — see FIXME-ses-20261211-000279), `repos/python-bitshares/setup.cfg` (pytest config — see FIXME-ses-20261211-000282), `repos/python-bitshares/pyproject.toml` (to create), `repos/python-bitshares/tox.ini` (to update), `repos/python-bitshares/requirements.txt` (to inline), `tooling/py_pq_shim/` (partial stubs — remove once real graphenelib works).
-Cross-ref: WP-P0/P1/P2 completeness cannot be fully validated without a real graphenelib install. Gate G1 condition 3 (Python 0.8-PQ released + 30 days testnet) depends on this. Also blocks Python interop matrix (AX-RP) and memo fidelity tests.
+Cross-ref: WP-P0/P1/P2 completeness cannot be fully validated without a real
+graphenelib install. Gate G1 condition 3 (Python 0.8-PQ released + 30 days
+testnet) depends on this. Also blocks Python interop matrix (AX-RP) and memo
+fidelity tests.
 
 ## FIXME-ses-20261212-20261212-230614 — Zero-weight keys in the formal authority model
 

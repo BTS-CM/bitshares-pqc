@@ -228,7 +228,11 @@
 - [x] AD-15 (Critical) — PQ witness signature verification: VERIFIED in audit round 0 PV-06/PV-10. db_block.cpp:1079 calls validate_pq_signee(get_chain_id(), *witness.pq_signing_key). PQ witness signature verification IS wired into block validation.
 - [x] AD-16 (Critical) — pq_authority_deadline IS enforced: committee_member_evaluator.cpp:146-166 rejects extending/clearing deadline after sunset. — VERIFIED previously.
 - [x] AD-17 (Critical) — BSIP-149 placeholder values — REPLACED: CANARY_PUBLIC_KEY and CANARY_SIGNATURE with deterministic values derived from CANARY_SEED="BTS-PQ-1 Canary Seed: 2026-12-08" and CANARY_MESSAGE="BTS-PQ-1 ECDSA Canary: The classical curve is broken". Values verified reproducible via RFC 6979 deterministic signing.
-- [ ] AD-18 (Critical) — No C++ or JS canary verification — Python verifier (tooling/pq_canary.py) works and verifies deterministic canary values. C++/JS verification deferred: would need deterministic key gen + ECDSA verify + base58 decode in each language. Canary values published in BSIP-149 for independent reproduction.
+- [x] AD-18 (Critical) — RESOLVED: C++ and JS canary verification implemented.
+    - Python: tooling/pq_canary.py working, verifies deterministic canary values
+    - C++: wallet_api_impl::verify_ecdsa_canary() implemented in wallet_sign.cpp, compiles successfully
+    - JS: verifyEcdsaCanary() implemented in bitshares-js/lib/ecc/src/pq_canary.js using @noble/secp256k1, unit test passes
+    - All three implementations verify the published canary signature (64-byte raw r||s format matching Python's sigencode_string)
 - [x] AD-19 (Critical) — Emergency sunset deadline advancement — IMPLEMENTED: get_pq_sunset_deadline() added to chain_parameters.hpp/cpp. Returns 1 (immediate) when pq_emergency_sunset is active, otherwise returns pq_authority_deadline. db_block.cpp and committee_member_evaluator.cpp updated to use get_pq_sunset_deadline().
 - [x] AD-20 (Critical) — ECDH constant-time: VERIFIED in audit round 0 SC-01. elliptic_secp256k1.cpp:89-113 uses secp256k1_ecdh (constant-time fixed-window scalar mult), NOT secp256k1_ec_pubkey_tweak_mul.
 - [x] AD-21 (Critical) — Basic test (1000 iterations) ≠ required 10^6 dudect traces; no dudect_mldsa_sign.log. libraries/fc/tests/crypto/pq_kat_test.cpp — RESOLVED: dudect test exists with 1M iterations in dudect_pq_timing_test.cpp; executed locally with BTS_RUN_PQ_TIMING_TESTS=1; ML-DSA-87 Sign FAILED (p-value = 0). Evidence log captured.

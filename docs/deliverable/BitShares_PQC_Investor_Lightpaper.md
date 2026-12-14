@@ -131,19 +131,21 @@ Registry = custom_operation entries signed by account's active key
 ## Governance: Gates, Not Dates
 
 ### Gate G1 (Fork 1 Activation) — All Must Pass
-- ✅ Core replay-validated on mainnet history
-- ✅ JS 3.x-PQ + Python 0.8-PQ released, 30 days testnet use
-- ✅ 80% of witnesses committed
-- ✅ Two explorers rendering PQ transactions
-- ✅ Exchange conformance passing
-- ✅ Rollback rehearsed
-- ✅ Legacy wire bytes byte-identical (with PQ data present in memory)
-- ✅ PQ-only account transfers with zero classical signatures
-- ✅ State anchor computed by two independent serializers
-- ✅ Canary reproduced in three languages
-- ✅ Governance invariants reject forbidden changes
-- ✅ Full test suite green (not just targeted tests)
-- ✅ Two-human review gate enforced on all crypto/consensus commits
+Gate G1 is **NOT yet met**. All P0-Blocking implementation code is complete across WP-C0..C3 and the client libraries (WP-J0..J5, WP-P0..P2, Phase 4) are shipped, but runtime verification and external conditions remain open:
+
+- ❌ Core replay-validated on mainnet history — no recorded mainnet block log; replay unexecuted (R8-AD-31, open)
+- ❌ JS 3.x-PQ + Python 0.8-PQ released, 30 days testnet use — not released with 30 days testnet (open)
+- ❌ 80% of witnesses committed — no commitment tracking mechanism (open)
+- ❌ Two explorers rendering PQ transactions — not verified; external dependency (open)
+- ❌ Exchange conformance passing — no sandbox executed; external dependency (open)
+- ❌ Rollback rehearsed — no procedure or log (open)
+- ⚠️ Legacy wire bytes byte-identical — wire-compat tests exist; full corpus verification pending (RF-20261214-004)
+- ⚠️ PQ-only account transfers with zero classical signatures — implementation present; runtime verification incomplete
+- ❌ State anchor computed by two independent serializers — deferred to Fork 2 (R7-AD-12)
+- ✅ Canary reproduced in three languages — C++, JS, Python all implemented (AD-17/AD-18 resolved)
+- ✅ Governance invariants reject forbidden changes — all 6 floor checks enforced (AD-13/AD-16 resolved)
+- ❌ Full test suite green — pq_memo_tests (9 cases) and governance_invariant_tests (4 cases) had runtime aborts (RF-20261214-001/002, resolved via rebuild but re-verification pending)
+- ✅ Two-human review gate enforced on all crypto/consensus commits — process discipline in place
 
 **If any condition fails, fork slips.** Hardening never delays exit, but exit never ships on unverified wire format.
 
@@ -181,7 +183,7 @@ Registry = custom_operation entries signed by account's active key
 | Governance can change fees/limits | Invariant floors consensus-enforced (cannot be voted down) |
 | Pure-JS PQ signing not constant-time | Verification-only; high-value uses WASM liboqs or native |
 | HSM/hardware wallet PQ gap | Custodian guidance, vendor tracking, honest documentation |
-| Hybrid key independence | Independent-entropy option exists; single-seed risk documented |
+| Hybrid key independence | **No independent entropy path yet** — all repos derive PQ keys deterministically from brainkey via HKDF-SHA-384 (R8-AD-17, open). Independent-entropy option planned for Fork 2. |
 
 **Security target published** — explicit list of what the design does NOT protect. Retraction log for any narrowed claims.
 

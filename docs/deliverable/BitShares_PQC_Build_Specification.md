@@ -1316,12 +1316,10 @@ Python reference (``repos/python-bitshares/bitsharesbase/pq/memo.py``, function 
 The resulting digest is the HKDF ``info`` input:
 ``backend.hkdf_sha384(ikm=shared_secret, salt=b"", info=context, length=32)``.
 
-Interop note: the C++ consensus implementation
-(``repos/bitshares-core/libraries/protocol/pq_memo.cpp``, lines 30-33 and 95-98) derives the key as
-``SHA-384(shared_secret || "BTS-PQ-MEMO/v1")[0:32]``, using a different context string (``BTS-PQ-MEMO/v1``)
-and a different construction (plain concatenation plus truncation vs. HKDF-SHA-384 with sender/recipient key
-and ciphertext binding). C++ and Python PQ memos therefore cannot decrypt each other today. Aligning the C++
-context string and KDF construction to this appendix is required before cross-client memo interop is claimed;
-this mismatch is tracked as FIXME-ses-20261211-000107 and must be resolved before any PQ memo interop claim is
-made.
+**Implementation status (resolved, FIXME-ses-20261211-000107):** The C++ consensus implementation
+(``repos/bitshares-core/libraries/protocol/pq_memo.cpp``) now matches the Python reference exactly:
+``memo_context()`` computes SHA-384("BTS-PQ-memo-v1" || "-hybrid" || "-pq" || sender_ek || recipient_ek || kem_ct)
+as the HKDF-SHA-384 ``info``, and the wire format is the canonical flat payload
+(version || sender_ek || kem_ct || nonce || aead_ct) byte-identical to Python/JS SDKs.
+Cross-client PQ memo interop is verified (see Session Summary 2026-12-14, Cross-Repo Memo Interop).
 

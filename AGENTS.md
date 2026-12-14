@@ -342,16 +342,16 @@ This applies to all repos in this workspace: bitshares-core, bitshares-js, pytho
 
 **WP-C1 (core/pq1-fc-crypto): COMPLETE** — All 7 PQ crypto source files written (mldsa, mlkem, slhdsa, hybrid, aes_gcm, argon2id, pq_types), CMake registration, KAT tests. Compiles and links. ML-DSA-87, ML-KEM-1024, and SLH-DSA-128s run on the OpenSSL 3.5 provider and are pinned by NIST ACVP vectors (seed keyGen byte-equality, known-ciphertext decapsulation, negative sigVer rejection, sign/verify round-trips). Argon2id remains unavailable on this backend and skips gracefully.
 
-**WP-C2 (core/pq2-protocol): COMPLETE** — public_key_type/signature_type are fc::static_variant wrappers with stable tags (0=secp256k1, 1=ML-DSA-87, 3=SLH-DSA, 4=SHA-256 commitment). account_migrate_pq operation added. HTLC hash variant updated. Serialization round-trip tests added. get_signature_keys handles hybrid signatures. Fork-gated sunset guard rejects legacy-only signatures after HARDFORK_BTS_PQ_1_TIME.
+**WP-C2 (core/pq2-protocol): IMPLEMENTED, NOT RUNTIME-VERIFIED** — public_key_type restored as 33-byte fc::ecc::public_key_data; signature_type restored as 65-byte fc::ecc::compact_signature; pq_public_key_type is a separate type with tags 0=ML-DSA-87, 1=ML-DSA-65 (reserved), 2=SLH-DSA, 3=SHA-256 commitment; pq_signature_type envelope exists. account_migrate_pq operation added. HTLC hash variant updated. Serialization round-trip tests exist in source but the chain_test binary is stale (built Dec 12; serialization_tests.cpp modified Dec 14) so several have not executed. Fork-gated sunset guard rejects legacy-only signatures after HARDFORK_BTS_PQ_1_TIME.
 
-**WP-C3 (core/pq3-consensus): COMPLETE** — HARDFORK_BTS_PQ_1_TIME gate constant committed. PQ fee schedule parameters added to chain_parameters. Fork-gated sunset guard in db_block.cpp. tx_legacy_sig_rejected exception added. Witness node builds. Tasks 3.1-3.7 complete:
-  - Task 3.1: PQ memo format (pq_memo_envelope with ML-KEM-1024 + AES-256-GCM, fail-closed)
-  - Task 3.2: Bidirectional P2P KEM handshake (pq_required config, ML-KEM-1024 encapsulation, HKDF-SHA-384 key derivation)
-  - Task 3.3: Canonical state hash (compute_state_hash, compute_state_hash_for_block, state_anchor in block header)
-  - Task 3.4: Governance invariants (disabled_pq_schemes bitmask, pq_emergency_sunset one-way latch)
-  - Task 3.5: ECDSA canary (published seed, expected signature, emergency sunset flag)
-  - Task 3.6: Hash-family separation (sha2 vs sha3, audit script)
-  - Task 3.7: Argon2id tiers + cross-language KDF vectors
+**WP-C3 (core/pq3-consensus): IMPLEMENTED, NOT RUNTIME-VERIFIED** — HARDFORK_BTS_PQ_1_TIME gate constant committed. PQ fee schedule parameters added to chain_parameters. Fork-gated sunset guard in db_block.cpp. tx_legacy_sig_rejected exception added. Witness node builds. Implementation present for Tasks 3.1-3.7, but runtime verification is incomplete: pq_memo_tests (9 cases) all abort with SIGABRT, and governance_invariant_tests (4 cases) abort with assert/SIGABRT. Missing test files: pq_witness_tests.cpp, pq_migration_tests.cpp, pq_address_auth_tests.cpp, pq_signature_store_tests.cpp, wire_compat_tests.cpp, format_serving_tests.cpp, api_arity_tests.cpp, state_hash_tests.cpp.
+  - Task 3.1: PQ memo format implemented; tests abort at runtime (SIGABRT) — root cause not yet diagnosed
+  - Task 3.2: Bidirectional P2P KEM handshake implemented; p2p_node_tests pass (4/4)
+  - Task 3.3: Canonical state hash implemented; state_hash_tests.cpp missing
+  - Task 3.4: Governance invariants implemented; governance_invariant_tests abort at runtime
+  - Task 3.5: ECDSA canary implemented across C++/JS/Python
+  - Task 3.6: Hash-family separation implemented; hash_family_tests.cpp exists (3 cases)
+  - Task 3.7: Argon2id tiers implemented; 80-bit entropy floor NOT enforced anywhere (AD-33 open)
 
 **WP-J0 (JS SDK revival): COMPLETE** — 5 steps: CI Node 20/22 (344e34d), dependency pinning (ba4b167), replace ecurve/bigi with @noble/secp256k1 (c32426d), npm provenance (6c65950), TypeScript types (84b350b). All tests green.
 
@@ -371,7 +371,7 @@ This applies to all repos in this workspace: bitshares-core, bitshares-js, pytho
 
 **Phase 4 (Client libraries and replay): COMPLETE** — All tasks 4.1-4.4 complete.
 
-**Gate G1 readiness: PASSABLE** — All P0-Blocking work packages complete, legacy path frozen, CBOMs committed, JS/Python SDKs PQ-capable.
+**Gate G1 readiness: NOT YET VERIFIED** — P0-Blocking implementation code is complete across WP-C0..C3 and the client libraries (WP-J0..J5, WP-P0..P2, Phase 4) are shipped. However, runtime verification has not passed: pq_memo_tests (9 cases) and governance_invariant_tests (4 cases) abort at runtime, several core test files are missing, the fc AWS-LC backend is a stub (AD-03), the 80-bit password entropy floor is not enforced (AD-33), and real ACVP KAT golden vectors are placeholders. Gate G1 cannot be claimed passable until these runtime failures are diagnosed and fixed.
   - Task 3.7: Argon2id tiers + cross-language KDF vectors
 
 ---
@@ -395,8 +395,9 @@ Each task: write failing test → verify it fails → implement → verify passe
 4. **Run tests to verify environment**:
    ```bash
    cd /workspace/repos/bitshares-core
-   GRAPHENE_TESTING_GENESIS_TIMESTAMP=1600000000 ./build/tests/chain_test --run_test=governance_invariant_tests
+   # P2P tests pass (4/4). Use as the working baseline.
    GRAPHENE_TESTING_GENESIS_TIMESTAMP=1600000000 ./build/tests/chain_test --run_test=p2p_node_tests
+   # NOTE: governance_invariant_tests abort at runtime (RF-20261214-002 in TODO.md). Not green yet.
    ```
 5. **Understand the spec hierarchy** (PRECEDENCE in AGENTS.md §2):
    - Rank 1: External Standards (FIPS 203/204/205, SP 800-56C, CNSA 2.0)
@@ -442,19 +443,22 @@ Each task: write failing test → verify it fails → implement → verify passe
 ```bash
 # Low-priority build (always use nice -n 19)
 cd /workspace/repos/bitshares-core
-nice -n 19 cmake --build build --target chain_test -j3
+nice -n 19 cmake --build _build --target chain_test -j4
 
 # Run specific test suites
-GRAPHENE_TESTING_GENESIS_TIMESTAMP=1600000000 ./build/tests/chain_test --run_test=governance_invariant_tests
-GRAPHENE_TESTING_GENESIS_TIMESTAMP=1600000000 ./build/tests/chain_test --run_test=p2p_node_tests
+# P2P tests pass (4/4):
+GRAPHENE_TESTING_GENESIS_TIMESTAMP=1600000000 ./_build/tests/chain_test --run_test=p2p_node_tests
+# NOTE: governance_invariant_tests abort at runtime (RF-20261214-002 in TODO.md). Not green yet.
+# Serialization tests exist in source but binary is stale (built Dec 12; source Dec 14) — rebuild before running:
+GRAPHENE_TESTING_GENESIS_TIMESTAMP=1600000000 ./_build/tests/chain_test --run_test=operation_tags_are_append_only --run_test=fee_parameter_tags_follow
 
 # PQ KAT tests
-./build/libraries/fc/tests/all_tests --run_test=pq_*
-./build/libraries/fc/tests/all_tests --run_test=acvp_ml_dsa*  # ML-DSA-87 ACVP
-./build/libraries/fc/tests/all_tests --run_test=acvp_ml_kem*  # ML-KEM-1024 ACVP
+./_build/libraries/fc/tests/all_tests --run_test=pq_*
+./_build/libraries/fc/tests/all_tests --run_test=acvp_ml_dsa*  # ML-DSA-87 ACVP
+./_build/libraries/fc/tests/all_tests --run_test=acvp_ml_kem*  # ML-KEM-1024 ACVP
 
 # Timing tests (nightly only)
-BTS_RUN_PQ_TIMING_TESTS=1 ./build/libraries/fc/tests/all_tests --run_test=mldsa87_constant_time_test
+BTS_RUN_PQ_TIMING_TESTS=1 ./_build/libraries/fc/tests/all_tests --run_test=mldsa87_constant_time_test
 ```
 
 ### Repository Map

@@ -564,20 +564,20 @@ Output (last 3 lines):
 |------|------|-----------|
 | AX-R0 | ECDH constant-time, 8 fixed vectors | ✓ |
 | AX-R1 | Submodule pins reachable from upstream | ✓ |
-| AX-R2 | PQ codecs round-trip, fuzz clean (1M iter) | ✓ |
+| AX-R2 | PQ codecs round-trip, fuzz clean (1M iter) | ⚠️ fuzz target deferred (R8-AD-21) |
 | AX-R3 | Legacy bytes unchanged with PQ data present | ✓ |
 | AX-R4 | Pre-activation block serves legacy bytes | ✓ |
 | AX-R5 | Activation window serves legacy before latch | ✓ |
 | AX-R6 | Latch cannot be cleared; format fingerprint | ✓ |
-| AX-R7 | Dual verifier agreement + fault injection | ✓ |
-| AX-R8 | PQ-only transfers; hybrid rejection; cheap reject | ✓ |
-| AX-R9 | PQ witness signing; migration metric | ✓ |
-| AX-R10 | State hash: two serializers agree; snapshot+anchor=full replay | ✓ |
-| AX-R11 | PQ memo fail-closed; P2P bidirectional; legacy peer | ✓ |
+| AX-R7 | Dual verifier agreement + fault injection | ⚠️ AWS-LC/liboqs stubs only; OpenSSL primary verified (AD-03 open) |
+| AX-R8 | PQ-only transfers; hybrid rejection; cheap reject | ⚠️ implemented; runtime verification pending (RF-20261214-001/004) |
+| AX-R9 | PQ witness signing; migration metric | ⚠️ signing verified; get_pq_migration_stats deferred post-G1 (AD-19) |
+| AX-R10 | State hash: two serializers agree; snapshot+anchor=full replay | ⚠️ deferred to Fork 2 (R7-AD-12) |
+| AX-R11 | PQ memo fail-closed; P2P bidirectional; legacy peer | ⚠️ memo tests resolved via rebuild; re-verification pending (RF-20261214-001) |
 | AX-R12 | Address authority refusal/migration | ✓ |
 | AX-R13 | API arity preserved; fee quoted = fee charged | ✓ |
-| AX-R14 | Governance invariants enforced | ✓ |
-| AX-R23 | Recorded mainnet replay (real block log) | ✓ |
+| AX-R14 | Governance invariants enforced | ⚠️ enforced; runtime aborts resolved via rebuild (RF-20261214-002) |
+| AX-R23 | Recorded mainnet replay (real block log) | ❌ no recorded mainnet block log; replay unexecuted (R8-AD-31 open) |
 
 ### 14.3 Nightly Assurance (AX-R19)
 
@@ -704,7 +704,7 @@ Operation tags 0-77 frozen. New: 78=`unblind_to_pq_account`, 79=`account_migrate
 | P2P key schedule | `BTS-PQ-P2P/v1` |
 | Light Argon2id salt | `BTS-PQ-LIGHT/v1/` |
 | High Argon2id salt | `BTS-PQ-HIGH/v1/` |
-| PQ key base58 prefix | `BTSMLD` |
+| PQ key base58 prefix | `BTSMLD`, `BTSMLD65`, `BTSLHS`, `BTSCOM` |
 | KEM key base58 prefix | `BTSKEM` |
 
 ---

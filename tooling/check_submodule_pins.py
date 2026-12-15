@@ -68,21 +68,26 @@ def is_published(repo_root, submodule_path, submodule_url, pin_sha):
         return rc == 0 and pin_sha in stdout
 
     # Submodule is initialized - check both local refs and remote
-    # Check local branches and tags
+    # Check remote first: this is the source of truth for "published".
+    rc, stdout, _ = run(["git", "ls-remote", "--heads", "--tags", submodule_url, pin_sha])
+    if rc == 0 and pin_sha in stdout:
+        return True
+
+    # Local branches/tags are only a fast-path; they do not count as published
+    # unless the remote also carries the commit.
     rc, stdout, _ = run(
         ["git", "rev-parse", "--verify", "--quiet", pin_sha],
         cwd=os.path.join(repo_root, submodule_path),
     )
     if rc == 0:
-        # Commit exists locally - check if it's on a published branch
+        # Commit exists locally. Verify it is on a published remote-tracking ref
+        # before treating it as published.
         rc2, branches, _ = run(
-            ["git", "branch", "--contains", pin_sha],
+            ["git", "branch", "-r", "--contains", pin_sha],
             cwd=os.path.join(repo_root, submodule_path),
         )
         if rc2 == 0 and branches.strip():
-            # Commit exists on at least one branch - it is published
             return True
-        # Also check tags
         rc3, tags, _ = run(
             ["git", "tag", "--contains", pin_sha],
             cwd=os.path.join(repo_root, submodule_path),
@@ -90,9 +95,7 @@ def is_published(repo_root, submodule_path, submodule_url, pin_sha):
         if rc3 == 0 and tags.strip():
             return True
 
-    # Check remote via git ls-remote
-    rc, stdout, _ = run(["git", "ls-remote", "--heads", "--tags", submodule_url, pin_sha])
-    return rc == 0 and pin_sha in stdout
+    return False
 
 
 def main():
@@ -118,8 +121,7 @@ def main():
         # Get the pinned SHA from git ls-files --stage (works with gitlinks)
         rc, stdout, _ = run(["git", "ls-files", "--stage", path], cwd=repo_root)
         if rc != 0 or not stdout.strip():
-            print(f"{name}: {pin_sha[:10]} UNPUBLISHED")
-            print(f"  Run: git push {url.split('/')[-1].replace('.git', '')} {pin_sha}")
+            print(f"{name}: NO PIN - gitlink not staged")
             all_published = False
             continue
 

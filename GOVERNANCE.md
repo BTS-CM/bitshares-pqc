@@ -12,6 +12,32 @@
 
 The PQC migration increases transaction sizes **18-29x** (265 B → 4,827 B single-sig; 330 B → 9,454 B 2-of-3 multisig). At the current 2 MB / 3 s block parameters, **PQ throughput drops to ~145 tx/s** (from 2,638 tx/s legacy). This governance document records the decision framework for block size and block time parameters.
 
+## The 100,000 TPS Claim vs Reality
+
+**BitShares marketing materials cite "100,000 TPS" as a theoretical maximum.** This number comes from a **Graphene synthetic benchmark** (single node, no network latency, no signature verification, no consensus overhead, pre-signed transactions, empty mempool). It is **not a production figure** and never was achievable in a live network.
+
+### What Limits Theory by Reality
+
+| Theoretical Assumption | Reality Constraint | Impact on TPS |
+|---|---|---|
+| **No signature verification** | Every transaction must be verified (ECDSA ~50-100 μs; ML-DSA-87 ~100-200 μs) | CPU-bound ceiling |
+| **Zero network latency** | Block propagation at 2 MB = ~500 ms; 8 MB = ~2 s | Propagation eats 17-67% of block time |
+| **Empty mempool / pre-signed txs** | Real mempool has validation, ordering, fee market | Mempool management overhead |
+| **No consensus overhead** | Witness scheduling, block signing, fork resolution | Consensus overhead ~10-20% |
+| **Infinite hardware** | Real witnesses have CPU/RAM/bandwidth limits | Hardware caps verification rate |
+| **No fork resolution** | Forks happen; fork resolution takes time | Reorgs reduce effective throughput |
+
+### The Honest Numbers
+
+| Scenario | Theoretical Max (Marketing) | Realistic Production (Legacy) | Realistic Production (PQ) |
+|---|---|---|---|
+| **TPS** | 100,000 | 500-1,000 | **145 (2 MB) / 216 (4 MB) / 432 (8 MB)** |
+| **Block finality** | Instant | 3 s | 3-6 s |
+| **Chain growth** | N/A | 0.08 TB/yr | 1.52 TB/yr |
+| **Hardware requirements** | Minimal | Modest | ~3-5× CPU, 20× storage |
+
+**The 100,000 TPS claim was always a synthetic Graphene benchmark (single node, no network, no signature verification). PQ makes the gap between marketing and reality undeniable.**
+
 ---
 
 ## TPS Decision Grid

@@ -19,7 +19,7 @@ fc, graphene, bitshares-js, and python-bitshares — never one monolithic rewrit
 - When asked to repair, take responsibility for the task; when complete, commit, and choose a new TODO item.
 - For complex repair, first write a spec, then a plan, then build, then audit your build, then revise, then commit.
 - Use [o] to claim a task from TODO and [x] to mark it complete; [o] prevents race conditions with other agents.
-- Run builds with `nice -n 19 -j4`; never use `-j$(nproc)` or bare `-j`.
+- Run builds with `nice -n 19 -j3`; never use `-j$(nproc)` or bare `-j`.
 - No inline scripts; any useful script lives in `/workspace/tooling/` with a descriptive name. Never lose work to a crash.
 - Brainstorm before new code; invoke the brainstorming skill before creating tools, skills, features, or automation components.
 - No branch mixes repos; each feature branch has one owner repo.
@@ -386,7 +386,7 @@ project's audit-director discipline.
 3. **Do not leave broken tests or builds** as "pre-existing" excuses — the acceptance criteria (AX-x) require clean builds.
 4. **Core libraries take priority** (graphene_protocol, graphene_chain, graphene_db, witness_node). Test targets must pass before considering a work package complete.
 5. **Build resource limit.** Run every build, make, and compile on low priority
-   with `nice -n 19` and `-j4` (for example: `nice -n 19 cmake --build . -j4`).
+   with `nice -n 19` and `-j3` (for example: `nice -n 19 cmake --build . -j3`).
    Never use `-j$(nproc)` or bare `-j`.
 
 This applies to all repos in this workspace: bitshares-core, bitshares-js, python-bitshares.
@@ -499,7 +499,7 @@ Each task: write failing test → verify it fails → implement → verify passe
 ```bash
 # Low-priority build (always use nice -n 19)
 cd /workspace/repos/bitshares-core
-nice -n 19 cmake --build _build --target chain_test -j4
+nice -n 19 cmake --build _build --target chain_test -j3
 
 # Run specific test suites
 # P2P tests pass (4/4):

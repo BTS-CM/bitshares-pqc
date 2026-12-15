@@ -33,43 +33,43 @@ This document is the master audit plan for the BitShares PQC hard fork build. It
 
 | # | Skill | Scope | Status |
 |---|-------|-------|--------|
-| 12 | `pqc-crypto-primitive-audit` | ML-DSA-87, ML-KEM-1024, SLH-DSA implementations | ⬜ |
-| 13 | `pqc-protocol-variant-audit` | static_variant key/sig types (S-1/S-2) | ⬜ |
-| 14 | `pqc-p2p-transport-audit` | Noise handshake, hybrid KEM (Section 7.1) | ⬜ |
-| 15 | `pqc-memo-registry-audit` | PQ1 memo format + registry (Section 5.2/5.3) | ⬜ |
-| 16 | `pqc-js-sdk-audit` | bitshares-js PQ path (WP-J0..J5) | ⬜ |
-| 17 | `pqc-python-sdk-audit` | python-bitshares PQ path (WP-P0..P4) | ⬜ |
-| 18 | `pqc-wallet-v2-audit` | wallet v2 Argon2id/AES-256-GCM (Section 7.2) | ⬜ |
-| 19 | `pqc-interop-matrix` | cross-repo interop (WP-X3) | ⬜ |
-| 20 | `pqc-cbom-inventory` | CycloneDX CBOM per repo (WP-X1) | ⬜ |
-| 21 | `pqc-release-supply-chain` | LMS+ML-DSA signing, SBOM/CBOM (Section 8.2) | ⬜ |
-| 22 | `pqc-brainkey-derivation` | HKDF-SHA-384 brainkey derivation (Section 3.3) | ⬜ |
-| 23 | `pqc-fee-economics` | BSIP-142 fee schedule & state bloat (Section 4) | ⬜ |
-| 24 | `pqc-key-backup-recovery-audit` | Key backup and recovery (brainkey as recovery root) | ⬜ |
-| 25 | `deliverable-alignment-audit` | Cross-cutting: spec v2.0, BSIPs, papers vs code across all repos | ⬜ |
-| 26 | `formal-verification-audit` | Python BFS and TLC authority model cross-check | ⬜ |
-| 27 | `acceptance-criteria-audit` | Acceptance criteria (AX-R*) verification per work package | ⬜ |
-| 28 | `api-surface-audit` | API arity and surface compatibility across core/JS/Python | ⬜ |
-| 29 | `chain-data-retrievability-audit` | Ensures chain state and history remain retrievable after migration | ⬜ |
-| 30 | `complexity-audit` | Flags cyclomatic and structural complexity in new code | ⬜ |
-| 31 | `composability-interaction-audit` | Checks interactions between composed crypto modules and protocol layers | ⬜ |
-| 32 | `cpp-code-quality-audit` | C++ style, safety, and correctness review for core changes | ⬜ |
-| 33 | `cross-leg-integration-audit` | Validates classical + PQ hybrid leg cross-verification | ⬜ |
-| 34 | `external-audit-engagement` | Coordinates external audit engagements and artifact hand-off | ⬜ |
-| 35 | `legacy-coexistence-invariance-audit` | Legacy bytes unchanged with PQ data; format gate zero-byte emission | ⬜ |
-| 36 | `mechanism-interaction-matrix-audit` | Maps mechanism interactions and rules out interference | ⬜ |
-| 37 | `novel-construct-audit` | Reviews novel cryptographic constructions for soundness | ⬜ |
-| 38 | `parameter-sensitivity-audit` | Audits parameter choices for sensitivity and robustness | ⬜ |
-| 39 | `pilot-coverage-audit` | Measures test coverage gaps in pilot and rollout scenarios | ⬜ |
-| 40 | `pqc-blocksize-tps-audit` | PQC block size and TPS impact analysis | ⬜ |
-| 41 | `production-readiness-gate` | Gate G1: core RC replay, JS/Python released, witnesses, explorers, conformance, rollback | ⬜ |
-| 42 | `protocol-claim-truthfulness-audit` | Verifies protocol claims match implemented behavior | ⬜ |
-| 43 | `repair-foreign-interference-audit` | Detects and repairs foreign interference in the codebase | ⬜ |
-| 44 | `repo-finalization-audit` | Final repo hygiene: licenses, READMEs, CI, changelogs before release | ⬜ |
-| 45 | `stealth-composition-audit` | Detects stealthy compositional attacks across layered crypto | ⬜ |
-| 46 | `supply-invariant-audit` | Verifies supply invariants (token supply, fee burning) remain intact | ⬜ |
-| 47 | `test-vacuity-audit` | Detects vacuous or empty tests that pass without asserting behavior | ⬜ |
-| 48 | `wallet-prover-crypto-audit` | Wallet prover cryptography and key backup/recovery verification | ⬜ |
+| 13 | `pqc-crypto-primitive-audit` | ML-DSA-87, ML-KEM-1024, SLH-DSA implementations | ⬜ |
+| 14 | `pqc-protocol-variant-audit` | gated-field key/sig types (BSIP-137) | ⬜ |
+| 15 | `pqc-p2p-transport-audit` | Noise handshake, hybrid KEM (Section 7.1) | ⬜ |
+| 16 | `pqc-memo-registry-audit` | PQ1 memo format + registry (Section 5.2/5.3) | ⬜ |
+| 17 | `pqc-js-sdk-audit` | bitshares-js PQ path (WP-J0..J5) | ⬜ |
+| 18 | `pqc-python-sdk-audit` | python-bitshares PQ path (WP-P0..P4) | ⬜ |
+| 19 | `pqc-wallet-v2-audit` | wallet v2 Argon2id/AES-256-GCM (Section 7.2) | ⬜ |
+| 20 | `pqc-interop-matrix` | cross-repo interop (WP-X3) | ⬜ |
+| 21 | `pqc-cbom-inventory` | CycloneDX CBOM per repo (WP-X1) | ⬜ |
+| 22 | `pqc-release-supply-chain` | LMS+ML-DSA signing, SBOM/CBOM (Section 8.2) | ⬜ |
+| 23 | `pqc-brainkey-derivation` | HKDF-SHA-384 brainkey derivation (Section 3.3) | ⬜ |
+| 24 | `pqc-fee-economics` | BSIP-142 fee schedule & state bloat (Section 4) | ⬜ |
+| 25 | `pqc-key-backup-recovery-audit` | Key backup and recovery (brainkey as recovery root) | ⬜ |
+| 26 | `deliverable-alignment-audit` | Cross-cutting: spec v2.0, BSIPs, papers vs code across all repos | ⬜ |
+| 27 | `formal-verification-audit` | Python BFS and TLC authority model cross-check | ⬜ |
+| 28 | `acceptance-criteria-audit` | Acceptance criteria (AX-R*) verification per work package | ⬜ |
+| 29 | `api-surface-audit` | API arity and surface compatibility across core/JS/Python | ⬜ |
+| 30 | `chain-data-retrievability-audit` | Ensures chain state and history remain retrievable after migration | ⬜ |
+| 31 | `complexity-audit` | Flags cyclomatic and structural complexity in new code | ⬜ |
+| 32 | `composability-interaction-audit` | Checks interactions between composed crypto modules and protocol layers | ⬜ |
+| 33 | `cpp-code-quality-audit` | C++ style, safety, and correctness review for core changes | ⬜ |
+| 34 | `cross-leg-integration-audit` | Validates classical + PQ hybrid leg cross-verification | ⬜ |
+| 35 | `external-audit-engagement` | Coordinates external audit engagements and artifact hand-off | ⬜ |
+| 36 | `legacy-coexistence-invariance-audit` | Legacy bytes unchanged with PQ data; format gate zero-byte emission | ⬜ |
+| 37 | `mechanism-interaction-matrix-audit` | Maps mechanism interactions and rules out interference | ⬜ |
+| 38 | `novel-construct-audit` | Reviews novel cryptographic constructions for soundness | ⬜ |
+| 39 | `parameter-sensitivity-audit` | Audits parameter choices for sensitivity and robustness | ⬜ |
+| 40 | `pilot-coverage-audit` | Measures test coverage gaps in pilot and rollout scenarios | ⬜ |
+| 41 | `pqc-blocksize-tps-audit` | PQC block size and TPS impact analysis | ⬜ |
+| 42 | `production-readiness-gate` | Gate G1: core RC replay, JS/Python released, witnesses, explorers, conformance, rollback | ⬜ |
+| 43 | `protocol-claim-truthfulness-audit` | Verifies protocol claims match implemented behavior | ⬜ |
+| 44 | `repair-foreign-interference-audit` | Detects and repairs foreign interference in the codebase | ⬜ |
+| 45 | `repo-finalization-audit` | Final repo hygiene: licenses, READMEs, CI, changelogs before release | ⬜ |
+| 46 | `stealth-composition-audit` | Detects stealthy compositional attacks across layered crypto | ⬜ |
+| 47 | `supply-invariant-audit` | Verifies supply invariants (token supply, fee burning) remain intact | ⬜ |
+| 48 | `test-vacuity-audit` | Detects vacuous or empty tests that pass without asserting behavior | ⬜ |
+| 49 | `wallet-prover-crypto-audit` | Wallet prover cryptography and key backup/recovery verification | ⬜ |
 
 ## Audit Order by Dependency (BTS-PQ-1-A3 Phase Gates)
 
@@ -125,7 +125,7 @@ The audit follows the build topology from the spec and plan: process/governance 
 |-------|-------|---------------|------------|------------|
 | 4.1 | `pqc-memo-registry-audit` | PQ memo envelope, fail-closed, sender-read asymmetry | 3.1 | AX-R11 |
 | 4.2 | `pqc-p2p-transport-audit` | Bidirectional ML-KEM KEM, downgrade refusal | 3.2 | AX-R11 |
-| 4.2 | `pqc-memo-registry-audit` (re-run) | Canonical state hash and history anchor | 3.3 | AX-R10 |
+| 4.3 | `crypto-agility-audit` (re-run) | Canonical state hash and history anchor | 3.3 | AX-R10 |
 | 4.4 | `crypto-agility-audit` (re-run) | Governance invariants in committee evaluator | 3.4 | AX-R14 |
 | 4.5 | `pqc-crypto-primitive-audit` (re-run) | ECDSA canary and emergency flag | 3.5 | AX-R17 |
 | 4.6 | `side-channel-timing-audit` (re-run) | Hash-family separation | 3.6 | AX-R22 |
@@ -162,9 +162,9 @@ The audit follows the build topology from the spec and plan: process/governance 
 
 | Order | Skill | What it checks | Spec Gates |
 |-------|-------|---------------|------------|
-| 7.1 | `verification-before-completion` | Verify all claims before declaring complete | All |
+| 7.1 | `acceptance-criteria-audit` | Verify all claims before declaring complete | All |
 | 7.2 | `production-readiness-gate` | Gate G1: core RC replay, JS/Python released, 80% witnesses, 2 explorers, exchange conformance, rollback rehearsed | All |
-| 7.3 | `requesting-code-review` | Final review before merge | All |
+| 7.3 | `audit-director` | Final review before merge | All |
 
 ---
 
@@ -246,19 +246,21 @@ Every skill output JSON must include (per AGENTS.md §11):
 
 ### What is complete and verified:
 
-**WP-C0 (core/pq0-toolchain):** Complete. Toolchain on Ubuntu 24.04, Boost 1.83, OpenSSL 3.5, C++20, CMake 3.16+, FC_PQ_IMPL switch. `witness_node` builds.
+**WP-C0 (core/pq0-toolchain):** Complete. Toolchain on Ubuntu 24.04, Boost 1.83, OpenSSL 3.5, C++20, CMake 3.16+, FC_PQ_IMPL switch (default openssl). `witness_node` builds. liboqs is the secondary/independent backend for dual verification (not the default).
 
-**WP-C1 (core/pq1-fc-crypto):** Complete. All 7 PQ crypto source files written (mldsa, mlkem, slhdsa, hybrid, aes_gcm, argon2id, pq_types), CMake registration, KAT tests. Compiles and links. ML-DSA-87 KATs pass via OpenSSL EVP_DigestSign/Verify. ML-KEM/SLH-DSA/Argon2id skip gracefully (OpenSSL 3.5 lacks them — documented limitation, not a bug).
+**WP-C1 (core/pq1-fc-crypto):** Complete. All 7 PQ crypto source files written (mldsa, mlkem, slhdsa, hybrid, aes_gcm, argon2id, pq_types), CMake registration, KAT tests. Compiles and links. ML-DSA-87, ML-KEM-1024, SLH-DSA-128s run on OpenSSL 3.5 provider, pinned by NIST ACVP vectors. Argon2id skips gracefully on this backend (documented limitation).
 
-**WP-C2 (core/pq2-protocol):** Complete. public_key_type/signature_type are fc::static_variant wrappers with stable tags (0=secp256k1, 1=ML-DSA-87, 3=SLH-DSA, 4=SHA-256 commitment). account_migrate_pq operation added. HTLC hash variant updated (sha512 added as SHA-384 placeholder). Serialization round-trip tests added. get_signature_keys handles hybrid signatures via classical leg recovery. Fork-gated sunset guard rejects legacy-only signatures after HARDFORK_BTS_PQ_1_TIME.
+**WP-C2 (core/pq2-protocol):** Complete. public_key_type restored as 33-byte fc::ecc::public_key_data; signature_type restored as 65-byte fc::ecc::compact_signature. pq_public_key_type is a separate gated-field type (tags 0=ML-DSA-87, 1=ML-DSA-65 reserved, 2=SLH-DSA, 3=SHA-256 commitment); pq_signature_type envelope exists. account_migrate_pq operation added. HTLC hash variant updated. Serialization round-trip tests verified at runtime (operation_unit_tests: 15/15 pass). Fork-gated sunset guard rejects legacy-only signatures after HARDFORK_BTS_PQ_1_TIME.
 
-**WP-C3 (core/pq3-consensus):** Core infrastructure complete. HARDFORK_BTS_PQ_1_TIME gate constant committed. PQ fee schedule parameters added to chain_parameters (pq_signature_data_fee, maximum_signature_data_size, chainbase_schema_version). Fork-gated sunset guard in db_block.cpp. tx_legacy_sig_rejected exception added. Witness node builds.
+**WP-C3 (core/pq3-consensus):** Core infrastructure complete. HARDFORK_BTS_PQ_1_TIME gate constant committed. PQ fee schedule parameters added to chain_parameters. Fork-gated sunset guard in db_block.cpp. tx_legacy_sig_rejected exception added. Witness node builds. PQ memo (pq_memo_tests 9/9), bidirectional P2P KEM handshake (p2p_node_tests 4/4), canonical state hash, governance invariants (4/4), ECDSA canary, hash-family separation, Argon2id tiers implemented.
 
-**WP-J0..J4:** Complete. JS SDK revived (Node 20/22 CI, @noble/secp256k1, npm provenance, TypeScript types). Variant serialization (43 tests). PQ crypto (memo, hybrid combiner, brainkey derivation — 23 tests). Registry client. Wallet v2. WS-TLS + PQC UI kit. 3.x-PQ release artifacts committed.
+**WP-J0..J5:** Complete. JS SDK revived (Node 20/22 CI, @noble/secp256k1, npm provenance, TypeScript types). Variant serialization + PQ paths (62 tests passing). PQ memo/signing, golden fixtures. Headless PQC UI kit. 3.x-PQ released with provenance, CHANGELOG, MIGRATION, RELEASE docs.
 
-**WP-P0..P2:** Complete. Python SDK revived (PQ backend interface, pyca/cryptography, optional liboqs-python, hybrid KEM+AES-GCM memo, Argon2id wallet KDF, ACVP KATs, PQ brainkey derivation — 29 tests). Variant serialization (73 tests). account_migrate_pq. Wallet v2. Uptick CLI. Migration guide docs. Registry client (new). DEXBot adapter (new). Registry interop tests (new, 12 tests passing).
+**WP-P0..P2:** Complete. Python SDK revived (7 commits, 29/29 tests). Variant serialization + account_migrate_pq + TransactionBuilder PQ paths + wallet v2 (73 tests passing). PQ memo/signing, wallet integration.
 
-**WP-X1..X4:** Complete. CBOMs committed to all 4 repos. BSIPs 137-144 drafted. Interop matrix CI job specified. Testnet rehearsal procedures written.
+**Phase 4 (Client libraries and replay):** Complete. All tasks 4.1-4.4 complete.
+
+**WP-X1..X4:** Complete. CBOMs committed to all 4 repos. BSIPs 137-153 drafted. Interop matrix CI job specified. Testnet rehearsal procedures written.
 
 ### What remains (aligned with spec defects and plan tasks):
 

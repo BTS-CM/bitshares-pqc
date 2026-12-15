@@ -19,7 +19,7 @@ fc, graphene, bitshares-js, and python-bitshares — never one monolithic rewrit
 - When asked to repair, take responsibility for the task; when complete, commit, and choose a new TODO item.
 - For complex repair, first write a spec, then a plan, then build, then audit your build, then revise, then commit.
 - Use [o] to claim a task from TODO and [x] to mark it complete; [o] prevents race conditions with other agents.
-- Run builds with `nice -n 19 -j3`; never use `-j$(nproc)` or bare `-j`.
+- Run builds with `nice -n 19 -j4`; never use `-j$(nproc)` or bare `-j`.
 - No inline scripts; any useful script lives in `/workspace/tooling/` with a descriptive name. Never lose work to a crash.
 - Brainstorm before new code; invoke the brainstorming skill before creating tools, skills, features, or automation components.
 - No branch mixes repos; each feature branch has one owner repo.

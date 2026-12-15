@@ -611,7 +611,7 @@ Output (last 3 lines):
 cd repos/bitshares-core
 mkdir -p _build && cd _build
 cmake -DFC_PQ_IMPL=openssl -DCMAKE_BUILD_TYPE=RelWithDebInfo ..
-make -j$(nproc)
+make -j4
 
 # Run wire compatibility tests
 ./tests/chain_test --run_test=*legacy_bytes_unchanged*

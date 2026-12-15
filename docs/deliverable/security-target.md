@@ -86,10 +86,15 @@ The protocol relies on the sunset latch and `disabled_pq_schemes` to prevent ind
 
 **Rationale:** The hybrid transition period allows both signature types. Replay is prevented by:
 - Fork-gated sunset (legacy-only signatures rejected after T)
-- Chain ID change at fork
-- Canonical state hash anchoring (new-node sync starts from PQ checkpoint)
+- Chain ID change at fork: **NOT IMPLEMENTED** - chain ID remains unchanged at activation
+- Canonical state hash anchoring: **DEFERRED** to Fork 2 per A3 §4.15 / BSIP-145
 
-**Note:** Exchanges and custodians must reject legacy-format deposits after fork activation.
+**Residual risk:** During the window between hard fork activation and sunset, a legacy-signed
+transaction can be replayed on the PQ chain. Exchanges and custodians must reject legacy-format
+deposits after fork activation and require PQ-signature-containing transactions only.
+
+**Note:** Chain ID change at fork (BTS-PQ-1 Base Spec §4.15) was evaluated and deferred.
+Canonical state hash anchoring is deferred to Fork 2 per spec readiness model.
 
 ---
 

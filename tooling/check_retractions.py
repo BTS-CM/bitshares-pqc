@@ -14,8 +14,8 @@ import sys
 import subprocess
 from pathlib import Path
 
-RETRACTIONS_MD = Path("/workspace/docs/retractions.md")
-A3_SPEC = Path("/workspace/docs/BTS-PQ-1-A3-Repair-Specification.md")
+RETRACTIONS_MD = Path("/workspace/docs/deliverable/retractions.md")
+A3_SPEC = Path("/workspace/docs/working/BTS-PQ-1-A3-Repair-Specification.md")
 
 
 def read_file(path):

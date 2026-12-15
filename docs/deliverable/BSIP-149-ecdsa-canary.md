@@ -97,6 +97,12 @@ AX-R17 passes when:
 3. Sunset drill executes end-to-end on testnet
 4. Emergency flag cannot be cleared after being set
 
+## Merged position
+
+This BSIP was merged into the BTS-PQ-1 hard fork implementation in Phase 3 (Tasks 3.1-3.7) and Phase 4 (Tasks 4.1-4.2).
+
+### Implementation status: IMPLEMENTED
+
 ## Copyright
 
 This document is licensed under the MIT license.

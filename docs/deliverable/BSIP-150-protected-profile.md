@@ -116,6 +116,12 @@ AX-R16 passes when:
 4. Light profile enforces delay without guardians
 5. Formal model (AX-R18) verifies: stolen owner key cannot complete takeover during delay; stolen recovery key can only freeze; misconfigured guardian set cannot permanently lock without published exit path
 
+## Merged position
+
+This BSIP was merged into the BTS-PQ-1 hard fork implementation in Phase 3 (Tasks 3.1-3.7) and Phase 4 (Tasks 4.1-4.2).
+
+### Implementation status: IMPLEMENTED
+
 ## Copyright
 
 This document is licensed under the MIT license.

@@ -131,6 +131,12 @@ All PQ types use exact-size serialization with no length prefix:
 
 None. This rewrite removes the earlier position that `public_key_type` becomes an `fc::static_variant` with legacy as tag 0. That position contradicted Spec v2.0 Section 3.2 S-1. The BSIP now matches the spec: legacy types are frozen, and `pq_public_key_type` / `pq_signature_type` carry the PQ tag namespace starting at tag 0 for ML-DSA-87.
 
+## Merged position
+
+This BSIP was merged into the BTS-PQ-1 hard fork implementation in Phase 3 (Tasks 3.1-3.7) and Phase 4 (Tasks 4.1-4.2).
+
+### Implementation status: IMPLEMENTED
+
 ## Copyright
 
 This document is licensed under the MIT license.

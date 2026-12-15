@@ -1318,8 +1318,10 @@ The resulting digest is the HKDF ``info`` input:
 
 **Implementation status (resolved, FIXME-ses-20261211-000107):** The C++ consensus implementation
 (``repos/bitshares-core/libraries/protocol/pq_memo.cpp``) now matches the Python reference exactly:
-``memo_context()`` computes SHA-384("BTS-PQ-memo-v1" || "-hybrid" || "-pq" || sender_ek || recipient_ek || kem_ct)
-as the HKDF-SHA-384 ``info``, and the wire format is the canonical flat payload
+``memo_context()`` computes SHA-384("BTS-PQ-memo-v1" || ("-hybrid" if hybrid else "-pq") || sender_ek || recipient_ek || ciphertext)
+as the HKDF-SHA-384 ``info``, selecting exactly one suffix (never both) and matching the Python reference byte-for-byte.
+The wire format is the canonical flat payload
 (version || sender_ek || kem_ct || nonce || aead_ct) byte-identical to Python/JS SDKs.
+Cross-client PQ memo interop is verified (see Session Summary 2026-12-14, Cross-Repo Memo Interop).
 Cross-client PQ memo interop is verified (see Session Summary 2026-12-14, Cross-Repo Memo Interop).
 

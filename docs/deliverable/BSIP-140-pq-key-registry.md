@@ -15,9 +15,14 @@ This BSIP specifies the no-fork PQ key registry — a custom_operation format fo
 
 The PQ1 interim memo format needs a way to discover recipient PQ memo keys without modifying consensus. A custom_operation registry allows accounts to publish their PQ memo keys, signed by their active key, readable by upgraded wallets.
 
+## Custom Operation ID
+
+BSIP-140 reserves custom_operation id **65000** for the PQ key registry.
+All registry entries are published as `custom_operation` with this id.
+
 ## Registry Entry Format
 
-Each registry entry is a `custom_operation` with the following fields:
+Each registry entry is a `custom_operation` (id 65000) with the following fields:
 
 | Field | Type | Description |
 |-------|------|-------------|
@@ -25,6 +30,7 @@ Each registry entry is a `custom_operation` with the following fields:
 | pq_memo_key | public_key_type (variant) | Recipient's PQ memo key (BTSKEM prefix) |
 | fingerprint | string | User-chosen fingerprint for out-of-band verification |
 | witness_quorum | optional<vector<signature>> | Optional witness countersignatures |
+| version | uint8 | Registry entry format version (currently 1) |
 
 The entry is signed by the account's active key.
 

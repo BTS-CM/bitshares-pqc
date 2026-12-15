@@ -299,7 +299,7 @@ workspace/
 
 **Implication:** Any change to core operation types (e.g., adding variant key/signature types in WP-C2, `account_migrate_pq` in WP-C2, PQ memo variant in WP-C3) MUST be regenerated through this pipeline before the JS serializer matches. Hand-editing `operations.js` in bitshares-js is a violation — the source of truth is core's C++ reflection.
 
-Similarly, `bitshares-js/lib/serializer/src/types.js` defines `public_key` (33-byte) and `signature` (65-byte) that must match core's `fc::ecc::public_key_data` and `fc::ecc::compact_signature`. When variant types replace these fixed sizes (S-1/S-2), both core and JS must be updated consistently, and the JS serializer regenerated.
+Similarly, `bitshares-js/lib/serializer/src/types.js` defines `public_key` (33-byte) and `signature` (65-byte) that must match core's `fc::ecc::public_key_data` and `fc::ecc::compact_signature`. S-1/S-2 static_variant design is superseded by the gated-field design (fixed-size public_key_type/signature_type restored; separate pq_public_key_type/pq_signature_type per A3 §2.2). When PQ types change, both core and JS must be updated consistently, and the JS serializer regenerated.
 
 The interop matrix (WP-X3) must verify byte-identical serialization between core-generated fixtures and the JS serializer output for 100% of cases (AX-J1).
 
@@ -426,7 +426,7 @@ This applies to all repos in this workspace: bitshares-core, bitshares-js, pytho
 
 **Phase 4 (Client libraries and replay): COMPLETE** — All tasks 4.1-4.4 complete.
 
-**Gate G1 readiness: PASSABLE** — P0-Blocking implementation code is complete across WP-C0..C3 and the client libraries (WP-J0..J5, WP-P0..P2, Phase 4) are shipped. Core runtime tests pass: pq_memo_tests 9/9, governance_invariant_tests 4/4, operation_unit_tests 15/15, p2p_node_tests 4/4. RF-004 complete: all 8 core PQ test suites pass (wire_compat, format_serving, pq_witness, pq_migration, pq_address_auth, state_hash, api_arity, pq_signature_store). AD-33 resolved: entropy floor (light tier 60 bits) enforced in unlock() and set_password(); high-tier 80-bit enforcement deferred to protected profile (Fork 2). AD-03 resolved: liboqs installed at /workspace/tooling/liboqs_install and compiled as the secondary backend (FC_PQ_BACKEND_LIBOQS) alongside OpenSSL 3.5 primary — dual-verifier requirement satisfied; AWS-LC stub is acceptable since liboqs is the independent second backend.
+**Gate G1 readiness: PASSABLE** — P0-Blocking implementation code is complete across WP-C0..C3 and the client libraries (WP-J0..J5, WP-P0..P2, Phase 4) are shipped. Core runtime tests pass: pq_memo_tests 9/9, governance_invariant_tests 4/4, operation_unit_tests 15/15, p2p_node_tests 4/4. RF-004 complete: all 8 core PQ test suites pass (wire_compat, format_serving, pq_witness, pq_migration, pq_address_auth, state_hash, api_arity, pq_signature_store). AD-33 resolved: entropy floor (light tier 60 bits) enforced in unlock() and set_password(); high-tier 80-bit enforcement deferred to protected profile (Fork 2). AD-03 NOT resolved: AWS-LC and liboqs backends are stubs only (retraction R-016); OpenSSL 3.5 is the reference backend per A3 §2.5; AWS-LC/liboqs are future work, not part of BTS-PQ-1 scope. Dual-verifier independence not satisfied in default build (see tooling/AUDIT_PLAN.md R-016).
   - Task 3.7: Argon2id tiers + cross-language KDF vectors
 
 ---

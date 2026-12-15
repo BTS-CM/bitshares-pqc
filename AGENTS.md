@@ -305,24 +305,29 @@ The interop matrix (WP-X3) must verify byte-identical serialization between core
 
 ---
 
-## Web Search (when the native tool is blocked)
+## HTTP 402 Web Search (when the native tool is blocked)
 
 The native `websearch` tool returns HTTP 402 (blocked at the backend / no quota)
 when the backend quota is exhausted. To restore web search in this environment:
 
-1. **Ask the user to restart their VPN** — outbound network access to search
-   engines requires an active VPN.
-2. **Verify the daemon:** `curl -s http://127.0.0.1:3000/health`
+
+1. **Verify the daemon:** `curl -s http://127.0.0.1:3000/health`
    → `{"status":"ok","data":{"daemon":"running"},...}`
-3. **If the daemon is not running:** start it with
+2. **If the daemon is not running:** start it with
    `nohup npx -y open-websearch@latest serve --host 127.0.0.1 --port 3000 \
      > /tmp/opencode/owsserver.log 2>&1 &` then wait ~8s and re-check `/health`.
-4. **Query:** Use `tooling/websearch.py "<query>" [limit] [engine]` or
+3. **Query:** Use `tooling/websearch.py "<query>" [limit] [engine]` or
    `tooling/websearch.sh "<query>" [engine] [limit]`. The default engine is
    DuckDuckGo; use `bing` if DuckDuckGo is blocked.
+4. **Ask the user to restart their VPN** — if after performing steps 1-3 
+   websearch still fails: prompt user restart their VPN, then try again.
 
 See `skills/self-heal-websearch/SKILL.md` for the full procedure, and
 `tooling/websearch.py` / `tooling/websearch.sh` for the helper scripts.
+
+## HTTP 429
+
+Batch tool calls to reduce HTTP 429 delays. 
 
 ---
 

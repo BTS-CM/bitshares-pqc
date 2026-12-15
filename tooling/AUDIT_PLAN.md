@@ -10,7 +10,7 @@ This document is the master audit plan for the BitShares PQC hard fork build. It
 4. **Close Critical/Important findings before ship gates.** No branch merges with unresolved Critical/Important findings.
 5. **Mark checklist items off as verified.** Do not delete unresolved items.
 
-## Skill Inventory (53 skills)
+## Skill Inventory (49 auditing skills)
 
 ### Process / Governance Skills (run first)
 
@@ -29,7 +29,7 @@ This document is the master audit plan for the BitShares PQC hard fork build. It
 | 11 | `cross-branch-merge-audit` | Variant-type merge invariants | ⬜ |
 | 12 | `code-elegance-audit` | Hacky solutions — reinvented wheels, missing abstractions, dependency misuse | ⬜ |
 
-### PQC-Specific Skills (13 new skills for BTS-PQ-1-A3)
+### PQC-Specific Skills (37 auditing skills for BTS-PQ-1-A3)
 
 | # | Skill | Scope | Status |
 |---|-------|-------|--------|
@@ -47,30 +47,29 @@ This document is the master audit plan for the BitShares PQC hard fork build. It
 | 23 | `pqc-fee-economics` | BSIP-142 fee schedule & state bloat (Section 4) | ⬜ |
 | 24 | `pqc-key-backup-recovery-audit` | Key backup and recovery (brainkey as recovery root) | ⬜ |
 | 25 | `deliverable-alignment-audit` | Cross-cutting: spec v2.0, BSIPs, papers vs code across all repos | ⬜ |
-
-### Remaining Skills (general purpose)
-
-| # | Skill | Scope |
-|---|-------|-------|
-| 26 | `brainstorming` | Before any new creative work |
-| 27 | `diagnosing-superpowers` | Debug superpowers sessions |
-| 28 | `dispatching-parallel-agents` | 2+ independent tasks |
-| 29 | `executing-plans` | Execute implementation plans |
-| 30 | `finishing-a-development-branch` | Decide how to integrate complete work |
-| 31 | `opencode` | OpenCode itself questions |
-| 32 | `receiving-code-review` | Handle code review feedback |
-| 33 | `report` | Report opencode issues/bugs |
-| 34 | `requesting-code-review` | Request code review before merging |
-| 35 | `subagent-driven-development` | Execute implementation plans with parallel tasks |
-| 36 | `systematic-debugging` | Bug/test failure investigation |
-| 37 | `test-driven-development` | Feature/bugfix before implementation |
-| 38 | `using-git-worktrees` | Isolated workspace via git worktree |
-| 39 | `using-superpowers` | Skill invocation workflow |
-| 40 | `verification-before-completion` | Verify before claiming complete |
-| 41 | `writing-plans` | Multi-step task planning |
-| 42 | `writing-skills` | Create/edit/verify skills |
-
----
+| 26 | `formal-verification-audit` | Python BFS and TLC authority model cross-check | ⬜ |
+| 27 | `acceptance-criteria-audit` | Acceptance criteria (AX-R*) verification per work package | ⬜ |
+| 28 | `api-surface-audit` | API arity and surface compatibility across core/JS/Python | ⬜ |
+| 29 | `chain-data-retrievability-audit` | Ensures chain state and history remain retrievable after migration | ⬜ |
+| 30 | `complexity-audit` | Flags cyclomatic and structural complexity in new code | ⬜ |
+| 31 | `composability-interaction-audit` | Checks interactions between composed crypto modules and protocol layers | ⬜ |
+| 32 | `cpp-code-quality-audit` | C++ style, safety, and correctness review for core changes | ⬜ |
+| 33 | `cross-leg-integration-audit` | Validates classical + PQ hybrid leg cross-verification | ⬜ |
+| 34 | `external-audit-engagement` | Coordinates external audit engagements and artifact hand-off | ⬜ |
+| 35 | `legacy-coexistence-invariance-audit` | Legacy bytes unchanged with PQ data; format gate zero-byte emission | ⬜ |
+| 36 | `mechanism-interaction-matrix-audit` | Maps mechanism interactions and rules out interference | ⬜ |
+| 37 | `novel-construct-audit` | Reviews novel cryptographic constructions for soundness | ⬜ |
+| 38 | `parameter-sensitivity-audit` | Audits parameter choices for sensitivity and robustness | ⬜ |
+| 39 | `pilot-coverage-audit` | Measures test coverage gaps in pilot and rollout scenarios | ⬜ |
+| 40 | `pqc-blocksize-tps-audit` | PQC block size and TPS impact analysis | ⬜ |
+| 41 | `production-readiness-gate` | Gate G1: core RC replay, JS/Python released, witnesses, explorers, conformance, rollback | ⬜ |
+| 42 | `protocol-claim-truthfulness-audit` | Verifies protocol claims match implemented behavior | ⬜ |
+| 43 | `repair-foreign-interference-audit` | Detects and repairs foreign interference in the codebase | ⬜ |
+| 44 | `repo-finalization-audit` | Final repo hygiene: licenses, READMEs, CI, changelogs before release | ⬜ |
+| 45 | `stealth-composition-audit` | Detects stealthy compositional attacks across layered crypto | ⬜ |
+| 46 | `supply-invariant-audit` | Verifies supply invariants (token supply, fee burning) remain intact | ⬜ |
+| 47 | `test-vacuity-audit` | Detects vacuous or empty tests that pass without asserting behavior | ⬜ |
+| 48 | `wallet-prover-crypto-audit` | Wallet prover cryptography and key backup/recovery verification | ⬜ |
 
 ## Audit Order by Dependency (BTS-PQ-1-A3 Phase Gates)
 

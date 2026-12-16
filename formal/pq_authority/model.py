@@ -83,24 +83,43 @@ def values_reached(total: int, step: int) -> int:
 
 
 def classification(classical_total: int, pq_total: int, threshold: int) -> str:
-    """Mirror graphene::chain::classify_authority for positive-weight keys."""
+    """Four-class authority classification per A3 §4.12.
+
+    pq_only = PqTotal >= Threshold, regardless of classical presence.
+    classical_only = ClassicalTotal >= Threshold and no PQ keys.
+    and_hybrid = neither leg alone reaches threshold, but combined they do.
+    mixed = everything else (both present, classical suffices but PQ doesn't,
+    or neither suffices and combined is insufficient).
+    """
     has_classical = classical_total > 0
     has_pq = pq_total > 0
 
-    if has_classical and has_pq:
-        if classical_total >= threshold and pq_total >= threshold:
-            return "mixed"
-        if (
-            classical_total < threshold
-            and pq_total < threshold
-            and classical_total + pq_total >= threshold
-        ):
-            return "and_hybrid"
-        return "mixed"
+    # No keys at all → classical_only (fallback for empty authority)
+    if not has_classical and not has_pq:
+        return "classical_only"
+
+    # PQ alone suffices → pq_only, regardless of classical presence (A3 §4.12)
+    if pq_total >= threshold:
+        return "pq_only"
+
+    # Only PQ keys exist (but PQ doesn't reach threshold) → pq_only
     if has_pq and not has_classical:
         return "pq_only"
-    # Only classical, or empty.
-    return "classical_only"
+
+    # Only classical keys exist and classical suffices → classical_only
+    if classical_total >= threshold and not has_pq:
+        return "classical_only"
+
+    # Neither leg alone suffices, but both together do → and_hybrid
+    if (
+        classical_total < threshold
+        and pq_total < threshold
+        and classical_total + pq_total >= threshold
+    ):
+        return "and_hybrid"
+
+    # Everything else → mixed
+    return "mixed"
 
 
 def no_classical_only_spend(

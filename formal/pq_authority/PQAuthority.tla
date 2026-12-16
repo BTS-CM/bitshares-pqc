@@ -68,15 +68,15 @@ HasClassical == ClassicalTotal > 0
 HasPq == PqTotal > 0
 
 \* Mirrors graphene::chain::classify_authority for positive-weight keys.
+\* Per A3 §4.12: pq_only = PqTotal >= Threshold regardless of classical presence.
 Classify ==
-    IF HasClassical /\ HasPq THEN
-        IF ClassicalTotal >= Threshold /\ PqTotal >= Threshold THEN "mixed"
-        ELSE IF ClassicalTotal < Threshold /\ PqTotal < Threshold
-                /\ ClassicalTotal + PqTotal >= Threshold THEN "and_hybrid"
-        ELSE "mixed"
-    ELSE IF HasPq /\ ~HasClassical THEN "pq_only"
-    ELSE IF HasClassical /\ ~HasPq THEN "classical_only"
-    ELSE "classical_only"
+    IF ~HasClassical /\ ~HasPq THEN "classical_only"   \* no keys at all
+    ELSE IF PqTotal >= Threshold THEN "pq_only"         \* PQ alone suffices
+    ELSE IF HasPq /\ ~HasClassical THEN "pq_only"       \* only PQ keys exist
+    ELSE IF ClassicalTotal >= Threshold /\ ~HasPq THEN "classical_only"  \* only classical suffices
+    ELSE IF ClassicalTotal < Threshold /\ PqTotal < Threshold
+            /\ ClassicalTotal + PqTotal >= Threshold THEN "and_hybrid"  \* both needed
+    ELSE "mixed"                                          \* everything else
 
 NoClassicalOnlySpend ==
     \/ ~(threshold > classical_weight /\ threshold > pq_weight)

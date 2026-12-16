@@ -5,7 +5,7 @@
   "pq_total": 60,
   "threshold": 40,
   "step": 20,
-  "expected_class": "mixed",
+  "expected_class": "pq_only",
   "expected_states": 8,
   "expected_quantum_safe": true
 }

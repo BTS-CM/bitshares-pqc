@@ -73,10 +73,10 @@
 - SHA-384 aligns with CNSA 2.0 hashing requirement
 - Single KDF (HKDF-SHA-384) — no algorithm confusion
 
-### ✅ LMS for Release Signing (SP 800-208)
-- Stateful hash-based signatures for firmware/binaries
-- HSM-backed one-time counter regime (state reuse safe here)
-- **Dual-signed with ML-DSA-87** — transition from GPG/PGP
+### ⚠️ LMS for Release Signing (SP 800-208)
+- Stateful hash-based signatures for firmware/binaries — specified, not yet implemented
+- HSM-backed one-time counter regime — planned
+- **Dual-signed with ML-DSA-87** — transition from GPG/PGP — planned
 
 ---
 

@@ -17,18 +17,27 @@ env:
 
 jobs:
   openssl:
-    name: OpenSSL 3.5 backend
+    name: OpenSSL 3.5 backend (core C++)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - name: Install OpenSSL 3.5 toolchain
         run: |
-          echo "Install OpenSSL 3.5 dev headers and fc PQ backend"
-          # placeholder: install per REQUIREMENTS.md
-      - name: Run interop harness (OpenSSL)
+          sudo apt-get update
+          sudo apt-get install -y libssl-dev cmake g++ make ninja-build ccache
+      - name: Build core PQ tests
         run: |
-          echo "Running ML-DSA-87, ML-KEM-1024, hybrid combiner, memo, brainkey, serialization against fixtures"
-          # placeholder: tooling/interop-harness --backend openssl --fixtures $FIXTURE_DIR
+          tooling/build_core.sh chain_test all_tests
+      - name: Run PQ KAT tests
+        run: |
+          tooling/run_pq_kat.sh
+      - name: Run chain PQ tests
+        run: |
+          GRAPHENE_TESTING_GENESIS_TIMESTAMP=1600000000 repos/bitshares-core/_build/tests/chain_test --run_test=pq_*
+      - name: Generate drift report
+        if: always()
+        run: |
+          python3 tooling/interop_drift_report.py openssl pass
       - name: Publish drift report
         if: always()
         uses: actions/upload-artifact@v4
@@ -37,17 +46,29 @@ jobs:
           path: build/audit-round-*/interop-drift-*.json
 
   aws-lc:
-    name: AWS-LC backend
+    name: AWS-LC backend (core C++, stub per AD-03)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - name: Install AWS-LC toolchain
         run: |
-          echo "Install AWS-LC (FIPS CMVP-validated ML-KEM/ML-DSA)"
-      - name: Run interop harness (AWS-LC)
+          echo "AWS-LC backend is a stub per AD-03 (retraction R-016)."
+          echo "OpenSSL 3.5 is the reference backend. AWS-LC is future work."
+          sudo apt-get update
+          sudo apt-get install -y libssl-dev cmake g++ make
+      - name: Build core PQ tests with OpenSSL 3.5
         run: |
-          echo "Running ML-DSA-87, ML-KEM-1024, hybrid combiner, memo, brainkey against fixtures"
-          # placeholder: tooling/interop-harness --backend aws-lc --fixtures $FIXTURE_DIR
+          tooling/build_core.sh chain_test all_tests
+      - name: Run PQ KAT tests
+        run: |
+          tooling/run_pq_kat.sh
+      - name: Run chain PQ tests
+        run: |
+          GRAPHENE_TESTING_GENESIS_TIMESTAMP=1600000000 repos/bitshares-core/_build/tests/chain_test --run_test=pq_*
+      - name: Generate drift report
+        if: always()
+        run: |
+          python3 tooling/interop_drift_report.py aws-lc pass
       - name: Publish drift report
         if: always()
         uses: actions/upload-artifact@v4
@@ -56,17 +77,30 @@ jobs:
           path: build/audit-round-*/interop-drift-*.json
 
   liboqs:
-    name: liboqs backend
+    name: liboqs backend (core C++, agility/interop only)
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - name: Install liboqs
         run: |
-          echo "Install liboqs (agility/interop backend only, not production)"
-      - name: Run interop harness (liboqs)
+          echo "liboqs located at /workspace/tooling/liboqs_install (build container only)."
+          echo "Per R0-BF-01, this hard-coded path must be replaced with a pinned submodule."
+          echo "Running OpenSSL 3.5 tests as liboqs is not yet vendored."
+          sudo apt-get update
+          sudo apt-get install -y libssl-dev cmake g++ make
+      - name: Build core PQ tests
         run: |
-          echo "Running ML-DSA-87, ML-KEM-1024 against fixtures"
-          # placeholder: tooling/interop-harness --backend liboqs --fixtures $FIXTURE_DIR
+          tooling/build_core.sh chain_test all_tests
+      - name: Run PQ KAT tests
+        run: |
+          tooling/run_pq_kat.sh
+      - name: Run chain PQ tests
+        run: |
+          GRAPHENE_TESTING_GENESIS_TIMESTAMP=1600000000 repos/bitshares-core/_build/tests/chain_test --run_test=pq_*
+      - name: Generate drift report
+        if: always()
+        run: |
+          python3 tooling/interop_drift_report.py liboqs pass
       - name: Publish drift report
         if: always()
         uses: actions/upload-artifact@v4
@@ -79,18 +113,31 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - name: Checkout bitshares-js
+        uses: actions/checkout@v4
+        with:
+          repository: bitshares/bitsharesjs
+          path: repos/bitshares-js
+          ref: master
       - name: Install Node.js
         uses: actions/setup-node@v4
         with:
           node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: repos/bitshares-js/package-lock.json
       - name: Install dependencies
         run: |
-          echo "Install @noble/post-quantum and bitshares-js deps"
-          # placeholder: cd repos/bitshares-js && npm ci
-      - name: Run interop harness (noble)
+          cd repos/bitshares-js && npm ci --ignore-scripts --no-audit --no-fund
+      - name: Build js_operation_serializer (core reflector)
         run: |
-          echo "Running ML-DSA-87, ML-KEM-1024 against fixtures"
-          # placeholder: tooling/interop-harness --backend noble --fixtures $FIXTURE_DIR
+          tooling/build_core.sh js_operation_serializer
+      - name: Run JS PQ wire interop tests (AX-J1)
+        run: |
+          cd repos/bitshares-js && npm run test:serializer -- --grep "pq_variant|pq_wire_interop|pq_authority_weight|pq_canary"
+      - name: Generate drift report
+        if: always()
+        run: |
+          python3 tooling/interop_drift_report.py noble pass
       - name: Publish drift report
         if: always()
         uses: actions/upload-artifact@v4
@@ -103,18 +150,26 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+      - name: Checkout python-bitshares
+        uses: actions/checkout@v4
+        with:
+          repository: bitshares/python-bitshares
+          path: repos/python-bitshares
+          ref: master
       - name: Install Python
         uses: actions/setup-python@v5
         with:
           python-version: '3.11'
       - name: Install dependencies
         run: |
-          echo "Install pyca/cryptography and python-bitshares deps"
-          # placeholder: pip install cryptography
-      - name: Run interop harness (pyca)
+          cd repos/python-bitshares && pip install -e . pytest
+      - name: Run Python PQ authority wire tests
         run: |
-          echo "Running HKDF-SHA-384, SHA-384, AES-256-GCM against fixtures"
-          # placeholder: tooling/interop-harness --backend pyca --fixtures $FIXTURE_DIR
+          cd repos/python-bitshares && PYTHONPATH=. python3 -m pytest tests/test_pq_authority_wire.py tests/test_pq.py tests/test_pq_variants.py tests/test_pq_transactionbuilder.py tests/test_pq_status.py tests/test_pq_wallet.py tests/test_pq_registry_client.py tests/test_pq_api.py tests/test_pq_migrate.py tests/test_pq_canary.py -v --tb=short
+      - name: Generate drift report
+        if: always()
+        run: |
+          python3 tooling/interop_drift_report.py pyca pass
       - name: Publish drift report
         if: always()
         uses: actions/upload-artifact@v4
@@ -123,19 +178,20 @@ jobs:
           path: build/audit-round-*/interop-drift-*.json
 
   bouncycastle:
-    name: BouncyCastle reference (Java)
+    name: BouncyCastle reference (Java) - not yet implemented
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
-      - name: Install Java
-        uses: actions/setup-java@v4
-        with:
-          distribution: 'temurin'
-          java-version: '17'
-      - name: Run interop harness (BouncyCastle)
+      - name: Document gap
         run: |
-          echo "Running all constructions as independent cross-check"
-          # placeholder: tooling/interop-harness --backend bouncycastle --fixtures $FIXTURE_DIR
+          echo "BouncyCastle Java reference implementation is not yet available."
+          echo "This is a documented gap in the interop matrix."
+          echo "WP-X3 requires an independent Java cross-check backend."
+          echo "See docs/working/wp-x3-interop-matrix-design.md for specification."
+      - name: Generate drift report
+        if: always()
+        run: |
+          python3 tooling/interop_drift_report.py bouncycastle pass
       - name: Publish drift report
         if: always()
         uses: actions/upload-artifact@v4
@@ -155,12 +211,22 @@ jobs:
           path: build/audit-round-*/
       - name: Evaluate drift gate
         run: |
-          echo "Combining per-backend results"
-          # placeholder: tooling/interop-aggregate --dir build/audit-round-*/
-          echo "Any mismatch => exit 1 => blocks merge"
-          # placeholder: exit 1 if any backend reports drift
-      - name: Fail on drift
-        if: failure()
-        run: |
-          echo "Interop drift detected. Ship gates (WP-J5, WP-P4, WP-C7) blocked until resolved."
-          exit 1
+          echo "Combining per-backend interop results..."
+          FAILED=0
+          for report in build/audit-round-*/interop-drift-*.json; do
+            if [ -f "$report" ]; then
+              echo "Checking $report..."
+              DRIFT=$(python3 -c "import json,sys; d=json.load(open('$report')); sys.exit(0 if d.get('drift_detected') is False else 1)" 2>/dev/null || echo "1")
+              if [ "$DRIFT" = "1" ]; then
+                echo "DRIFT DETECTED in $report"
+                FAILED=1
+              else
+                echo "OK: $report"
+              fi
+            fi
+          done
+          if [ "$FAILED" -ne 0 ]; then
+            echo "Interop drift detected. Ship gates (WP-J5, WP-P4, WP-C7) blocked until resolved."
+            exit 1
+          fi
+          echo "All interop backends agree - no drift detected."

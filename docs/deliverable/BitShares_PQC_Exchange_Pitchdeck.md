@@ -53,11 +53,11 @@ Tag 3: Hybrid (4,692 bytes)        ← Transition: [65-byte secp256k1][4,627-byt
 | **ML-DSA-87** | **`BTSMLD`** | **SHA-384 truncated (4B)** | **2,592 bytes** |
 | ML-KEM-1024 encapsulation | `BTSKEM` | SHA-384 truncated (4B) | 1,568 bytes |
 
-**Base58 encoding unchanged** — only prefix and checksum algorithm differ.
+**Base58 encoding changed** — prefix and checksum algorithm differ from legacy; see BSIP-137 for wire format details.
 
 ### 3. Memo Encryption (PQ1 Interim → Post-Fork)
 
-**PQ1 Interim (LIVE NOW — no fork required):**
+**PQ1 Interim (client-side convention only — no core support, no fork required):**
 ```
 memo.message = "PQ1" || version(0x01) || sender_ek(1568) || ct(1568) || nonce(12) || ciphertext+tag
 ```
@@ -133,15 +133,15 @@ NOW                    ACTIVATION (Gate G1)           SUNSET T (≥2 yrs later) 
 |----------|-----------|-------------|
 | **FIPS 203** | ML-KEM-1024 | ✅ Memos, P2P, RPC |
 | **FIPS 204** | ML-DSA-87 | ✅ Consensus, block signing |
-| **FIPS 205** | SLH-DSA | ✅ Opt-in escape hatch |
+| **FIPS 205** | SLH-DSA | ⚠️ Reserved tags only; envelope size not finalized |
 | **SP 800-56C** | Hybrid KEM combiner | ✅ HKDF-SHA-384(ss_ecdh \|\| ss_pq) |
-| **SP 800-208** | LMS | ✅ Release signing (HSM) |
+| **SP 800-208** | LMS | ⚠️ Spec only; no signing implementation yet |
 | **SP 800-227** | KEM params | ✅ ML-KEM-1024 (768 reserved) |
 | **CNSA 2.0** | Target suite | ✅ Full alignment |
 | **RFC 10024** | TLS 1.3 hybrid | ✅ X25519MLKEM768, SecP384r1MLKEM1024 |
-| **NIST IR 8547** | Sunset | ✅ Deprecate 2030, disallow 2035 |
+| **NIST IR 8547** | Sunset | ⚠️ Citation ledger unresolved |
 
-**Deviations from standards:** None. Where spec and standard conflict, standard wins (deviation note in branch README).
+**Deviations from standards:** SLH-DSA envelope size not finalized; LMS release signing not implemented; NIST IR 8547 citation unresolved. See retractions.md.
 
 ---
 

@@ -51,7 +51,7 @@ cmake -S "${CORE_DIR}" -B "${BUILD_DIR}" "${cmake_flags[@]}"
 #-----------------------------------------------------------------------------
 echo ""
 echo "Building all_tests and witness_node..."
-cmake --build "${BUILD_DIR}" -j"$(nproc)" --target all_tests witness_node
+cmake --build "${BUILD_DIR}" -j3 --target all_tests witness_node
 
 #-----------------------------------------------------------------------------
 # Run tests

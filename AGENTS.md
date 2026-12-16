@@ -517,6 +517,36 @@ GRAPHENE_TESTING_GENESIS_TIMESTAMP=1600000000 ./_build/tests/chain_test --run_te
 BTS_RUN_PQ_TIMING_TESTS=1 ./_build/libraries/fc/tests/all_tests --run_test=mldsa87_constant_time_test
 ```
 
+### Build Efficiency (reduce build/compile time)
+
+Build overhead is a major time sink across 3 repos × C++ backends × test suites. Use these helpers in `tooling/` to minimize iteration time:
+
+| Script | Purpose | Default Scope |
+|--------|---------|---------------|
+| `tooling/build_core.sh [targets...]` | Build specific C++ targets | `chain_test witness_node all_tests` |
+| `tooling/test_core.sh [suites...]` | Run specific chain_test suites | `pq_memo_tests p2p_node_tests operation_unit_tests governance_invariant_tests` |
+| `tooling/build_js.sh [pattern]` | Regenerate JS serializer + run tests | `pq_variant\|pq_wire_interop\|pq_authority_weight\|pq_canary` |
+| `tooling/test_python.sh [pattern]` | Run Python PQ tests | `pq` (all test_pq*.py) |
+| `tooling/full_ci.sh` | Full pre-merge pipeline | All repos, all tests |
+
+**Rule**: Build only what changed + direct dependents. Never rebuild everything for a single-file change.
+
+**Target-specific build guide:**
+| Repair Area | Command | Est. Time |
+|-------------|---------|-----------|
+| Python SDK fix | `tooling/test_python.sh pq_authority_wire` | ~30s |
+| JS SDK fix | `tooling/build_js.sh pq_variant` | ~1m |
+| Core protocol | `tooling/build_core.sh graphene_protocol` | ~2-5m |
+| Core chain tests | `tooling/build_core.sh chain_test` | ~5-15m |
+| Full verification | `tooling/full_ci.sh` | ~30-60m |
+
+**Build rules (binding):**
+1. Always use `nice -n 19` and `-j3`. Never use `-j$(nproc)` or bare `-j`.
+2. Run full test suite **once** before committing; during iteration run only affected tests.
+3. Each completed TODO item gets its own commit after its tests pass.
+4. Fix pre-existing errors in any file you touch — do not leave broken builds.
+5. ccache is configured; ensure `CCACHE_DIR` is set for local dev (`/workspace/.ccache` recommended).
+
 ### Repository Map
 | Repo | Purpose | Key Files |
 |------|---------|-----------|

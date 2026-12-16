@@ -32,7 +32,7 @@ echo ""
 if [[ ! -x "${TEST_BIN}" ]]; then
     echo "Building all_tests..."
     cmake -S "${CORE_DIR}" -B "${BUILD_DIR}"
-    cmake --build "${BUILD_DIR}" -j"$(nproc)" --target all_tests
+    cmake --build "${BUILD_DIR}" -j3 --target all_tests
 fi
 
 #-----------------------------------------------------------------------------

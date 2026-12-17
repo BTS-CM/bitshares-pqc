@@ -5,72 +5,80 @@ Two agents must NOT edit the same file in parallel. Core C++ is a single slow bu
 (chain_test / witness_node / all_tests). JS and Python are independent builds. Formal/
 tooling/docs have no build target.
 
-## Group A — Build unblocker (workspace-level; sequential; one agent)
-- R0-CM-01: fc submodule gitlink pins non-public commit (.gitmodules) — blocks clean clone
-- R0-BF-01: liboqs hard-coded absolute path /workspace/tooling/liboqs_install (CMakeLists.txt)
-- R0-CM-03: CI installs OpenSSL 3.0 but needs 3.5; no KAT step (.github/workflows)
+## Group A — Build unblocker (workspace-level; sequential; one agent) — PARTIALLY COMPLETE
+| Item | Status | Files | Notes |
+|------|--------|-------|-------|
+| R0-CM-01 | BLOCKED_ON_CREDENTIALS | `.gitmodules` | fc pins commit 05ae2ec7 not on any remote. Push needs GitHub credentials (exit 128). Tracked in FIXME.md |
+| R0-BF-01 | COMPLETE (committed) | `CMakeLists.txt`, `libraries/fc/CMakeLists.txt` | Removed hard-coded `OQS_ROOT_DIR`; cache variable + fallback. Commits 99762cc (core), c3514d4 (fc), 9e85127 (gitlink) |
+| R0-CM-03 | COMPLETE (committed) | `.github/workflows/build-and-test.ubuntu-release.yml` | OpenSSL 3.5 from source, AWS-LC build step, liboqs step, PQ KAT step. Commit 07f0f51 |
 
-## Group B — Legacy wire format / authority serialization (core: libraries/protocol/)
-- R2-LC-01: authority codec (types.hpp/types.cpp)
-- R2-LC-02: public_key_type operator< (types.hpp:181)
-- R2-LC-04: authority encoding F.7 (types.hpp/types.cpp)
-- R3-API-01: to_variant/from_variant public_key_type (types.cpp:78-85)
-- R3-API-02: FC_REFLECT weight_threshold name (types.hpp)
-Same files → sequential, one agent. Blocks JS/Python serializer sync.
+## Group B — Legacy wire format / authority serialization (core: libraries/protocol/) — IN PROGRESS
+| Item | Status | Files | Notes |
+|------|--------|-------|-------|
+| R2-LC-01 | IN_PROGRESS (claimed) | `libraries/protocol/include/graphene/protocol/authority.hpp` | Rewrote authority struct: uint32 weight_threshold, weight_type=uint16_t values, single pq_gated field, removed legacy/current split, canonical_to_legacy/legacy_to_canonical removed |
+| R2-LC-02 | PENDING | `types.hpp:181` | operator< compares raw key bytes; decision needed: keep raw-byte order (all repos match) or restore address hash |
+| R2-LC-04 | PENDING | `authority.hpp`, `types.hpp` | Wire format now matches F.7 pattern with pq_gated field appended |
+| R3-API-01 | PENDING | `types.cpp:78-85` | to_variant/from_variant exist for public_key_type; need to verify linked/exported |
+| R3-API-02 | PENDING | `authority.hpp:274-276` | FC_REFLECT now uses `weight_threshold` not `_weight_threshold` (fixed by R2-LC-01 rewrite) |
 
-## Group C — Hardfork safety / format selector (core: libraries/chain/)
-- R2-HF-01: serialization_format_for_block (db_block.cpp:92-113)
-- R2-HF-02: pq_activation_block_num committee-settable (chain_parameters.cpp do_apply)
-- R2-HF-03: compute_state_hash per-block O(state) (db_block.cpp)
-- Qwen C1: is_pq_serialization_active latch check (database.cpp)
-- Qwen C2: dup of R2-HF-01
-- Qwen C10: dup of R2-HF-03
-db_block.cpp shared → sequential, one agent.
+## Group C — Hardfork safety / format selector (core: libraries/chain/) — PENDING
+| Item | Status | Files | Notes |
+|------|--------|-------|-------|
+| R2-HF-01 | PENDING | `db_block.cpp:92-113` | serialization_format_for_block moving boundary |
+| R2-HF-02 | PENDING | `chain_parameters.cpp` | pq_activation_block_num committee-settable |
+| R2-HF-03 | PENDING | `db_block.cpp` | compute_state_hash per-block O(state) |
+| Qwen C1 | PENDING | `database.cpp` | is_pq_serialization_active time-floor fallback |
+| Qwen C10 | PENDING | `db_block.cpp` | dup of R2-HF-01 |
 
-## Group D — P2P transport (core: libraries/net/)
-- R4-PT-01..05 + GLM F17 (message.hpp, message.cpp, core_messages.hpp, stcp_socket.cpp, node.cpp)
-- Qwen I14: pq_key_id SHA-256→SHA-384 (pq_key.cpp — different file, could pair with Group B agent)
-Shared stcp_socket.cpp/node.cpp → sequential, one agent.
+## Group D — P2P transport (core: libraries/net/) — PENDING
+| Item | Status | Files | Notes |
+|------|--------|-------|-------|
+| R4-PT-01..05, GLM F17, Qwen I14 | PENDING | `message.hpp`, `core_messages.hpp`, `stcp_socket.cpp`, `node.cpp`, `pq_key.cpp` | GCN nonce bugs, node_id_t static_variant, transcript, rekey ordering, SHA-256→SHA-384 |
 
-## Group E — PQ authority / consensus (core: libraries/chain/ + libraries/protocol/) — HIGHEST RISK
-- Deepseek CORE-01..09: verify_authority, check_authority, account_migrate_pq, block/witness signing
-- Arena R3-PV-01, R3-PV-09: PQ signing digest, pq_authority_tests.cpp
-- Arena R3-KR-01, R3-KR-02, R3-KR-03: account_migrate_pq, recovery_commitment evaluators
-- Arena R3-CA-01: pq_signature_store::add, committee evaluator
-- Arena R3-PV-06: pq_signature_store construction (db_block.cpp:954-958)
-Deeply intertwined consensus logic → sequential, one agent, full test re-run between items.
+## Group E — PQ authority / consensus (core: libraries/chain/ + libraries/protocol/) — PENDING
+| Item | Status | Files | Notes |
+|------|--------|-------|-------|
+| Deepseek CORE-01..09 | PENDING | `transaction.cpp`, `account_evaluator.cpp`, `block.cpp`, `pq_authorization.hpp` | all-keys rule, classical early-return, digest byte flag, hybrid legs, witness sig |
+| Arena R3-* | PENDING | `transaction.cpp`, `pq_authority_tests.cpp`, `account_evaluator.cpp`, `pq_authorization.hpp` | signing digest, tests, migrate_pq, crypto-agility floor, signature store budget |
 
-## Group F — API surface (core: libraries/app/)
-- R3-API-05: get_pq_migration_stats (database_api.cpp:2786-2804, pq_authority_classification.cpp:81)
-- R3-API-08: api_arity_tests.cpp, tooling/check_api_arity.py
-Different file from Group E but same build target → serialize builds with E.
+## Group F — API surface (core: libraries/app/) — PENDING
+| Item | Status | Files | Notes |
+|------|--------|-------|-------|
+| R3-API-05 | PENDING | `database_api.cpp:2786-2804` | O(N) migration stats scan |
+| R3-API-08 | PENDING | `tests/tests/api_arity_tests.cpp` | BOOST_CHECK(true) stubs |
 
-## Group G — Wallet V2 (core: libraries/wallet/)
-- GLM F9, R4-PM-02, R4-PM-05, R4-W2-01, R4-W2-02 (wallet_sign.cpp, wallet.cpp, wallet_structs.hpp)
-- R4-PM-07: confidential_evaluator.cpp (different file, same build)
-Shared wallet files → sequential, one agent.
+## Group G — Wallet V2 (core: libraries/wallet/) — PENDING
+| Item | Status | Files | Notes |
+|------|--------|-------|-------|
+| GLM F9, R4-PM-02/05/07, R4-W2-01/02 | PENDING | `wallet_sign.cpp`, `wallet.cpp`, `wallet_structs.hpp`, `confidential_evaluator.cpp` | encrypt_keys key derivation, FC_REFLECT, checksum assert, exit window |
 
-## Group H — PQ memo (core libraries/protocol/ + JS + Python)
-- R4-PM-01: hybrid classical leg (core pq_memo.cpp + Python memo.py + JS PQMemo.js)
-- R4-PM-03: pq_kem_key_type (core pq_key.cpp + Python variants.py + JS PublicKeyVariant.js)
-Core side conflicts with Groups B/E (same libraries/protocol/). JS/Python sides are independent.
+## Group H — PQ memo (core libraries/protocol/ + JS + Python) — PENDING
+| Item | Status | Files | Notes |
+|------|--------|-------|-------|
+| R4-PM-01, R4-PM-03 | PENDING | `pq_memo.cpp`, `pq_key.cpp` | hybrid classical leg, pq_kem_key_type |
 
 ## Independent workstreams (no C++ build; parallel with everything)
-- Qwen I20 / Arena PO-03: formal model four-class classification (model.py/PQAuthority.tla)
-- Arena PO-05: docs/security-target.md rewrite (7 A3 §4.15 limits)
-- Arena PO-04: docs/attack-tree.md prices (6 missing attacks, USD)
-- Arena PO-02: real mainnet block log recording + replay (tooling)
-- Arena R7-PR-01..04: testnet evidence, witness commitments, explorers, exchange conformance, rollback, releases
-
-## Recommended agent allocation (4-5 agents)
-| Agent | Repo | Owns | Build target |
-|-------|------|------|--------------|
-| Agent 1 | core | A + B + C | chain_test/witness_node/all_tests |
-| Agent 2 | core | E + F + G + H-core | same target — serialize builds with Agent 1 |
-| Agent 3 | bitshares-js | H-JS + serializer regen | npm test |
-| Agent 4 | python-bitshares | H-Python + objects.py | pytest |
-| Agent 5 | workspace | formal/docs/tooling/R7-PR | none |
+| Item | Status | Repo | Notes |
+|------|--------|------|-------|
+| Qwen I20 / Arena PO-03 | PENDING | workspace/formal | four-class classification cross-check |
+| Arena PO-05 | PENDING | workspace/docs/security-target.md | 7 non-guarantees vs A3 §4.15 |
+| Arena PO-04 | PENDING | workspace/docs/attack-tree.md | 6 missing attacks, USD prices |
+| Arena PO-02 | PENDING | workspace/tooling | real mainnet block log + replay |
+| Arena R7-PR-01..04 | PENDING | workspace | testnet evidence, witnesses, explorers, exchange, rollback |
 
 ## Dependency order
-A → B → (JS/Python serializer sync) → E → F → G → H-core → cross-repo wire tests
-Independent workstreams can start immediately.
+A → B → C → D → E → F → G → H (core groups serialized; independent groups parallel)
+
+## Recommended agent allocation
+| Agent | Repo | Owns | Build target |
+|-------|------|------|--------------|
+| Agent 1 (build) | core | A (done) → B → C | chain_test/witness_node/all_tests |
+| Agent 2 (core) | core | D → E → F → G → H | same target — serialize builds with Agent 1 |
+| Agent 3 | bitshares-js | serializer regen, PQ memo JS | npm test |
+| Agent 4 | python-bitshares | objects.py, memo.py, variants.py | pytest |
+| Agent 5 | workspace | formal/docs/tooling/R7-PR | none |
+
+## Session state (2026-12-16)
+- Group A: R0-BF-01 + R0-CM-03 complete; R0-CM-01 blocked on GitHub push credentials (FIXME-ses-20261216-100000)
+- Group B: R2-LC-01 in progress — authority.hpp rewritten; need to verify compilation after fixing test references to removed fields
+- Build target: `graphene_protocol` — currently blocked by fc pq_verifier.cpp #error (FC_PQ_REQUIRE_DUAL_VERIFIER without liboqs/AWSLC backend) — pre-existing, unrelated to Group B changes

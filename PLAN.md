@@ -10,7 +10,7 @@
 |-------|----|--------|---------------|-------------|--------------|
 | **A** | Build Unblocker | ✅ DONE | (completed) | `.gitmodules`, `CMakeLists.txt`, `.github/workflows/build-and-test.ubuntu-release.yml` | `chain_test` |
 | **B** | Authority Serialization | ✅ DONE | (completed) | `libraries/protocol/include/graphene/protocol/authority.hpp`, `types.hpp`, `types.cpp` | `chain_test` |
-| **C** | Hardfork Safety / Format Selector | ✅ DONE | (completed) | `libraries/chain/db_block.cpp`, `chain_parameters.cpp`, `database.cpp` | `chain_test` |
+| **C** | Hardfork Safety / Format Selector | 🟢 ACTIVE | (claimed) | `libraries/chain/db_block.cpp`, `chain_parameters.cpp`, `database.cpp` | `chain_test` |
 | **D** | P2P Transport | ✅ DONE | (completed) | `libraries/net/stcp_socket.cpp`, `node.cpp`, `message.hpp`, `core_messages.hpp` | `chain_test` |
 | **E** | PQ Authority / Consensus | 🟢 **ACTIVE** | SESSION 2 | `libraries/chain/database/evaluator.cpp`, `libraries/protocol/transaction.cpp`, `account_evaluator.cpp`, `block.cpp`, `pq_signature_store`, `pq_authority_classification` | `chain_test` |
 | **F** | API Surface | ✅ DONE | (completed) | `libraries/app/database_api.cpp`, `tests/tests/api_arity_tests.cpp` | `chain_test` |

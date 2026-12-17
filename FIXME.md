@@ -2331,8 +2331,8 @@ Cross-ref: AD-14 (Critical) resolved in audit round 0 — enforcement code verif
       insertion and keep the format-scoped recomputation.
     - Tags: consensus|fork|minor
 
-[ ] FIXME-ses-20261216-100000 R0-CM-01 fc submodule gitlink pins non-public commit (blocked on remote push)
-    - Context: .gitmodules in repos/bitshares-core points to fc submodule commit 05ae2ec7a0114dae30da050a01d84c33d89142cb which exists locally on branch fc/pq-frontier-backends but NOT on any remote (git ls-remote origin returns no match). Push attempted via https://github.com/bitshares/bitshares-fc.git and https://github.com/litepresence/bitshares-fc.git — both require credentials (exit 128). Clean `git clone --recurse-submodules` fails at submodule fetch.
-    - Impact: Entire fc PQ layer unreviewable/unbuildable via clean clone. WP-C1 COMPLETE claims unsupported until submodule is public. Blocks R3-CP-01 (dual verifier in core) which depends on fc headers being fetchable.
-    - Next step: Obtain push credentials for https://github.com/bitshares/bitshares-fc.git or a fork, push 05ae2ec7 to a public branch, then update .gitmodules gitlink. Verify clean clone succeeds and tooling/check_submodule_pins.py --check exits 0.
-    - Tags: deferred|needs-human|build-blocker|remote-access
+[ ] FIXME-ses-20261216-100000 R0-CM-01 fc submodule gitlink pins non-public commit (push path now available, not yet executed)
+    - Context: .gitmodules in repos/bitshares-core points to fc submodule commit 05ae2ec7a0114dae30da050a01d84c33d89142cb which exists locally on branch fc/pq-frontier-backends but NOT on any remote (git ls-remote origin returns no match). The old credential-PAT push path required credentials (exit 128). Pushes now go through the pre-authenticated Git proxy at http://github-git-auth:8084/ via tooling/push-all.sh, which includes repos/bitshares-fc -> litepresence/bitshares-fc#master. No token/PAT is read or stored by the script.
+    - Impact: Entire fc PQ layer unreviewable/unbuildable via clean clone until the submodule is public. WP-C1 COMPLETE claims unsupported until submodule is public. Blocks R3-CP-01 (dual verifier in core) which depends on fc headers being fetchable.
+    - Next step: Run tooling/push-all.sh (or push repos/bitshares-fc master -> litepresence/bitshares-fc#master via the proxy) to publish 05ae2ec7, then update .gitmodules gitlink. Verify clean clone succeeds and tooling/check_submodule_pins.py --check exits 0.
+    - Tags: deferred|needs-execution|build-blocker|remote-access

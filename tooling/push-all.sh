@@ -5,10 +5,9 @@
 # The container sees that directory as /workspace; this script therefore
 # resolves its own location and never hardcodes an absolute path.
 #
-# Security: the token is read with echo off, held only in a shell variable,
-# passed to git inside the URL for that single command, and never written to
-# any .git/config. A scrub pass at the end removes any URL credential left
-# behind by an earlier run.
+# Pushes through the pre-authenticated Git proxy at
+# http://github-git-auth:8084/. The proxy embeds credentials; this script
+# reads no token, no PAT, and writes no credential to any .git/config.
 #
 # Usage: ./push-all.sh [--force]
 
@@ -25,29 +24,13 @@ NC='\033[0m'
 FORCE=0
 [[ "${1:-}" == "--force" ]] && FORCE=1
 
-# ---------------------------------------------------------------- token input
-read -rsp "GitHub PAT (input hidden): " GITHUB_TOKEN
-echo
-if [[ -z "${GITHUB_TOKEN}" ]]; then
-    echo -e "${RED}ERROR: no token entered${NC}"
-    exit 1
-fi
-
-# --------------------------------------------------------------- token scrub
-# Remove any credential embedded in a remote URL by a previous run.
-scrub_configs() {
-    for f in "$SCRIPT_DIR"/repos/*/.git/config "$SCRIPT_DIR"/.git/config; do
-        [[ -f "$f" ]] || continue
-        sed -i -E 's#https://[^@/]*@github\.com#https://github.com#g' "$f"
-    done
-}
-trap scrub_configs EXIT
+PROXY="http://github-git-auth:8084"
 
 # ------------------------------------------------------------------- pushing
 FAILED=0
 PUSHED=()
 
-# push_repo <local-dir> <fork-slug> <local-branch> <remote-branch> <label>
+# push_repo <local-dir> <repo-slug> <local-branch> <remote-branch> <label>
 push_repo() {
     local dir="$1" slug="$2" lbranch="$3" rbranch="$4" label="$5"
 
@@ -65,7 +48,7 @@ push_repo() {
         echo -e "${YELLOW}branch fallback: using current HEAD ($lbranch)${NC}"
     fi
 
-    local url="https://x-access-token:${GITHUB_TOKEN}@github.com/litepresence/${slug}.git"
+    local url="${PROXY}/litepresence/${slug}.git"
     local flags=()
     if [[ $FORCE -eq 1 ]]; then
         flags+=(--force)
@@ -86,10 +69,11 @@ echo -e "${GREEN}=== publishing to litepresence forks ===${NC}"
 push_repo repos/bitshares-core  bitshares-core     core/pq2-protocol post-quantum-bitshares bitshares-core
 push_repo repos/bitshares-js    bitsharesjs        js/pq1-serialize  post-quantum-bitshares bitshares-js
 push_repo repos/python-bitshares python-bitshares py/pq2-bitshares  post-quantum-bitshares python-bitshares
+push_repo repos/bitshares-fc    bitshares-fc       post-quantum-bitshares  post-quantum-bitshares  bitshares-fc
 
 # Workspace root: AGENTS.md, skills/, tooling/, docs/, GOVERNANCE.md.
 echo -e "\n${YELLOW}=== workspace root (bitshares-pqc) ===${NC}"
-wurl="https://x-access-token:${GITHUB_TOKEN}@github.com/litepresence/bitshares-pqc.git"
+wurl="${PROXY}/litepresence/bitshares-pqc.git"
 wflags=()
 [[ $FORCE -eq 1 ]] && wflags+=(--force)
 if git -C "$SCRIPT_DIR" -c credential.helper= push "${wflags[@]}" "$wurl" "HEAD:refs/heads/master"; then
@@ -101,9 +85,6 @@ else
 fi
 
 # ---------------------------------------------------------------- finish up
-unset GITHUB_TOKEN
-scrub_configs
-
 echo -e "\n${GREEN}=== summary ===${NC}"
 for line in "${PUSHED[@]:-}"; do
     [[ -n "$line" ]] && echo "  $line"

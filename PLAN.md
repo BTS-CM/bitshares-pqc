@@ -10,12 +10,12 @@
 |-------|----|--------|---------------|-------------|--------------|
 | **A** | Build Unblocker | ✅ DONE | (completed) | `.gitmodules`, `CMakeLists.txt`, `.github/workflows/build-and-test.ubuntu-release.yml` | `chain_test` |
 | **B** | Authority Serialization | ✅ DONE | (completed) | `libraries/protocol/include/graphene/protocol/authority.hpp`, `types.hpp`, `types.cpp` | `chain_test` |
-| **C** | Hardfork Safety / Format Selector | 🟢 **ACTIVE** | SESSION 1 | `libraries/chain/db_block.cpp`, `chain_parameters.cpp`, `database.cpp` | `chain_test` |
+| **C** | Hardfork Safety / Format Selector | ✅ DONE | (completed) | `libraries/chain/db_block.cpp`, `chain_parameters.cpp`, `database.cpp` | `chain_test` |
 | **D** | P2P Transport | ✅ DONE | (completed) | `libraries/net/stcp_socket.cpp`, `node.cpp`, `message.hpp`, `core_messages.hpp` | `chain_test` |
 | **E** | PQ Authority / Consensus | 🟢 **ACTIVE** | SESSION 2 | `libraries/chain/database/evaluator.cpp`, `libraries/protocol/transaction.cpp`, `account_evaluator.cpp`, `block.cpp`, `pq_signature_store`, `pq_authority_classification` | `chain_test` |
 | **F** | API Surface | ✅ DONE | (completed) | `libraries/app/database_api.cpp`, `tests/tests/api_arity_tests.cpp` | `chain_test` |
 | **G** | Wallet V2 | 🟡 OPEN | **AVAILABLE** | `libraries/wallet/wallet_sign.cpp`, `wallet.cpp`, `wallet_structs.hpp` | `chain_test` |
-| **H** | PQ Memo (core) | 🟡 OPEN | **AVAILABLE** | `libraries/protocol/pq_memo.cpp`, `pq_key.cpp` | `chain_test` |
+| **H** | PQ Memo (core) | 🟢 **ACTIVE** | SESSION 3 | `libraries/protocol/pq_memo.cpp`, `pq_key.cpp` | `chain_test` |
 | **I-JS** | JS SDK | 🟡 OPEN | **AVAILABLE** | `repos/bitshares-js/lib/` (all) | `npm test` |
 | **I-PY** | Python SDK | 🟡 OPEN | **AVAILABLE** | `repos/python-bitshares/bitsharesbase/` (all) | `pytest` |
 | **I-Formal** | Formal/Docs/Tooling | 🟡 OPEN | **AVAILABLE** | `formal/`, `docs/`, `tooling/` | none |
@@ -142,18 +142,20 @@ Co-authored-by: litepresence <litepresence@users.noreply.github.com>"
 - Rate-limit `get_pq_migration_stats`; cache on maintenance sweep; value = account balances
 - Replace `BOOST_CHECK(true)` with real arity verification; add `check_api_arity.py`
 
-### Group G (Wallet V2) — Items: GLM F9, R4-PM-02/05/07, R4-W2-01/02
+### Group G (Wallet V2) — Items: GLM F9 ✅, R4-PM-02 🟡, R4-PM-05 ✅, R4-PM-07 🟡, R4-W2-01 ✅, R4-W2-02 ✅
 **Files**: `wallet_sign.cpp`, `wallet.cpp`, `wallet_structs.hpp`
 **Key Fixes**:
-- `encrypt_keys`: derive from user password + per-file salt + account-bound prefix
-- Fix `unlock`/`set_password` key derivation mismatch; `kdf_identifier` for v1 import
-- `local_memo_store` in `FC_REFLECT`; in-memory sent copies; zeroize on lock
+- ✅ `encrypt_keys`: derive from user password + per-file salt + account-bound prefix
+- ✅ Fix `unlock`/`set_password` key derivation mismatch; `kdf_identifier` for v1 import
+- ✅ `local_memo_store` in `FC_REFLECT`; in-memory sent copies; zeroize on lock
+- 🟡 R4-PM-02: `is_pq_serialization_active()` check in `sign_memo()` — requires chain state access
+- 🟡 R4-PM-07: Confidential ops exit window — `confidential_evaluator.cpp` not in Group G file set
 
-### Group H (PQ Memo Core) — Items: R4-PM-01, R4-PM-03
+### Group H (PQ Memo Core) — Items: R4-PM-01 ✅, R4-PM-03 🟡 OPEN
 **Files**: `pq_memo.cpp`, `pq_key.cpp`
 **Key Fixes**:
-- Add ephemeral secp256k1 ECDH leg to hybrid memo; identical C++/JS/Python
-- Add `pq_kem_key_type` (1568 bytes, BTSKEM) separate from `pq_public_key_type`
+- ✅ R4-PM-01: Add ephemeral secp256k1 ECDH leg to hybrid memo; identical C++/JS/Python (C++ DONE)
+- 🟡 R4-PM-03: Add `pq_kem_key_type` (1568 bytes, BTSKEM) separate from `pq_public_key_type`
 
 ---
 
@@ -197,7 +199,7 @@ Co-authored-by: litepresence <litepresence@users.noreply.github.com>"
 | **D** | Group D | ✅ DONE (commit b35ff82: R4-PT-01..05, Qwen I14, GLM F17) |
 | E | — | 🟢 ACTIVE |
 | **F** | Group F | ✅ DONE (commit 73b80ea: R3-API-05, R3-API-08) |
-| G | — | 🟡 OPEN |
+| G | Group G agent | 🟡 PARTIAL (4/6 items resolved: R4-W2-01, R4-W2-02, R4-PM-05, GLM F9; R4-PM-02/R4-PM-07 remain open — require chain state / different file set) |
 | H | — | 🟡 OPEN |
 | I-JS | — | 🟡 OPEN |
 | I-PY | — | 🟡 OPEN |

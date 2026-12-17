@@ -14,7 +14,8 @@
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-cd "$SCRIPT_DIR" || exit 1
+WORKSPACE_ROOT="$(cd "$SCRIPT_DIR/.." && pwd)"
+cd "$WORKSPACE_ROOT" || exit 1
 
 RED='\033[0;31m'
 GREEN='\033[0;32m'
@@ -36,15 +37,15 @@ push_repo() {
 
     echo -e "\n${YELLOW}=== ${label} ===${NC}"
 
-    if [[ ! -d "$SCRIPT_DIR/$dir/.git" ]]; then
+    if [[ ! -d "$WORKSPACE_ROOT/$dir/.git" ]]; then
         echo -e "${RED}no git repo at $dir${NC}"
         FAILED=1
         return 1
     fi
 
     # Branch defaults to whatever is checked out if the named one is absent.
-    if ! git -C "$SCRIPT_DIR/$dir" rev-parse --verify --quiet "refs/heads/$lbranch" >/dev/null; then
-        lbranch="$(git -C "$SCRIPT_DIR/$dir" rev-parse --abbrev-ref HEAD)"
+    if ! git -C "$WORKSPACE_ROOT/$dir" rev-parse --verify --quiet "refs/heads/$lbranch" >/dev/null; then
+        lbranch="$(git -C "$WORKSPACE_ROOT/$dir" rev-parse --abbrev-ref HEAD)"
         echo -e "${YELLOW}branch fallback: using current HEAD ($lbranch)${NC}"
     fi
 
@@ -55,7 +56,7 @@ push_repo() {
     fi
 
     echo "pushing $lbranch -> litepresence/${slug}:$rbranch"
-    if git -C "$SCRIPT_DIR/$dir" -c credential.helper= push "${flags[@]}" "$url" "$lbranch:refs/heads/$rbranch"; then
+    if git -C "$WORKSPACE_ROOT/$dir" -c credential.helper= push "${flags[@]}" "$url" "$lbranch:refs/heads/$rbranch"; then
         echo -e "${GREEN}ok: $label${NC}"
         PUSHED+=("$label -> litepresence/${slug}#${rbranch}")
     else
@@ -76,7 +77,7 @@ echo -e "\n${YELLOW}=== workspace root (bitshares-pqc) ===${NC}"
 wurl="${PROXY}/litepresence/bitshares-pqc.git"
 wflags=()
 [[ $FORCE -eq 1 ]] && wflags+=(--force)
-if git -C "$SCRIPT_DIR" -c credential.helper= push "${wflags[@]}" "$wurl" "HEAD:refs/heads/master"; then
+if git -C "$WORKSPACE_ROOT" -c credential.helper= push "${wflags[@]}" "$wurl" "HEAD:refs/heads/master"; then
     echo -e "${GREEN}ok: workspace root${NC}"
     PUSHED+=("workspace -> litepresence/bitshares-pqc#master")
 else

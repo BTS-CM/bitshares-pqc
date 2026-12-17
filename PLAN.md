@@ -197,7 +197,7 @@ Co-authored-by: litepresence <litepresence@users.noreply.github.com>"
 | B | — | ✅ DONE (authority.hpp rewritten; tests pass) |
 | **C** | — | ✅ DONE (commits: ca5a066, a81bd58, cca7a84, 416358e, 85cae67, c163aae, 74edf4c, bc7a1f9, c00dcd1, 5eac5ed) |
 | **D** | Group D | ✅ DONE (commit b35ff82: R4-PT-01..05, Qwen I14, GLM F17) |
-| E | — | 🟢 ACTIVE |
+| E | — | ✅ DONE (commits: eec92e0 agent-E, 616b11b python-bitshares) |
 | **F** | Group F | ✅ DONE (commit 73b80ea: R3-API-05, R3-API-08) |
 | G | Group G agent | 🟡 PARTIAL (4/6 items resolved: R4-W2-01, R4-W2-02, R4-PM-05, GLM F9; R4-PM-02/R4-PM-07 remain open — require chain state / different file set) |
 | H | — | 🟡 OPEN |
@@ -209,10 +209,9 @@ Co-authored-by: litepresence <litepresence@users.noreply.github.com>"
 
 ## Next Steps
 
-1. **This session** completes Group C → commits → marks `[x]` in TODO.md
-2. **Dispatcher** merges Group C → build → test → if clean, marks Group C DONE
-3. **New sessions** claim D, E, F, G, H, I-* by creating worktrees and editing TODO.md
-4. **Dispatcher** batches merges → single build cycle per merge wave
+1. **Dispatcher** merges Group E (agent-E + python-bitshares) → build → test → if clean, marks Group E DONE
+2. **New sessions** claim G, H, I-* by creating worktrees and editing TODO.md
+3. **Dispatcher** batches merges → single build cycle per merge wave
 
 ---
 

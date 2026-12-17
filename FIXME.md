@@ -35,6 +35,12 @@ time. Items are checked off when resolved.
 
 ## Open Items
 
+[ ] FIXME-ses-20261217-143000 Qwen I15 adversarial P2P transport tests not implemented (Group D deferred)
+    - Context: Qwen I15 requires adversarial P2P tests (tampered hello EK, MITM injection, downgrade refusal, 20-node mesh soak, 1M handshake fuzz). Not part of Group D's core P2P transport fixes (R4-PT-01..05, Qwen I14, GLM F17) which were committed in b35ff82.
+    - Impact: P2P transport lacks adversarial test coverage; downgrade and MITM attack vectors not tested at the unit level.
+    - Next step: Add adversarial_p2p_tests.cpp, mesh soak test harness, handshake fuzzer; record evidence in build/evidence/p2p-transport/.
+    - Tags: deferred|p2p|test-infrastructure|needs-investigation
+
 [x] FIXME-ses-20261209-153000 Task 5.1 post-deadline recovery has no recovery mechanism to modify
     - Context: Spec 4.11 requires "Recovery MUST NOT rest on classical proof of possession" and "post-deadline recovery evidence must be unrelated to the broken scheme." However, this codebase has no `recover_account` operation or recovery-key machinery to harden.
     - Impact: Task 5.1 item 4 cannot be implemented until a recovery mechanism exists.
@@ -2324,3 +2330,9 @@ Cross-ref: AD-14 (Critical) resolved in audit round 0 — enforcement code verif
     - Next step: after the reception fix, assert the two ids agree at fork
       insertion and keep the format-scoped recomputation.
     - Tags: consensus|fork|minor
+
+[ ] FIXME-ses-20261216-100000 R0-CM-01 fc submodule gitlink pins non-public commit (blocked on remote push)
+    - Context: .gitmodules in repos/bitshares-core points to fc submodule commit 05ae2ec7a0114dae30da050a01d84c33d89142cb which exists locally on branch fc/pq-frontier-backends but NOT on any remote (git ls-remote origin returns no match). Push attempted via https://github.com/bitshares/bitshares-fc.git and https://github.com/litepresence/bitshares-fc.git — both require credentials (exit 128). Clean `git clone --recurse-submodules` fails at submodule fetch.
+    - Impact: Entire fc PQ layer unreviewable/unbuildable via clean clone. WP-C1 COMPLETE claims unsupported until submodule is public. Blocks R3-CP-01 (dual verifier in core) which depends on fc headers being fetchable.
+    - Next step: Obtain push credentials for https://github.com/bitshares/bitshares-fc.git or a fork, push 05ae2ec7 to a public branch, then update .gitmodules gitlink. Verify clean clone succeeds and tooling/check_submodule_pins.py --check exits 0.
+    - Tags: deferred|needs-human|build-blocker|remote-access

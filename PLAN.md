@@ -10,7 +10,7 @@
 |-------|----|--------|---------------|-------------|--------------|
 | **A** | Build Unblocker | ✅ DONE | (completed) | `.gitmodules`, `CMakeLists.txt`, `.github/workflows/build-and-test.ubuntu-release.yml` | `chain_test` |
 | **B** | Authority Serialization | ✅ DONE | (completed) | `libraries/protocol/include/graphene/protocol/authority.hpp`, `types.hpp`, `types.cpp` | `chain_test` |
-| **C** | Hardfork Safety / Format Selector | 🟢 ACTIVE | (claimed) | `libraries/chain/db_block.cpp`, `chain_parameters.cpp`, `database.cpp` | `chain_test` |
+| **C** | Hardfork Safety / Format Selector | ✅ DONE | (completed) | `libraries/chain/db_block.cpp`, `chain_parameters.cpp`, `database.cpp` | `chain_test` |
 | **D** | P2P Transport | ✅ DONE | (completed) | `libraries/net/stcp_socket.cpp`, `node.cpp`, `message.hpp`, `core_messages.hpp` | `chain_test` |
 | **E** | PQ Authority / Consensus | 🟢 **ACTIVE** | SESSION 2 | `libraries/chain/database/evaluator.cpp`, `libraries/protocol/transaction.cpp`, `account_evaluator.cpp`, `block.cpp`, `pq_signature_store`, `pq_authority_classification` | `chain_test` |
 | **F** | API Surface | ✅ DONE | (completed) | `libraries/app/database_api.cpp`, `tests/tests/api_arity_tests.cpp` | `chain_test` |
@@ -151,11 +151,11 @@ Co-authored-by: litepresence <litepresence@users.noreply.github.com>"
 - 🟡 R4-PM-02: `is_pq_serialization_active()` check in `sign_memo()` — requires chain state access
 - 🟡 R4-PM-07: Confidential ops exit window — `confidential_evaluator.cpp` not in Group G file set
 
-### Group H (PQ Memo Core) — Items: R4-PM-01 ✅, R4-PM-03 🟡 OPEN
+### Group H (PQ Memo Core) — Items: R4-PM-01 ✅, R4-PM-03 ✅
 **Files**: `pq_memo.cpp`, `pq_key.cpp`
 **Key Fixes**:
 - ✅ R4-PM-01: Add ephemeral secp256k1 ECDH leg to hybrid memo; identical C++/JS/Python (C++ DONE)
-- 🟡 R4-PM-03: Add `pq_kem_key_type` (1568 bytes, BTSKEM) separate from `pq_public_key_type`
+- ✅ R4-PM-03: Add `pq_kem_key_type` (1568 bytes, BTSKEM) separate from `pq_public_key_type` — DONE
 
 ---
 
@@ -195,7 +195,7 @@ Co-authored-by: litepresence <litepresence@users.noreply.github.com>"
 |-------|---------|--------|
 | A | — | ✅ DONE (commits: 99762cc, c3514d4, 9e85127, 07f0f51) |
 | B | — | ✅ DONE (authority.hpp rewritten; tests pass) |
-| **C** | — | 🟢 ACTIVE (db_block.cpp, chain_parameters.cpp, database.cpp) |
+| **C** | — | ✅ DONE (commits: ca5a066, a81bd58, cca7a84, 416358e, 85cae67, c163aae, 74edf4c, bc7a1f9, c00dcd1, 5eac5ed) |
 | **D** | Group D | ✅ DONE (commit b35ff82: R4-PT-01..05, Qwen I14, GLM F17) |
 | E | — | 🟢 ACTIVE |
 | **F** | Group F | ✅ DONE (commit 73b80ea: R3-API-05, R3-API-08) |
